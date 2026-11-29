@@ -674,6 +674,37 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       x.beginPath(); x.ellipse(hp.x, base - hr * 0.05, r * 0.96, hr * 0.22, 0, Math.PI, 2 * Math.PI); x.stroke();
       x.fillStyle = rgb(spec.hat, 1.3); x.beginPath(); x.arc(hp.x, cy - r + 1, 1.4, 0, 7); x.fill();
     },
+    // surgical cap: low soft cloth dome, no visor, gathered at the back with short ties.
+    // Unlike the beanie there are no knitting ribs or folded cuff - it reads as scrub wear.
+    surgicalcap: (x, spec, hp, ht, hr, rgb, pr, J) => {
+      const dk = spec.hat.map(v => v * 0.76), lt = spec.hat.map(v => Math.min(255, v * 1.15));
+      const base = hp.y + hr * 0.06, r = hr * 1.04;
+      // Low, soft dome with a straight lower edge above the brows: no visor, no drooping front.
+      x.fillStyle = rgb(spec.hat, 1); x.beginPath();
+      x.moveTo(hp.x - r, base);
+      x.quadraticCurveTo(hp.x - r * 0.95, hp.y - r * 0.95, hp.x, hp.y - r * 0.9);
+      x.quadraticCurveTo(hp.x + r * 0.95, hp.y - r * 0.95, hp.x + r, base);
+      x.closePath(); x.fill();
+      x.strokeStyle = rgb(lt, 1); x.lineWidth = 1.2;
+      x.beginPath(); x.moveTo(hp.x - r * 0.7, hp.y - r * 0.68);
+      x.quadraticCurveTo(hp.x, hp.y - r * 0.98, hp.x + r * 0.7, hp.y - r * 0.68); x.stroke();
+      // The cloth is gathered and tied at the back, so folds and tails only show from behind.
+      const fv = pr([1, 0, 0]).d, vis = Math.max(0, Math.min(1, (-fv + 0.55) / 0.55));
+      if (vis > 0.02) {
+        const P = (dx, dy, dz) => pr([J.head[0] + dx, J.head[1] + dy, J.head[2] + dz]);
+        x.globalAlpha = vis; x.strokeStyle = rgb(dk, 1); x.lineWidth = 1.1;
+        for (const [dx, dy] of [[-0.02, -0.055], [-0.05, 0], [-0.02, 0.055]]) {
+          const a = P(dx, dy, 0.05), b = P(-0.12, dy * 1.5, 0.02);
+          x.beginPath(); x.moveTo(a.x, a.y); x.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 - 1, b.x, b.y); x.stroke();
+        }
+        const knot = P(-0.13, 0, 0.025), t1 = P(-0.2, -0.05, -0.01), t2 = P(-0.2, 0.05, -0.01);
+        x.fillStyle = rgb(spec.hat, 1); x.beginPath(); x.arc(knot.x, knot.y - 0.5, 1.6, 0, 7); x.fill();
+        x.strokeStyle = rgb(dk, 1); x.lineWidth = 1.4;
+        x.beginPath(); x.moveTo(knot.x, knot.y); x.lineTo(t1.x, t1.y);
+        x.moveTo(knot.x, knot.y); x.lineTo(t2.x, t2.y); x.stroke();
+        x.globalAlpha = 1;
+      }
+    },
     // beanie: knitted wool hat - soft round crown, vertical ribs and a folded cuff, no visor.
     beanie: (x, spec, hp, ht, hr, rgb) => {
       const dk = [spec.hat[0] * 0.72, spec.hat[1] * 0.72, spec.hat[2] * 0.72];
@@ -1002,7 +1033,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         // The hair circle hugs the skull now: a larger offset made it read as a bun on the back
         // and let the skull contour show through. Under a soft hat clip the hair to the back
         // half below the band; the hat is drawn afterwards. Helmets keep their own rendering.
-        const softHat = spec.headId === 'cap' || spec.headId === 'beanie' || spec.headId === 'buckethat';
+        const softHat = spec.headId === 'cap' || spec.headId === 'beanie' || spec.headId === 'buckethat' || spec.headId === 'surgicalcap';
         if (softHat) {
           x.save();
           // below the hat's lower edge (the raised cap band sits at +0.10 hr)...
@@ -1195,9 +1226,9 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       // A stained white coat over scrubs, surgical cap and no armour - the staff the ward turned.
       const dirt = 0.72 + r() * 0.16;
       spec.shirt = [214, 216, 210].map(v => v * dirt);
-      spec.pants = [120, 150, 170].map(v => v * 0.72);
+      spec.pants = [214, 216, 210].map(v => v * dirt); // white scrubs, stained like the coat
       spec.shoes = [60, 64, 70]; spec.armR = 0.058;
-      spec.hat = [220, 222, 215].map(v => v * dirt); spec.headId = 'cap';
+      spec.hat = [220, 222, 215].map(v => v * dirt); spec.headId = 'surgicalcap';
       spec.blood = 6 + ((r() * 6) | 0);
     }
     if (type === 'police') {
