@@ -827,8 +827,8 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       cap(J.hipR, J.kneeR, 0.012, crease, { d: (pr(J.hipR).d + pr(J.kneeR).d) / 2 + 0.012 });
       cap(J.kneeR, J.footR, 0.012, crease, { d: (pr(J.kneeR).d + pr(J.footR).d) / 2 + 0.012 });
     },
-    // scrub pants: plain loose white cloth with a soft elastic waist - no dark seam lines, which
-    // read as a shadow stripe down a white leg.
+    // scrub pants: plain loose surgical green cloth with a soft elastic waist - no dark seam lines,
+    // which would read as a shadow stripe down a blue leg.
     scrubpants: (J, cap, pr, skin, col, legR) => {
       cap(J.hipL, J.kneeL, legR * 0.96, col); cap(J.kneeL, J.footL, 0.068, col);
       cap(J.hipR, J.kneeR, legR * 0.96, col); cap(J.kneeR, J.footR, 0.068, col);
@@ -1292,12 +1292,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       if (hatCol) spec.headId = hatId;
     }
     if (type === 'doctor') {
-      // A stained white coat over scrubs, surgical cap and no armour - the staff the ward turned.
+      // A stained surgical green coat over scrubs, surgical cap and no armour - the staff the ward turned.
       const dirt = 0.72 + r() * 0.16;
-      spec.shirt = [214, 216, 210].map(v => v * dirt);
-      spec.pants = [214, 216, 210].map(v => v * dirt); // white scrubs, stained like the coat
+      const uniform = [58, 175, 156];
+      spec.shirt = uniform.map(v => v * dirt);
+      spec.pants = uniform.map(v => v * dirt); // surgical green scrubs, stained like the coat
       spec.shoes = [60, 64, 70]; spec.armR = 0.058;
-      spec.hat = [220, 222, 215].map(v => v * dirt); spec.headId = 'surgicalcap';
+      spec.hat = uniform.map(v => v * dirt); spec.headId = 'surgicalcap';
       // The uniform is the real Lab Coat + Scrub Pants, so the figure and a corpse's possible
       // loot describe the same outfit (the surgical cap stays a figure-only headpiece).
       spec.bodyId = 'surgicalcoat'; spec.legsId = 'scrubpants';

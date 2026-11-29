@@ -112,9 +112,9 @@
   // police uniform shirt: same torso footprint as other shirts, but a third chest pocket for the
   // radio. Tougher than a jacket, well below a leather or padded coat; navy like the riot helmet.
   it('policeshirt', 'Police Shirt', 'clothes', { w: 2, h: 2, slot: 'body', def: 9, warm: 9, cols: 3, rows: 1, col: '#203154', desc: 'Navy duty shirt. Badge, radio pocket and shoulder tabs.' });
-  // Hospital staff uniform: a stained white lab coat and matching scrub trousers. Same bag
+  // Hospital staff uniform: a surgical green lab coat and matching scrub trousers. Same bag
   // footprint as an ordinary shirt and trousers, with roomy instrument pockets on the coat.
-  it('surgicalcoat', 'Lab Coat', 'clothes', { w: 2, h: 2, slot: 'body', def: 7, warm: 8, cols: 3, rows: 2, col: '#d6d8d2', desc: 'White hospital coat. Roomy instrument pockets.' });
+  it('surgicalcoat', 'Lab Coat', 'clothes', { w: 2, h: 2, slot: 'body', def: 7, warm: 8, cols: 3, rows: 2, col: '#3aaf9c', desc: 'Surgical green hospital coat. Roomy instrument pockets.' });
   // vest slot: worn over the BODY clothing, drawn as an overlay layer; more pockets than any body item.
   // Display name only - the id 'vest' is also the equipment slot, so saves stay compatible.
   it('vest', 'Ballistic Vest', 'clothes', { w: 2, h: 2, slot: 'vest', def: 38, warm: 4, cols: 4, rows: 3, col: '#2c3852', desc: 'Reduces bite damage. Many pouches.' });
@@ -124,7 +124,7 @@
   it('buckethat', 'Bucket Hat', 'clothes', { slot: 'head', def: 1, warm: 6, col: '#6a6a52', desc: 'Soft cotton hat with a drooping all-round brim. Keeps the sun and rain off.' });
   // The hospital staff cap: no visor, soft cloth gathered at the back. Matches the lab coat
   // and scrub pants, and is the same headpiece the infected ward staff wear.
-  it('surgicalcap', 'Surgical Cap', 'clothes', { slot: 'head', def: 2, warm: 4, col: '#dcded7', desc: 'White scrub cap. No visor.' });
+  it('surgicalcap', 'Surgical Cap', 'clothes', { slot: 'head', def: 2, warm: 4, col: '#3aaf9c', desc: 'Surgical green scrub cap. No visor.' });
   // legs (LEGS slot): pocket capacity differs per item (cols/rows like bags).
   // The ladder follows how much cloth and how many seams an item has, from nothing but a
   // waistband up to proper cargo trousers: 2, 3, 4, 5, 6. Leg length alone is not the whole
@@ -149,7 +149,7 @@
   // Police trousers match the protection ceiling of cargo pants but carry more duty pockets,
   // at the cost of a taller 2x3 footprint in the bag.
   it('policepants', 'Police Pants', 'clothes', { w: 2, h: 3, slot: 'legs', def: 6, cols: 4, rows: 2, col: '#1c2a4a', desc: 'Navy duty trousers. Reinforced knees and eight pockets.' });
-  it('scrubpants', 'Scrub Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 3, cols: 3, rows: 1, col: '#d6d8d2', desc: 'Loose white scrub trousers. Light and easy to move in.' });
+  it('scrubpants', 'Scrub Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 3, cols: 3, rows: 1, col: '#3aaf9c', desc: 'Loose surgical green scrub trousers. Light and easy to move in.' });
   // feet (FEET slot): sneakers are quieter than boots; running shoes add a small speed bonus
   it('sneakers', 'Sneakers', 'clothes', { w: 1, h: 1, slot: 'feet', def: 1, warm: 2, quiet: 2.5, col: '#8a8a8a', desc: 'Quiet steps.' });
   // Everyday leather lace-ups: quieter than boots, a little tougher than trainers. Spawns in
