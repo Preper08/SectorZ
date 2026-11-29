@@ -175,8 +175,17 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 #win.player-open #charlookcol .swatch { width: 22px; height: 22px; }
 #win.player-open #charlookcol .btn { padding: 4px 8px; font-size: 10px; }
 #tab-player .col { max-width: 100%; }
+#win.player-open #pinvhost { display: flex; gap: 10px; align-items: flex-start; }
 @media (max-height: 620px) {
-  #win.player-open #char-preview { width: 160px; height: 233px; }
+  #win.player-open #char-preview { width: 140px; height: 204px; }
+  #win.player-open #charlookcol { width: 140px; }
+  #win.player-open #charlookcol .swatches { gap: 3px; }
+  #win.player-open #charlookcol .swatch { width: 20px; height: 20px; }
+  #win.player-open #charequip { width: 200px; }
+  #win.player-open #charequip .eqslot { width: 52px; height: 52px; }
+  #win.player-open #charequip .eqslot img { max-width: 42px; max-height: 42px; }
+  #win.player-open #chareqcol .charhint { width: 200px; }
+  #win.player-open #pinvhost { gap: 8px; }
 }
 @media (min-width: 1000px) and (min-height: 680px) {
   #win.player-open #char-preview { width: 264px; height: 384px; }

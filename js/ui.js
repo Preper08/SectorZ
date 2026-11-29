@@ -71,13 +71,14 @@
   // logic is duplicated. The old tab buttons are gone; any code asking for 'inv'/'char' lands
   // on this screen instead.
   function setPlayerLayout(on) {
-    if (!playerHomes) playerHomes = ['chardollcol', 'chareqcol', 'charlookcol', 'gridcol', 'condition'].map(id => ({ el: els[id], home: els[id].parentNode, next: els[id].nextSibling }));
+    if (!playerHomes) playerHomes = ['chardollcol', 'chareqcol', 'charlookcol', 'gridcol', 'lootcol', 'condition'].map(id => ({ el: els[id], home: els[id].parentNode, next: els[id].nextSibling }));
     if (on) {
       els.pcharhost.appendChild(els.chardollcol);
       els.pcharhost.appendChild(els.charlookcol);
       els.peqhost.insertBefore(els.chareqcol, els.pcondhost);
       els.pcondhost.appendChild(els.condition);
       els.pinvhost.appendChild(els.gridcol);
+      els.pinvhost.appendChild(els.lootcol); // container / corpse grid sits next to the inventory
     } else {
       for (const h of playerHomes) {
         if (h.el.parentNode === h.home) continue;
