@@ -39,13 +39,21 @@
     return false;
   }
   // ---------------------------------------------------------------- prop placement
-  // Placement deliberately keeps its original random draws. Rejecting a tile here would change
-  // how many draws later pieces (and later buildings) consume, which reshuffles the whole town,
-  // so pieces that end up unreachable are repaired after generation instead (see repairProps).
+  // Placement deliberately keeps its original random draws. Reordering candidates would change
+  // which tile a draw lands on, but the number of draws stays identical, so the furniture of a
+  // building is now chosen from better tiles without touching the shared generator stream's size.
+  // Only the retries randomInterior makes afterwards can drift, because they depend on where the
+  // pieces actually landed - see the comment there.
   function put(b, r, rng, type, opts) {
     const c = ringTiles(b, r).filter(t => t[3] === 1 || (opts && opts.corner));
     if (!c.length) return null;
-    const t = c[(rng() * c.length) | 0];
+    const base = D[type] && D[type].solid ? roomComponents(r, -1, -1) : 0;
+    let pool = c.map(t => ({ t, f: placeFlags(b, t, type), split: splitsRoom(r, t[0], t[1], type, base) }));
+    pool = prefer(pool, p => !p.split);
+    pool = prefer(pool, p => !p.f.window);
+    pool = prefer(pool, p => !p.f.frontSolid);
+    pool = prefer(pool, p => !p.f.face);
+    const t = pool[(rng() * pool.length) | 0].t;
     const o = Object.assign({ t: type, f: t[2], b: b.id, v: (rng() * 4) | 0 }, opts || {});
     W.setObj(t[0], t[1], o); b.props.push(o);
     return o;
@@ -54,8 +62,27 @@
     const c = [];
     for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) if (!W.getObj(x, y) && !nearDoor(b, x, y)) c.push([x, y]);
     if (!c.length) return null;
-    const t = c[(rng() * c.length) | 0];
-    const o = Object.assign({ t: type, f: (rng() * 4) | 0, b: b.id, v: (rng() * 4) | 0 }, opts || {});
+    const base = D[type] && D[type].solid ? roomComponents(r, -1, -1) : 0;
+    let pool = c.map(p => ({
+      p,
+      f: freeFlags(b, p[0], p[1], type),
+      // only tiles with two or more open neighbours can become an articulation, so that is the
+      // only candidate worth flooding for
+      split: D[type] && D[type].solid ? splitsRoom(r, p[0], p[1], type, base) : false
+    }));
+    pool = prefer(pool, p => !p.split);
+    if (type === O.CHAIR) pool = prefer(pool, p => p.f.atTable);
+    pool = prefer(pool, p => !p.f.blocksInteractive);
+    if (type === O.TABLE) pool = prefer(pool, p => !p.f.tableCorner);
+    const t = pool[(rng() * pool.length) | 0].p;
+    let f = (rng() * 4) | 0;
+    if (type === O.CHAIR) {
+      for (let d = 0; d < 4; d++) {
+        const o = W.getObj(t[0] + WALL_SIDE[d][0], t[1] + WALL_SIDE[d][1]);
+        if (o && o.t === O.TABLE) { f = frontSide(d); break; }
+      }
+    }
+    const o = Object.assign({ t: type, f, b: b.id, v: (rng() * 4) | 0 }, opts || {});
     W.setObj(t[0], t[1], o); b.props.push(o);
     return o;
   }
@@ -72,6 +99,82 @@
   const AROUND = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
   // the side a wall sits on, matching ringTiles: 0 west, 1 north, 2 east, 3 south
   const WALL_SIDE = [[-1, 0], [0, -1], [1, 0], [0, 1]];
+  const DIR_OPP = [2, 3, 0, 1];
+  // A wall-backed piece stores the side its wall sits on in `f`, so it faces the opposite side.
+  function frontSide(side) { return DIR_OPP[side & 3]; }
+  function wallTileAt(x, y, side) { const d = WALL_SIDE[side & 3]; return W.getObj(x + d[0], y + d[1]); }
+  function isWindowWall(o) { return !!(o && (o.t === O.WINDOW || o.t === O.STORE || o.t === O.BWINDOW)); }
+  // True when the piece at o looks toward the wall side `side`, i.e. it would stare straight
+  // at a piece leaning on that side.
+  function facesSide(o, side) { return !!o && ((o.f | 0) & 3) === frontSide(side); }
+  // Number of separate walkable patches in a room, optionally treating one tile as blocked.
+  // A room's doors sit on its border and are not part of r, so this only measures furniture
+  // closing the floor into islands. Non-solid props (chairs, benches) stay walkable.
+  function roomComponents(r, bx, by) {
+    const seen = new Set();
+    let comps = 0;
+    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+      if ((x === bx && y === by) || W.isSolid(x, y)) continue;
+      const k = tileKey(x, y);
+      if (seen.has(k)) continue;
+      comps++;
+      const q = [[x, y]]; seen.add(k);
+      while (q.length) {
+        const [cx, cy] = q.pop();
+        for (const d of ORTHO) {
+          const nx = cx + d[0], ny = cy + d[1];
+          if (nx < r.x0 || nx > r.x1 || ny < r.y0 || ny > r.y1) continue;
+          if ((nx === bx && ny === by) || W.isSolid(nx, ny)) continue;
+          const nk = tileKey(nx, ny);
+          if (seen.has(nk)) continue;
+          seen.add(nk); q.push([nx, ny]);
+        }
+      }
+    }
+    return comps;
+  }
+  // Would dropping a solid piece here cut the room into more patches than it already has?
+  function splitsRoom(r, x, y, type, base) {
+    if (!D[type] || !D[type].solid) return false;
+    return roomComponents(r, x, y) > (base === undefined ? roomComponents(r, -1, -1) : base);
+  }
+  // Flags for a wall tile. Priorities are applied one at a time, so a piece only settles for a
+  // worse option when no better tile exists in the room.
+  function placeFlags(b, t, type) {
+    const x = t[0], y = t[1], side = t[2];
+    const back = wallTileAt(x, y, side);
+    const window = isWindowWall(back) && !!(D[type] && D[type].h >= 34);
+    const fd = WALL_SIDE[frontSide(side)];
+    const fx = x + fd[0], fy = y + fd[1];
+    const front = W.getObj(fx, fy);
+    const frontSolid = !!(front && D[front.t].solid);
+    const face = front ? facesSide(front, side) : facesSide(W.getObj(x + fd[0] * 2, y + fd[1] * 2), side);
+    return { window, frontSolid, face };
+  }
+  // Flags for a free tile.
+  function freeFlags(b, x, y, type) {
+    let atTable = false, blocksInteractive = false, tableCorner = false;
+    if (type === O.CHAIR) {
+      for (let d = 0; d < 4; d++) { const o = W.getObj(x + WALL_SIDE[d][0], y + WALL_SIDE[d][1]); if (o && o.t === O.TABLE) { atTable = true; break; } }
+    }
+    if (D[type] && D[type].solid) {
+      for (let d = 0; d < 4; d++) {
+        const o = W.getObj(x + WALL_SIDE[d][0], y + WALL_SIDE[d][1]);
+        if (o && isInteractive(o.t) && ((o.f | 0) & 3) === d) { blocksInteractive = true; break; }
+      }
+    }
+    if (type === O.TABLE) {
+      let walls = 0;
+      for (const d of ORTHO) if (wallAt(x + d[0], y + d[1])) walls++;
+      tableCorner = walls >= 2;
+    }
+    return { atTable, blocksInteractive, tableCorner };
+  }
+  // Keep the candidates that pass `test`; fall back to the current pool when none do.
+  function prefer(pool, test) {
+    const next = pool.filter(test);
+    return next.length ? next : pool;
+  }
   function isInteractive(t) {
     const d = D[t];
     return !!(d && (d.cont || d.bed || d.station === 'fire' || d.station === 'furnace' || t === O.TV || t === O.SINK || t === O.BRAIN));
@@ -368,16 +471,22 @@
       //     room, so the furniture silently goes missing.
       // Both are handled by checking what was actually placed and topping it up, rather than by
       // re-typing rooms (which would trade a kitchen's four containers for a wardrobe).
+      //
+      // A small house with only a living room and a kitchen has no room typed 'bed', so this
+      // top-up used to put the bed and wardrobe in the *kitchen* simply because it was the
+      // smallest room. Prefer a real bedroom, then the living room (a studio bed reads fine),
+      // and only fall back to a kitchen or bathroom when nothing else has wall space.
       const hasProp = t => b.props.some(p => p.t === t);
       const wanted = [];
       if (!hasProp(O.BED)) wanted.push([O.BED, { loot: 'bedroom' }]);
       if (!hasProp(O.WARDROBE)) wanted.push([O.WARDROBE, { loot: 'clothes' }]);
+      const rank = r => r.type === 'bed' ? 0 : r.type === 'living' ? 1 : r.type === 'bath' ? 3 : 2;
+      const prefOrder = sorted.slice().sort((a, c) => rank(a) - rank(c));
       for (const w of wanted) {
-        // smallest rooms first, so a spare bedroom reads better than cluttering the living room
         let placed = false;
-        for (const r of sorted.slice().reverse()) { if (put(b, r, rng, w[0], w[1])) { placed = true; break; } }
+        for (const r of prefOrder) { if (put(b, r, rng, w[0], w[1])) { placed = true; break; } }
         // last resort: any free interior tile, in case no room has a usable wall run left
-        if (!placed) for (const r of sorted) { if (putFree(b, r, rng, w[0], w[1])) break; }
+        if (!placed) for (const r of prefOrder) { if (putFree(b, r, rng, w[0], w[1])) break; }
       }
       // Attic crate: an occasional crate of stored odds and ends. This used to be placed inside
       // the bedroom branch, so houses without a bedroom never had one at all. Any room will do.
