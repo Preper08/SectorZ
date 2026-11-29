@@ -5,6 +5,9 @@
   const DSZ = window.DSZ, U = DSZ.U;
   const Fig = DSZ.Fig = { NANG: 16 };
   const VX = 0.612, VY = 0.612, VZ = 0.5, ZU = 39.2, SC = 45.25;
+  // Depth ties: natural depth still decides at every heading, but when two parts project to
+  // almost the same depth a stable part order breaks the tie. No arbitrary ±0.45 bag bias.
+  const DEPTH_EPS = 0.01, PART_PRIO = { bag: 0, body: 2, decal: 5 };
 // Shared by pose() and render.js: how far the body rises at the top of a window vault, in world
 // units. One constant because the figure's joints are lifted inside the pose and the sprite
 // itself is lifted in the renderer, and the two have to agree or the legs detach from the body.
@@ -308,13 +311,15 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const bk = [J.pel[0] + sx * mid - nx * off, 0, J.pel[2] + sz * mid - nz * off + (small ? 0 : 0.02)];
     // Pack-local point: local z runs along the back, local x perpendicular to it.
     const bp = (x, y, z) => [bk[0] + nx * x + ux * z, y, bk[2] + nz * x + uz * z];
-    // A small bias only resolves the torso/pack overlap. It must stay smaller than the arm's
-    // own depth lead: a large bias made the duty pack paint over the near hand at side angles.
+    // Every pack piece carries the same kind. On a depth tie the whole pack goes behind the
+    // torso and the near arm instead of individual straps fighting for the same pixels.
+    const bcap = (a, b, r, col, extra) => cap(a, b, r, col, Object.assign({ kind: 'bag' }, extra || {}));
     const bagD = pr(bk).d, torsoD = (pr(J.pel).d + pr(J.neck).d) / 2;
-    const back = bagD < torsoD ? bagD - 0.06 : bagD + 0.06;
+    // Just outside the tie tolerance, derived from DEPTH_EPS rather than a magic offset.
+    const back = bagD < torsoD ? bagD - DEPTH_EPS * 2 : bagD + DEPTH_EPS * 2;
     if (small) {
       // fanny pack: small pouch on the lower back / hip
-      cap(bp(0, -0.08, -0.05), bp(0, 0.08, 0.05), 0.085, spec.bag, { bag: true, d: back });
+      bcap(bp(0, -0.08, -0.05), bp(0, 0.08, 0.05), 0.085, spec.bag, { bag: true, d: back });
     } else {
       if (mil) {
         // Military tactical pack: tall multicam block, wide top flap with buckles, a full MOLLE
@@ -322,40 +327,40 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         // Same depth rule as the other packs, so it never paints over the chest and keeps its
         // shape while walking, vaulting or crouching.
         const dk = spec.bag.map(v => v * 0.66), tan = [150, 130, 88], lt = spec.bag.map(v => Math.min(255, v * 2.5 + 24));
-        cap(bp(0, -0.15, -0.08), bp(0, 0.15, -0.08), 0.17, spec.bag, { bag: true, d: back }); // square main block
-        cap(bp(-0.02, -0.14, 0.1), bp(-0.02, 0.14, 0.1), 0.12, dk, { d: back }); // flat top flap
-        for (const y of [-0.08, -0.02, 0.04, 0.1]) cap(bp(-0.14, y, -0.08), bp(-0.14, y, 0.22), 0.016, lt, { d: back + 0.02 }); // MOLLE rows
-        for (const z of [-0.04, 0.08, 0.18]) cap(bp(-0.15, -0.12, z), bp(-0.15, 0.12, z), 0.012, tan, { d: back + 0.03 }); // webbing
-        cap(bp(0, -0.16, -0.04), bp(0, -0.16, 0.16), 0.065, tan, { d: back }); // side pouches
-        cap(bp(0, 0.16, -0.04), bp(0, 0.16, 0.16), 0.065, tan, { d: back });
-        cap(bp(-0.06, -0.04, 0.2), bp(-0.06, 0.04, 0.2), 0.06, dk, { d: back + 0.01 }); // front utility pouch
-        cap(bp(-0.02, -0.15, 0.22), bp(-0.02, 0.15, 0.22), 0.05, tan, { d: back }); // compression straps / buckles
-        cap(bp(-0.02, -0.15, 0.05), bp(-0.02, 0.15, 0.05), 0.03, dk, { d: back });
-        cap(bp(-0.04, 0.14, 0.12), bp(-0.04, 0.14, 0.34), 0.042, tan, { d: back }); // rolled mat
-        cap(bp(-0.03, 0.1, 0.12), bp(-0.03, 0.1, 0.38), 0.012, lt, { d: back }); // antenna
+        bcap(bp(0, -0.15, -0.08), bp(0, 0.15, -0.08), 0.17, spec.bag, { bag: true, d: back }); // square main block
+        bcap(bp(-0.02, -0.14, 0.1), bp(-0.02, 0.14, 0.1), 0.12, dk, { d: back }); // flat top flap
+        for (const y of [-0.08, -0.02, 0.04, 0.1]) bcap(bp(-0.14, y, -0.08), bp(-0.14, y, 0.22), 0.016, lt, { d: back + 0.02 }); // MOLLE rows
+        for (const z of [-0.04, 0.08, 0.18]) bcap(bp(-0.15, -0.12, z), bp(-0.15, 0.12, z), 0.012, tan, { d: back + 0.03 }); // webbing
+        bcap(bp(0, -0.16, -0.04), bp(0, -0.16, 0.16), 0.065, tan, { d: back }); // side pouches
+        bcap(bp(0, 0.16, -0.04), bp(0, 0.16, 0.16), 0.065, tan, { d: back });
+        bcap(bp(-0.06, -0.04, 0.2), bp(-0.06, 0.04, 0.2), 0.06, dk, { d: back + 0.01 }); // front utility pouch
+        bcap(bp(-0.02, -0.15, 0.22), bp(-0.02, 0.15, 0.22), 0.05, tan, { d: back }); // compression straps / buckles
+        bcap(bp(-0.02, -0.15, 0.05), bp(-0.02, 0.15, 0.05), 0.03, dk, { d: back });
+        bcap(bp(-0.04, 0.14, 0.12), bp(-0.04, 0.14, 0.34), 0.042, tan, { d: back }); // rolled mat
+        bcap(bp(-0.03, 0.1, 0.12), bp(-0.03, 0.1, 0.38), 0.012, lt, { d: back }); // antenna
       } else if (tac) {
         // Tactical police pack: square duty block, top flap, MOLLE webbing, side pouches and
         // a radio antenna. Same depth rule as the plain backpack, so it never paints over the
         // chest and keeps its shape in every walk/vault pose.
         const dk = spec.bag.map(v => v * 0.7), lt = spec.bag.map(v => Math.min(255, v * 2.6 + 30));
-        cap(bp(0, -0.13, -0.07), bp(0, 0.13, -0.07), 0.15, spec.bag, { bag: true, d: back }); // square duty block
-        cap(bp(-0.02, -0.12, 0.1), bp(-0.02, 0.12, 0.1), 0.1, dk, { d: back }); // flat top flap
-        for (const y of [-0.08, 0, 0.08]) cap(bp(-0.11, y, 0.06), bp(-0.11, y, 0.2), 0.02, lt, { d: back + 0.02 });
-        for (const z of [-0.02, 0.12]) cap(bp(-0.12, -0.1, z), bp(-0.12, 0.1, z), 0.014, lt, { d: back + 0.03 });
-        cap(bp(-0.13, -0.02, 0.11), bp(-0.13, 0.02, 0.11), 0.022, [226, 188, 86], { d: back + 0.04 }); // gold name tape
-        cap(bp(0, -0.14, 0.02), bp(0, -0.14, 0.15), 0.055, dk, { d: back }); // side pouches
-        cap(bp(0, 0.14, 0.02), bp(0, 0.14, 0.15), 0.055, dk, { d: back });
-        cap(bp(-0.03, 0.1, 0.12), bp(-0.03, 0.1, 0.34), 0.012, lt, { d: back }); // antenna
+        bcap(bp(0, -0.13, -0.07), bp(0, 0.13, -0.07), 0.15, spec.bag, { bag: true, d: back }); // square duty block
+        bcap(bp(-0.02, -0.12, 0.1), bp(-0.02, 0.12, 0.1), 0.1, dk, { d: back }); // flat top flap
+        for (const y of [-0.08, 0, 0.08]) bcap(bp(-0.11, y, 0.06), bp(-0.11, y, 0.2), 0.02, lt, { d: back + 0.02 });
+        for (const z of [-0.02, 0.12]) bcap(bp(-0.12, -0.1, z), bp(-0.12, 0.1, z), 0.014, lt, { d: back + 0.03 });
+        bcap(bp(-0.13, -0.02, 0.11), bp(-0.13, 0.02, 0.11), 0.022, [226, 188, 86], { d: back + 0.04 }); // gold name tape
+        bcap(bp(0, -0.14, 0.02), bp(0, -0.14, 0.15), 0.055, dk, { d: back }); // side pouches
+        bcap(bp(0, 0.14, 0.02), bp(0, 0.14, 0.15), 0.055, dk, { d: back });
+        bcap(bp(-0.03, 0.1, 0.12), bp(-0.03, 0.1, 0.34), 0.012, lt, { d: back }); // antenna
       } else {
         // bigpack is taller and thicker, backpack is one rounded block
-        cap(bp(0, -0.11, big ? -0.17 : -0.13), bp(0, 0.11, big ? 0.17 : 0.13), big ? 0.14 : 0.12, spec.bag, { bag: true, d: back });
-        if (big) cap(bp(-0.07, -0.08, 0.2), bp(-0.07, 0.08, 0.28), 0.06, spec.bag, { d: back }); // rolled top / lid
+        bcap(bp(0, -0.11, big ? -0.17 : -0.13), bp(0, 0.11, big ? 0.17 : 0.13), big ? 0.14 : 0.12, spec.bag, { bag: true, d: back });
+        if (big) bcap(bp(-0.07, -0.08, 0.2), bp(-0.07, 0.08, 0.28), 0.06, spec.bag, { d: back }); // rolled top / lid
       }
       // shoulder straps over both shoulders (visible from the front)
       const stc = spec.bag.map(v => v * 0.6);
       cap(J.shL, [J.pel[0] - 0.02, J.shL[1], J.pel[2] + 0.02], 0.032, stc);
       cap(J.shR, [J.pel[0] - 0.02, J.shR[1], J.pel[2] + 0.02], 0.032, stc);
-      if (!big && !tac && !mil) cap(bp(0.06, -0.06, 0.1), bp(0.06, 0.06, -0.06), 0.03, stc, { d: back }); // side pocket seam
+      if (!big && !tac && !mil) bcap(bp(0.06, -0.06, 0.1), bp(0.06, 0.06, -0.06), 0.03, stc, { d: back }); // side pocket seam
     }
   }
 
@@ -1051,12 +1056,12 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const pr = p => { const wx = p[0] * ca - p[1] * sa, wy = p[0] * sa + p[1] * ca; return { x: (wx - wy) * 32, y: (wx + wy) * 16 - p[2] * ZU, d: wx * VX + wy * VY + p[2] * VZ }; };
     const parts = [];
-    const cap = (a, b, r, col, extra) => { const pa = pr(a), pb = pr(b); parts.push(Object.assign({ pa, pb, w: r * 2 * SC, col, d: (pa.d + pb.d) / 2 }, extra || {})); };
+    const cap = (a, b, r, col, extra) => { const pa = pr(a), pb = pr(b); parts.push(Object.assign({ pa, pb, w: r * 2 * SC, col, d: (pa.d + pb.d) / 2, kind: 'body' }, extra || {})); };
     // Flat decal: four body-local corners projected to a filled polygon. Used for patch pockets
     // and flaps, which read as thin sewn-on cloth instead of round capsules.
     const quad = (pts, col, extra) => {
       const pp = pts.map(pr);
-      parts.push(Object.assign({ pts: pp, col, d: pp.reduce((s, q) => s + q.d, 0) / pp.length }, extra || {}));
+      parts.push(Object.assign({ pts: pp, col, d: pp.reduce((s, q) => s + q.d, 0) / pp.length, kind: 'decal' }, extra || {}));
     };
     const skin = spec.skin, shirt = spec.shirt, pants = spec.pants, shoes = spec.shoes || [30, 28, 28];
     const rb = spec.armR || 0.062;
@@ -1066,7 +1071,8 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     drawVest(J, spec, cap);
     cap(J.neck, J.head, 0.05, skin);
     drawBag(J, spec, cap, pr);
-    parts.sort((a, b) => a.d - b.d);
+    const prio = p => PART_PRIO[p.kind] === undefined ? PART_PRIO.body : PART_PRIO[p.kind];
+    parts.sort((a, b) => Math.abs(a.d - b.d) > DEPTH_EPS ? a.d - b.d : prio(a) - prio(b));
     // head drawn in depth order too
     const hp = pr(J.head), hr = 0.125 * SC;
     // bounds
