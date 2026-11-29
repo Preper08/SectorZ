@@ -540,18 +540,21 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       }
       cap([J.pel[0] + 0.02, -0.15, J.pel[2] + 0.02], [J.pel[0] + 0.02, 0.15, J.pel[2] + 0.02], 0.16, shirt); // hem
     },
-    // hospital lab coat: stand collar, open front, wide lapels, big patch pockets and a split
-    // coat tail that falls over the hips without swallowing the legs.
+    // hospital lab coat: a plain white front with only two lower square pockets, a thin zip
+    // line and a small stain. No collars, lapels or pocket flaps - the icon's minimal silhouette.
     surgicalcoat: (J, cap, shirt, covered, pr) => {
-      const dk = shirt.map(v => v * 0.6), lt = shirt.map(v => Math.min(255, v * 1.2));
-      cap([J.neck[0] - 0.02, -0.075, J.neck[2] - 0.02], [J.neck[0] - 0.02, 0.075, J.neck[2] - 0.02], 0.06, shirt); // collar
+      const dk = shirt.map(v => v * 0.62);
+      // Coat front sits proud of the scrub torso underneath.
+      cap([J.pel[0] + 0.015, 0, J.pel[2] + 0.06], [J.neck[0] + 0.01, 0, J.neck[2] - 0.05], 0.165, shirt, { hem: true });
       if (!covered) {
-        const xf = J.pel[0] + 0.16;
-        cap([xf, 0, J.pel[2] + 0.07], [xf, 0, J.neck[2] - 0.07], 0.013, dk); // open front
-        for (const y of [-0.075, 0.075]) {
-          cap([J.neck[0] - 0.01, y, J.neck[2] - 0.01], [J.pel[0] + 0.04, y * 0.5, J.pel[2] + 0.15], 0.03, lt); // lapel
-          cap([xf, y, J.pel[2] + 0.17], [xf, y, J.pel[2] + 0.29], 0.024, dk); // patch pocket
+        const xf = J.pel[0] + 0.175;
+        cap([xf, 0, J.pel[2] + 0.07], [xf, 0, J.neck[2] - 0.07], 0.01, dk); // thin zipper line
+        const pocket = shirt.map(v => v * 0.88);
+        for (const y of [-0.095, 0.095]) {
+          cap([xf, y, J.pel[2] + 0.15], [xf, y, J.pel[2] + 0.23], 0.05, pocket);
+          cap([xf + 0.006, y, J.pel[2] + 0.15], [xf + 0.006, y, J.pel[2] + 0.23], 0.007, dk); // square outline
         }
+        cap([xf + 0.012, 0.055, J.pel[2] + 0.33], [xf + 0.012, 0.055, J.pel[2] + 0.4], 0.02, [150, 72, 64]); // red detail
       }
       // Two upright tails sort against their own leg, the same way the parka does.
       const hipD = [0, 1].map(i => Math.max(pr(J.pel).d + 0.02,
@@ -819,16 +822,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       cap(J.hipR, J.kneeR, 0.012, crease, { d: (pr(J.hipR).d + pr(J.kneeR).d) / 2 + 0.012 });
       cap(J.kneeR, J.footR, 0.012, crease, { d: (pr(J.kneeR).d + pr(J.footR).d) / 2 + 0.012 });
     },
-    // scrub pants: loose white cloth, elastic waistband and simple side seams, no pressed crease
+    // scrub pants: plain loose white cloth with a soft elastic waist - no dark seam lines, which
+    // read as a shadow stripe down a white leg.
     scrubpants: (J, cap, pr, skin, col, legR) => {
       cap(J.hipL, J.kneeL, legR * 0.96, col); cap(J.kneeL, J.footL, 0.068, col);
       cap(J.hipR, J.kneeR, legR * 0.96, col); cap(J.kneeR, J.footR, 0.068, col);
-      const dk = col.map(v => v * 0.74);
-      cap([J.pel[0] + 0.005, 0, J.pel[2]], [J.pel[0] + 0.005, 0, J.pel[2] - 0.05], 0.07, dk); // elastic waist
-      for (const y of [-0.1, 0.1]) {
-        cap([J.kneeL[0], y * 0.5, J.kneeL[2]], [J.footL[0], y * 0.5, J.footL[2]], 0.01, dk); // side seams
-        cap([J.kneeR[0], y * 0.5, J.kneeR[2]], [J.footR[0], y * 0.5, J.footR[2]], 0.01, dk);
-      }
+      const waist = col.map(v => v * 0.92);
+      cap([J.pel[0] + 0.005, 0, J.pel[2]], [J.pel[0] + 0.005, 0, J.pel[2] - 0.03], 0.055, waist); // elastic waist
     },
     // jeans: denim blue, baggy thick legs to the ankle with a rolled cuff
     jeans: (J, cap, pr, skin, col, legR) => {
