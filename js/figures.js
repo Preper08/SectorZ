@@ -261,7 +261,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
 
   // torso: pelvis-to-neck capsule + shoulder line + shorts hip piece, plus the clothing
   // details selected from CLOTHING_FIGS by bodyId (default: plain undershirt, no extras)
-  function drawTorso(J, spec, cap, skin, pants, shirt, pr) {
+  function drawTorso(J, spec, cap, skin, pants, shirt, pr, quad) {
     cap(J.pel, J.neck, 0.155, shirt, { torso: true });
     cap(J.shL, J.shR, 0.075, shirt);
     cap(J.pel, [J.pel[0], J.pel[1], J.pel[2] - 0.05], 0.15, pants);
@@ -269,7 +269,8 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // A fourth argument tells a garment that a vest is worn over it: front details must not be
     // painted on top of the plate, or the vest looks like it is under the shirt. The fifth passes
     // the projection helper so garments can place depth-sensitive pieces (e.g. coat tails).
-    if (cf) cf(J, cap, shirt, !!spec.vestId, pr);
+    // The sixth draws flat decals (patch pockets) that would look bulky as capsules.
+    if (cf) cf(J, cap, shirt, !!spec.vestId, pr, quad);
   }
 
   // arms: upper arm + forearm with IK elbow, sleeve or bare skin
@@ -540,21 +541,25 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       }
       cap([J.pel[0] + 0.02, -0.15, J.pel[2] + 0.02], [J.pel[0] + 0.02, 0.15, J.pel[2] + 0.02], 0.16, shirt); // hem
     },
-    // hospital lab coat: a plain white front with only two lower square pockets, a thin zip
-    // line and a small stain. No collars, lapels or pocket flaps - the icon's minimal silhouette.
-    surgicalcoat: (J, cap, shirt, covered, pr) => {
-      const dk = shirt.map(v => v * 0.62);
+    // hospital lab coat: matches its inventory icon - one thin centre line, two flat square
+    // lower pockets with a bright top flap, and a faint red stain on the chest.
+    surgicalcoat: (J, cap, shirt, covered, pr, quad) => {
+      const dk = shirt.map(v => v * 0.6), lt = shirt.map(v => Math.min(255, v * 1.3 + 6));
+      const pocket = shirt.map(v => v * 0.8);
       // Coat front sits proud of the scrub torso underneath.
       cap([J.pel[0] + 0.015, 0, J.pel[2] + 0.06], [J.neck[0] + 0.01, 0, J.neck[2] - 0.05], 0.165, shirt, { hem: true });
       if (!covered) {
-        const xf = J.pel[0] + 0.175;
-        cap([xf, 0, J.pel[2] + 0.07], [xf, 0, J.neck[2] - 0.07], 0.01, dk); // thin zipper line
-        const pocket = shirt.map(v => v * 0.88);
-        for (const y of [-0.095, 0.095]) {
-          cap([xf, y, J.pel[2] + 0.15], [xf, y, J.pel[2] + 0.23], 0.05, pocket);
-          cap([xf + 0.006, y, J.pel[2] + 0.15], [xf + 0.006, y, J.pel[2] + 0.23], 0.007, dk); // square outline
+        const xf = J.pel[0] + 0.175, z0 = J.pel[2];
+        cap([xf, 0, J.neck[2] - 0.06], [xf, 0, z0 + 0.06], 0.01, dk); // thin centre line
+        // Flat patch pockets: real rectangles drawn as decals, with a thin bright flap across
+        // the top. The body stays visible instead of reading as one thick capsule bar.
+        for (const y of [-0.086, 0.086]) {
+          const y0 = y - 0.042, y1 = y + 0.042, zb = z0 + 0.10, zt = z0 + 0.20, zf = zt - 0.018;
+          quad([[xf, y0, zb], [xf, y1, zb], [xf, y1, zt], [xf, y0, zt]], pocket, { edge: true });
+          quad([[xf + 0.002, y0, zf], [xf + 0.002, y1, zf], [xf + 0.002, y1, zt], [xf + 0.002, y0, zt]], lt);
         }
-        cap([xf + 0.012, 0.055, J.pel[2] + 0.33], [xf + 0.012, 0.055, J.pel[2] + 0.4], 0.02, [150, 72, 64]); // red detail
+        // Faint vertical red stain on the left chest, like the icon: taller and a touch stronger.
+        cap([xf + 0.008, 0.045, z0 + 0.25], [xf + 0.008, 0.055, z0 + 0.37], 0.012, [190, 96, 90]);
       }
       // Two upright tails sort against their own leg, the same way the parka does.
       const hipD = [0, 1].map(i => Math.max(pr(J.pel).d + 0.02,
@@ -1049,10 +1054,16 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const pr = p => { const wx = p[0] * ca - p[1] * sa, wy = p[0] * sa + p[1] * ca; return { x: (wx - wy) * 32, y: (wx + wy) * 16 - p[2] * ZU, d: wx * VX + wy * VY + p[2] * VZ }; };
     const parts = [];
     const cap = (a, b, r, col, extra) => { const pa = pr(a), pb = pr(b); parts.push(Object.assign({ pa, pb, w: r * 2 * SC, col, d: (pa.d + pb.d) / 2 }, extra || {})); };
+    // Flat decal: four body-local corners projected to a filled polygon. Used for patch pockets
+    // and flaps, which read as thin sewn-on cloth instead of round capsules.
+    const quad = (pts, col, extra) => {
+      const pp = pts.map(pr);
+      parts.push(Object.assign({ pts: pp, col, d: pp.reduce((s, q) => s + q.d, 0) / pp.length }, extra || {}));
+    };
     const skin = spec.skin, shirt = spec.shirt, pants = spec.pants, shoes = spec.shoes || [30, 28, 28];
     const rb = spec.armR || 0.062;
     drawLegs(J, spec, cap, pr, skin, pants, shoes);
-    drawTorso(J, spec, cap, skin, pants, shirt, pr);
+    drawTorso(J, spec, cap, skin, pants, shirt, pr, quad);
     drawArms(J, spec, cap, rb, skin, shirt, pr);
     drawVest(J, spec, cap);
     cap(J.neck, J.head, 0.05, skin);
@@ -1062,7 +1073,10 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const hp = pr(J.head), hr = 0.125 * SC;
     // bounds
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    for (const p of parts) for (const q of [p.pa, p.pb]) { x0 = Math.min(x0, q.x - p.w / 2); x1 = Math.max(x1, q.x + p.w / 2); y0 = Math.min(y0, q.y - p.w / 2); y1 = Math.max(y1, q.y + p.w / 2); }
+    for (const p of parts) {
+      if (p.pts) { for (const q of p.pts) { x0 = Math.min(x0, q.x - 2); x1 = Math.max(x1, q.x + 2); y0 = Math.min(y0, q.y - 2); y1 = Math.max(y1, q.y + 2); } }
+      else for (const q of [p.pa, p.pb]) { x0 = Math.min(x0, q.x - p.w / 2); x1 = Math.max(x1, q.x + p.w / 2); y0 = Math.min(y0, q.y - p.w / 2); y1 = Math.max(y1, q.y + p.w / 2); }
+    }
     x0 = Math.min(x0, hp.x - hr - 3); x1 = Math.max(x1, hp.x + hr + 3); y0 = Math.min(y0, hp.y - hr - 4); y1 = Math.max(y1, hp.y + hr + 3);
     const pad = 6, w = Math.ceil(x1 - x0) + pad * 2, h = Math.ceil(y1 - y0) + pad * 2;
     const [c, x] = U.canvas2d(w, h);
@@ -1150,6 +1164,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     for (const p of parts) {
       if (!headDone && p.d > hd + 0.0) { drawHead(); headDone = true; }
       const col = p.col;
+      if (p.pts) { // flat sewn-on decal (patch pocket, flap): filled polygon, no capsule contour
+        x.beginPath(); x.moveTo(p.pts[0].x, p.pts[0].y);
+        for (let i = 1; i < p.pts.length; i++) x.lineTo(p.pts[i].x, p.pts[i].y);
+        x.closePath(); x.fillStyle = rgb(col, 1); x.fill();
+        if (p.edge) { x.strokeStyle = 'rgba(0,0,0,0.32)'; x.lineWidth = 0.8; x.stroke(); }
+        continue;
+      }
       x.lineWidth = p.w + 1.6; x.strokeStyle = 'rgba(0,0,0,0.55)'; x.beginPath(); x.moveTo(p.pa.x, p.pa.y); x.lineTo(p.pb.x, p.pb.y); x.stroke();
       x.lineWidth = p.w; x.strokeStyle = rgb(col, 0.82); x.beginPath(); x.moveTo(p.pa.x, p.pa.y); x.lineTo(p.pb.x, p.pb.y); x.stroke();
       x.lineWidth = p.w * 0.62; x.strokeStyle = rgb(col, 1.08); x.beginPath(); x.moveTo(p.pa.x - p.w * 0.1, p.pa.y - p.w * 0.12); x.lineTo(p.pb.x - p.w * 0.1, p.pb.y - p.w * 0.12); x.stroke();
@@ -1246,7 +1267,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // Appearance overrides come from the character screen; old saves / NPCs keep the defaults.
     // They must be part of the cache id or two looks with the same outfit would share a sprite.
     const skin = eq.skinCol || SKIN[1], hair = eq.hairCol || HAIR[1], bald = !!eq.bald, pants = eq.legsCol || skin;
-    const fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'hoodie', 'sweater', 'padded', 'surgicalcoat'].indexOf(eq.bodyId) >= 0;
+    const fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'hoodie', 'sweater', 'padded'].indexOf(eq.bodyId) >= 0;
     // Colours are part of the sprite's identity. Without them, two tints of the same item share
     // a cache key and the rendered colour appears to change whenever the pose or angle changes.
     const ck = c => c ? c.join(',') : '-';
@@ -1279,7 +1300,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.hat = [220, 222, 215].map(v => v * dirt); spec.headId = 'surgicalcap';
       // The uniform is the real Lab Coat + Scrub Pants, so the figure and a corpse's possible
       // loot describe the same outfit (the surgical cap stays a figure-only headpiece).
-      spec.bodyId = 'surgicalcoat'; spec.legsId = 'scrubpants'; spec.fullSleeve = true;
+      spec.bodyId = 'surgicalcoat'; spec.legsId = 'scrubpants';
       spec.worn = ['surgicalcoat', 'scrubpants'];
       spec.blood = 6 + ((r() * 6) | 0);
     }
