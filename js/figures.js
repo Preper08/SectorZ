@@ -233,12 +233,12 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // low shoes just a little. Bare feet keep the full leg.
     const id = spec.feetId;
     const tuck = (id === 'boots' || id === 'policeboots' || id === 'milboots') ? 0.93
-      : (id === 'sneakers' || id === 'runners') ? 0.92 : 1;
+      : (id === 'sneakers' || id === 'runners' || id === 'casualshoes') ? 0.92 : 1;
     // Capsule radii are in sprite pixels (SC) while height is in world units (ZU), so a capsule
     // centred on the z=0 ankle reaches below the floor. Lift the ground contact per footwear so
     // the lowest visible piece - sole, shoe or bare shin - rests on the floor instead of sinking.
     // A player without footwear has feetId null, which must use the barefoot offset too.
-    const ground = { barefoot: 0.08, sneakers: 0.046, runners: 0.048, boots: 0.04, policeboots: 0.042, milboots: 0.046 };
+    const ground = { barefoot: 0.08, sneakers: 0.046, runners: 0.048, casualshoes: 0.046, boots: 0.04, policeboots: 0.042, milboots: 0.046 };
     const gz = ground[id || 'barefoot'] || 0;
     const groundJ = gz ? Object.assign({}, J, {
       footL: [J.footL[0], J.footL[1], J.footL[2] + gz],
@@ -934,6 +934,22 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         cap([heel[0], heel[1], heel[2] + 0.004 * s], [toe[0], toe[1], toe[2] + 0.004 * s], 0.043 * s, shoes.map(v => v * 0.5), { sole: true, d: d + 0.006 }); // dark rubber sole
       });
     },
+    // casual shoes: low leather lace-up with eyelet rows, plain vamp and a thin dark sole
+    casualshoes: (J, cap, pr, skin, shoes, shin, sc) => {
+      const s = sc === undefined ? 1 : sc;
+      [[J.footL, shin && shin.L], [J.footR, shin && shin.R]].forEach(([ft, sd]) => {
+        const d = Math.max(pr(ft).d, sd || -Infinity) + 0.03;
+        const heel = [ft[0] - 0.04 * s, ft[1], ft[2] + 0.032 * s], toe = [ft[0] + 0.13 * s, ft[1], ft[2] + 0.032 * s];
+        cap(heel, toe, 0.046 * s, shoes, { d }); // leather upper
+        const a = lerp3(heel, toe, 0.12), b = lerp3(heel, toe, 0.44);
+        cap([a[0], a[1], a[2] + 0.018 * s], [b[0], b[1], b[2] + 0.018 * s], 0.016 * s, shoes.map(v => Math.min(255, v * 1.45)), { lace: true, d: d + 0.012 }); // laces
+        for (const y of [-0.022, 0.022]) {
+          const a2 = lerp3(heel, toe, 0.15), b2 = lerp3(heel, toe, 0.42);
+          cap([a2[0], a2[1] + y * s, a2[2] + 0.014 * s], [b2[0], b2[1] + y * s, b2[2] + 0.014 * s], 0.006 * s, shoes.map(v => v * 0.45), { d: d + 0.018 }); // eyelet rows
+        }
+        cap([heel[0], heel[1], heel[2] + 0.004 * s], [toe[0], toe[1], toe[2] + 0.004 * s], 0.044 * s, shoes.map(v => v * 0.5), { sole: true, d: d + 0.006 }); // thin sole
+      });
+    },
     // running shoes: slim silhouette, bright side stripe, dark heel counter and a white midsole
     runners: (J, cap, pr, skin, shoes, shin, sc) => {
       const s = sc === undefined ? 1 : sc;
@@ -1307,8 +1323,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         else if (style < 0.85) { spec.legsId = 'cargopants'; spec.pants = [92, 94, 72].map(v => v * wear); }
         else { spec.legsId = 'tracksuit'; spec.pants = [70, 76, 92].map(v => v * wear); }
         const ft = r();
-        if (ft < 0.5) { spec.feetId = 'sneakers'; spec.shoes = [200, 200, 190]; }
-        else if (ft < 0.8) { spec.feetId = 'boots'; spec.shoes = [70, 54, 40]; }
+        if (ft < 0.38) { spec.feetId = 'sneakers'; spec.shoes = [200, 200, 190]; }
+        else if (ft < 0.58) {
+          spec.feetId = 'casualshoes';
+          const shades = DSZ.CLOTH_TINTS && DSZ.CLOTH_TINTS.casualshoes;
+          spec.shoes = shades ? hexRgb(shades[(r() * shades.length) | 0]) : [42, 42, 46];
+        }
+        else if (ft < 0.82) { spec.feetId = 'boots'; spec.shoes = [70, 54, 40]; }
         else { spec.feetId = 'runners'; spec.shoes = [90, 100, 120]; }
       } else if (lv < 0.85) { // shorts, with shoes more often than not
         spec.legsId = 'shorts';
