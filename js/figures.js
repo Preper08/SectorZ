@@ -308,12 +308,10 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const bk = [J.pel[0] + sx * mid - nx * off, 0, J.pel[2] + sz * mid - nz * off + (small ? 0 : 0.02)];
     // Pack-local point: local z runs along the back, local x perpendicular to it.
     const bp = (x, y, z) => [bk[0] + nx * x + ux * z, y, bk[2] + nz * x + uz * z];
-    // Keep the pack on the correct side of the torso at every heading: behind it when the
-    // character faces the camera, in front when the back is turned. The natural depth already
-    // picks the side, but the pack is wide enough to overlap the torso, so a small bias makes
-    // the order unambiguous instead of letting the two capsules fight for the same pixels.
+    // A small bias only resolves the torso/pack overlap. It must stay smaller than the arm's
+    // own depth lead: a large bias made the duty pack paint over the near hand at side angles.
     const bagD = pr(bk).d, torsoD = (pr(J.pel).d + pr(J.neck).d) / 2;
-    const back = bagD < torsoD ? bagD - 0.45 : bagD + 0.45;
+    const back = bagD < torsoD ? bagD - 0.06 : bagD + 0.06;
     if (small) {
       // fanny pack: small pouch on the lower back / hip
       cap(bp(0, -0.08, -0.05), bp(0, 0.08, 0.05), 0.085, spec.bag, { bag: true, d: back });
