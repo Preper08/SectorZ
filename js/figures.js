@@ -539,6 +539,27 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         cap([xf, 0.085, J.pel[2] + 0.19], [xf, 0.085, J.pel[2] + 0.28], 0.02, dk);
       }
       cap([J.pel[0] + 0.02, -0.15, J.pel[2] + 0.02], [J.pel[0] + 0.02, 0.15, J.pel[2] + 0.02], 0.16, shirt); // hem
+    },
+    // hospital lab coat: stand collar, open front, wide lapels, big patch pockets and a split
+    // coat tail that falls over the hips without swallowing the legs.
+    surgicalcoat: (J, cap, shirt, covered, pr) => {
+      const dk = shirt.map(v => v * 0.6), lt = shirt.map(v => Math.min(255, v * 1.2));
+      cap([J.neck[0] - 0.02, -0.075, J.neck[2] - 0.02], [J.neck[0] - 0.02, 0.075, J.neck[2] - 0.02], 0.06, shirt); // collar
+      if (!covered) {
+        const xf = J.pel[0] + 0.16;
+        cap([xf, 0, J.pel[2] + 0.07], [xf, 0, J.neck[2] - 0.07], 0.013, dk); // open front
+        for (const y of [-0.075, 0.075]) {
+          cap([J.neck[0] - 0.01, y, J.neck[2] - 0.01], [J.pel[0] + 0.04, y * 0.5, J.pel[2] + 0.15], 0.03, lt); // lapel
+          cap([xf, y, J.pel[2] + 0.17], [xf, y, J.pel[2] + 0.29], 0.024, dk); // patch pocket
+        }
+      }
+      // Two upright tails sort against their own leg, the same way the parka does.
+      const hipD = [0, 1].map(i => Math.max(pr(J.pel).d + 0.02,
+        (pr(i ? J.hipR : J.hipL).d + pr(i ? J.kneeR : J.kneeL).d) / 2 + 0.06));
+      for (let i = 0; i < 2; i++) {
+        const y = i ? 0.1 : -0.1;
+        cap([J.pel[0] + 0.01, y, J.pel[2] + 0.02], [J.pel[0] + 0.01, y, J.pel[2] - 0.09], 0.05, shirt, { d: hipD[i] });
+      }
     }
   };
 
@@ -797,6 +818,17 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       cap(J.kneeL, J.footL, 0.012, crease, { d: (pr(J.kneeL).d + pr(J.footL).d) / 2 + 0.012 });
       cap(J.hipR, J.kneeR, 0.012, crease, { d: (pr(J.hipR).d + pr(J.kneeR).d) / 2 + 0.012 });
       cap(J.kneeR, J.footR, 0.012, crease, { d: (pr(J.kneeR).d + pr(J.footR).d) / 2 + 0.012 });
+    },
+    // scrub pants: loose white cloth, elastic waistband and simple side seams, no pressed crease
+    scrubpants: (J, cap, pr, skin, col, legR) => {
+      cap(J.hipL, J.kneeL, legR * 0.96, col); cap(J.kneeL, J.footL, 0.068, col);
+      cap(J.hipR, J.kneeR, legR * 0.96, col); cap(J.kneeR, J.footR, 0.068, col);
+      const dk = col.map(v => v * 0.74);
+      cap([J.pel[0] + 0.005, 0, J.pel[2]], [J.pel[0] + 0.005, 0, J.pel[2] - 0.05], 0.07, dk); // elastic waist
+      for (const y of [-0.1, 0.1]) {
+        cap([J.kneeL[0], y * 0.5, J.kneeL[2]], [J.footL[0], y * 0.5, J.footL[2]], 0.01, dk); // side seams
+        cap([J.kneeR[0], y * 0.5, J.kneeR[2]], [J.footR[0], y * 0.5, J.footR[2]], 0.01, dk);
+      }
     },
     // jeans: denim blue, baggy thick legs to the ankle with a rolled cuff
     jeans: (J, cap, pr, skin, col, legR) => {
@@ -1198,7 +1230,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // Appearance overrides come from the character screen; old saves / NPCs keep the defaults.
     // They must be part of the cache id or two looks with the same outfit would share a sprite.
     const skin = eq.skinCol || SKIN[1], hair = eq.hairCol || HAIR[1], bald = !!eq.bald, pants = eq.legsCol || skin;
-    const fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'hoodie', 'sweater', 'padded'].indexOf(eq.bodyId) >= 0;
+    const fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'hoodie', 'sweater', 'padded', 'surgicalcoat'].indexOf(eq.bodyId) >= 0;
     // Colours are part of the sprite's identity. Without them, two tints of the same item share
     // a cache key and the rendered colour appears to change whenever the pose or angle changes.
     const ck = c => c ? c.join(',') : '-';
@@ -1229,6 +1261,10 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.pants = [214, 216, 210].map(v => v * dirt); // white scrubs, stained like the coat
       spec.shoes = [60, 64, 70]; spec.armR = 0.058;
       spec.hat = [220, 222, 215].map(v => v * dirt); spec.headId = 'surgicalcap';
+      // The uniform is the real Lab Coat + Scrub Pants, so the figure and a corpse's possible
+      // loot describe the same outfit (the surgical cap stays a figure-only headpiece).
+      spec.bodyId = 'surgicalcoat'; spec.legsId = 'scrubpants'; spec.fullSleeve = true;
+      spec.worn = ['surgicalcoat', 'scrubpants'];
       spec.blood = 6 + ((r() * 6) | 0);
     }
     if (type === 'police') {
@@ -1261,7 +1297,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     } else if (type === 'military') {
       spec.legsId = 'milpants'; spec.feetId = 'milboots'; spec.shoes = [122, 98, 70];
     } else if (type === 'doctor') {
-      spec.legsId = 'trousers'; spec.feetId = 'sneakers'; spec.shoes = [210, 212, 205];
+      spec.feetId = 'sneakers'; spec.shoes = [210, 212, 205];
     } else {
       const lv = r();
       if (lv < 0.55) { // full-length trousers

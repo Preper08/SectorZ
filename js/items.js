@@ -112,6 +112,9 @@
   // police uniform shirt: same torso footprint as other shirts, but a third chest pocket for the
   // radio. Tougher than a jacket, well below a leather or padded coat; navy like the riot helmet.
   it('policeshirt', 'Police Shirt', 'clothes', { w: 2, h: 2, slot: 'body', def: 9, warm: 9, cols: 3, rows: 1, col: '#203154', desc: 'Navy duty shirt. Badge, radio pocket and shoulder tabs.' });
+  // Hospital staff uniform: a stained white lab coat and matching scrub trousers. Same bag
+  // footprint as an ordinary shirt and trousers, with roomy instrument pockets on the coat.
+  it('surgicalcoat', 'Lab Coat', 'clothes', { w: 2, h: 2, slot: 'body', def: 7, warm: 8, cols: 3, rows: 2, col: '#d6d8d2', desc: 'White hospital coat. Roomy instrument pockets.' });
   // vest slot: worn over the BODY clothing, drawn as an overlay layer; more pockets than any body item.
   // Display name only - the id 'vest' is also the equipment slot, so saves stay compatible.
   it('vest', 'Ballistic Vest', 'clothes', { w: 2, h: 2, slot: 'vest', def: 38, warm: 4, cols: 4, rows: 3, col: '#2c3852', desc: 'Reduces bite damage. Many pouches.' });
@@ -143,6 +146,7 @@
   // Police trousers match the protection ceiling of cargo pants but carry more duty pockets,
   // at the cost of a taller 2x3 footprint in the bag.
   it('policepants', 'Police Pants', 'clothes', { w: 2, h: 3, slot: 'legs', def: 6, cols: 4, rows: 2, col: '#1c2a4a', desc: 'Navy duty trousers. Reinforced knees and eight pockets.' });
+  it('scrubpants', 'Scrub Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 3, cols: 3, rows: 1, col: '#d6d8d2', desc: 'Loose white scrub trousers. Light and easy to move in.' });
   // feet (FEET slot): sneakers are quieter than boots; running shoes add a small speed bonus
   it('sneakers', 'Sneakers', 'clothes', { w: 1, h: 1, slot: 'feet', def: 1, warm: 2, quiet: 2.5, col: '#8a8a8a', desc: 'Quiet steps.' });
   it('runners', 'Running Shoes', 'clothes', { w: 1, h: 1, slot: 'feet', def: 0, warm: 1, quiet: 3, speed: 0.08, col: '#c8c8d0', desc: 'Light. Faster running.' });
@@ -196,7 +200,7 @@
     clothes: { n: [1, 3], t: [['jacket', 4], ['hoodie', 4], ['flannel', 5], ['sweater', 3], ['leather', 1.8], ['raincoat', 1.6], ['wintercoat', 0.7], ['cap', 4], ['beanie', 2], ['buckethat', 2.5], ['boots', 3], ['sneakers', 3], ['jeans', 5], ['trousers', 3], ['tracksuit', 2], ['cargopants', 1.5], ['policeshirt', 0.25], ['policepants', 0.25], ['cloth', 6], ['rags', 6], ['fannypack', 2], ['backpack', 1.4]] },
     living: { n: [0, 2], t: [['battery', 4], ['rags', 3], ['candy', 3], ['chips', 3], ['soda', 3], ['radio', 1], ['lighter', 2], ['tape', 1]] },
     books: { n: [0, 1], t: [['rags', 3], ['map', 2], ['matches', 3], ['candy', 1]] },
-    medical: { n: [0, 3], t: [['bandage', 9], ['painkillers', 6], ['antibiotics', 2.5], ['splint', 1.5], ['medkit', 1.2], ['rags', 3]] },
+    medical: { n: [0, 3], t: [['bandage', 9], ['painkillers', 6], ['antibiotics', 2.5], ['splint', 1.5], ['medkit', 1.2], ['rags', 3], ['surgicalcoat', 0.7], ['scrubpants', 1.2]] },
     hospital: { n: [1, 4], t: [['bandage', 8], ['painkillers', 6], ['antibiotics', 5], ['medkit', 4], ['splint', 3], ['water', 3]] },
     pharmacy: { n: [1, 4], t: [['bandage', 8], ['painkillers', 8], ['antibiotics', 4], ['medkit', 3], ['candy', 3], ['water', 3], ['splint', 1.5]] },
     ward: { n: [0, 2], t: [['bandage', 6], ['painkillers', 3], ['rags', 3], ['splint', 1]] },
@@ -233,7 +237,7 @@
     zombieCrawler: { n: [1, 1], t: [['rags', 6], ['cloth', 4], ['candy', 2], ['keys', 1], ['bandage', 1.5]], none: 0.45 },
     // One guaranteed roll for a body searched inside a themed building: the place they died in
     // is what they were carrying. Used at 50% so corpses still differ from the shelves.
-    zombieMedical: { n: [1, 1], t: [['bandage', 6], ['painkillers', 5], ['antibiotics', 2], ['splint', 2], ['rags', 4]] },
+    zombieMedical: { n: [1, 1], t: [['bandage', 6], ['painkillers', 5], ['antibiotics', 2], ['splint', 2], ['rags', 4], ['surgicalcoat', 0.8], ['scrubpants', 1]] },
     zombieGuns: { n: [1, 1], t: [['ammo9', 6], ['shell', 4], ['ammo762', 3], ['rags', 4], ['keys', 2]] },
     zombieFood: { n: [1, 1], t: [['beans', 4], ['water', 4], ['candy', 4], ['chips', 4], ['bread', 3], ['soda', 4]] },
     zombieTools: { n: [1, 1], t: [['nails', 4], ['scrap', 4], ['tape', 3], ['wire', 3], ['crowbar', 1.5], ['hammer', 1.5], ['rags', 3]] },
@@ -245,7 +249,7 @@
     zombiePolice: { n: [1, 2], t: [['policeshirt', 2.2], ['policepants', 2.2], ['policeboots', 2], ['vest', 1.6], ['helmet', 1.6], ['policepack', 1.1], ['pistol', 1.5], ['smg', 0.7], ['ammo9', 6], ['keys', 2], ['radio', 2], ['flashlight', 2], ['bandage', 2]] },
     // Infected staff still clutching what they took from the ward: the best medical drops in the
     // game outside the hospital shelves themselves.
-    zombieDoctor: { n: [1, 2], t: [['bandage', 8], ['painkillers', 7], ['antibiotics', 4.5], ['medkit', 3], ['splint', 2.5], ['rags', 3], ['water', 2], ['flashlight', 1.2]] },
+    zombieDoctor: { n: [1, 2], t: [['bandage', 8], ['painkillers', 7], ['antibiotics', 4.5], ['medkit', 3], ['splint', 2.5], ['rags', 3], ['water', 2], ['flashlight', 1.2], ['surgicalcoat', 1.4], ['scrubpants', 1.8]] },
     car: { n: [0, 2], t: [['rags', 3], ['gascan', 2], ['tape', 2], ['battery', 2], ['flashlight', 1.2], ['soda', 2], ['crowbar', 1.2], ['tire', 1.5], ['map', 2], ['keys', 0.7], ['policeboots', 0.25], ['policepack', 0.15]] },
     cartrunk: { n: [0, 3], t: [['scrap', 3], ['tire', 2], ['gascan', 2.5], ['wire', 2], ['rags', 3], ['tape', 2], ['water', 2], ['beans', 2], ['backpack', 0.8], ['crowbar', 1.5], ['policeboots', 0.4], ['policepack', 0.35]] }
   };
