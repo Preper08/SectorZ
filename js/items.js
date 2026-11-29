@@ -122,6 +122,9 @@
   it('cap', 'Cap', 'clothes', { slot: 'head', def: 2, warm: 3, col: '#2a3a5a', desc: 'Classic six-panel cap with a visor. Barely protects.' });
   it('beanie', 'Beanie', 'clothes', { slot: 'head', def: 1, warm: 12, col: '#7a4a4a', desc: 'Knitted wool hat. Warmer than a cap, but minimal protection.' });
   it('buckethat', 'Bucket Hat', 'clothes', { slot: 'head', def: 1, warm: 6, col: '#6a6a52', desc: 'Soft cotton hat with a drooping all-round brim. Keeps the sun and rain off.' });
+  // The hospital staff cap: no visor, soft cloth gathered at the back. Matches the lab coat
+  // and scrub pants, and is the same headpiece the infected ward staff wear.
+  it('surgicalcap', 'Surgical Cap', 'clothes', { slot: 'head', def: 2, warm: 4, col: '#dcded7', desc: 'White scrub cap. No visor.' });
   // legs (LEGS slot): pocket capacity differs per item (cols/rows like bags).
   // The ladder follows how much cloth and how many seams an item has, from nothing but a
   // waistband up to proper cargo trousers: 2, 3, 4, 5, 6. Leg length alone is not the whole
@@ -204,7 +207,7 @@
     clothes: { n: [1, 3], t: [['jacket', 4], ['hoodie', 4], ['flannel', 5], ['sweater', 3], ['leather', 1.8], ['raincoat', 1.6], ['wintercoat', 0.7], ['cap', 4], ['beanie', 2], ['buckethat', 2.5], ['boots', 3], ['sneakers', 3], ['casualshoes', 3], ['jeans', 5], ['trousers', 3], ['tracksuit', 2], ['cargopants', 1.5], ['policeshirt', 0.25], ['policepants', 0.25], ['cloth', 6], ['rags', 6], ['fannypack', 2], ['backpack', 1.4]] },
     living: { n: [0, 2], t: [['battery', 4], ['rags', 3], ['candy', 3], ['chips', 3], ['soda', 3], ['radio', 1], ['lighter', 2], ['tape', 1]] },
     books: { n: [0, 1], t: [['rags', 3], ['map', 2], ['matches', 3], ['candy', 1]] },
-    medical: { n: [0, 3], t: [['bandage', 9], ['painkillers', 6], ['antibiotics', 2.5], ['splint', 1.5], ['medkit', 1.2], ['rags', 3], ['surgicalcoat', 0.7], ['scrubpants', 1.2]] },
+    medical: { n: [0, 3], t: [['bandage', 9], ['painkillers', 6], ['antibiotics', 2.5], ['splint', 1.5], ['medkit', 1.2], ['rags', 3], ['surgicalcoat', 0.7], ['scrubpants', 1.2], ['surgicalcap', 0.9]] },
     hospital: { n: [1, 4], t: [['bandage', 8], ['painkillers', 6], ['antibiotics', 5], ['medkit', 4], ['splint', 3], ['water', 3]] },
     pharmacy: { n: [1, 4], t: [['bandage', 8], ['painkillers', 8], ['antibiotics', 4], ['medkit', 3], ['candy', 3], ['water', 3], ['splint', 1.5]] },
     ward: { n: [0, 2], t: [['bandage', 6], ['painkillers', 3], ['rags', 3], ['splint', 1]] },
@@ -253,7 +256,7 @@
     zombiePolice: { n: [1, 2], t: [['policeshirt', 2.2], ['policepants', 2.2], ['policeboots', 2], ['vest', 1.6], ['helmet', 1.6], ['policepack', 1.1], ['pistol', 1.5], ['smg', 0.7], ['ammo9', 6], ['keys', 2], ['radio', 2], ['flashlight', 2], ['bandage', 2]] },
     // Infected staff still clutching what they took from the ward: the best medical drops in the
     // game outside the hospital shelves themselves.
-    zombieDoctor: { n: [1, 2], t: [['bandage', 8], ['painkillers', 7], ['antibiotics', 4.5], ['medkit', 3], ['splint', 2.5], ['rags', 3], ['water', 2], ['flashlight', 1.2], ['surgicalcoat', 1.4], ['scrubpants', 1.8]] },
+    zombieDoctor: { n: [1, 2], t: [['bandage', 8], ['painkillers', 7], ['antibiotics', 4.5], ['medkit', 3], ['splint', 2.5], ['rags', 3], ['water', 2], ['flashlight', 1.2], ['surgicalcoat', 1.4], ['scrubpants', 1.8], ['surgicalcap', 1.2]] },
     car: { n: [0, 2], t: [['rags', 3], ['gascan', 2], ['tape', 2], ['battery', 2], ['flashlight', 1.2], ['soda', 2], ['crowbar', 1.2], ['tire', 1.5], ['map', 2], ['keys', 0.7], ['policeboots', 0.25], ['policepack', 0.15]] },
     cartrunk: { n: [0, 3], t: [['scrap', 3], ['tire', 2], ['gascan', 2.5], ['wire', 2], ['rags', 3], ['tape', 2], ['water', 2], ['beans', 2], ['backpack', 0.8], ['crowbar', 1.5], ['policeboots', 0.4], ['policepack', 0.35]] }
   };
