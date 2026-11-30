@@ -696,7 +696,8 @@
       }
       for (const r of rooms) {
         const t = r.type;
-        if (t === 'living') { floorRect(r, rng() < 0.5 ? G.WOOD : G.CARPET); put(b, r, rng, O.COUCH, { loot: 'living' }); // TV placed opposite front door, facing into room
+        if (t === 'living') { floorRect(r, rng() < 0.5 ? G.WOOD : G.CARPET); // Place furniture 1-per-type so no two COUCH/TV/BOOKSHELF appear in the same house.
+       if (b.props.every(p => p.t !== O.COUCH)) put(b, r, rng, O.COUCH, { loot: 'living' }); // TV placed opposite front door, facing into room
         // The TV screen faces WALL_SIDE[DIR_OPP[f]]; the isometric camera only sees
         // faces pointing east(+x)/south(+y), i.e. TVs mounted on west(0)/north(1) walls.
         // Prefer the wall opposite the door when it is camera-visible, else any visible wall.
@@ -705,8 +706,9 @@
         const visibleWalls = [0, 1];
         const walls = visibleWalls.indexOf(opposite) >= 0
           ? [opposite].concat(visibleWalls.filter(w => w !== opposite)) : visibleWalls;
-        put(b, r, rng, O.TV, { wall: walls });
-        put(b, r, rng, O.BOOKSHELF, { loot: 'books' }); putFree(b, r, rng, O.TABLE); if (rng() < 0.6) put(b, r, rng, O.BOOKSHELF, { loot: 'books' });
+        // Place TV 1-per-house.
+        if (b.props.every(p => p.t !== O.TV)) put(b, r, rng, O.TV, { wall: walls });
+        if (b.props.every(p => p.t !== O.BOOKSHELF)) put(b, r, rng, O.BOOKSHELF, { loot: 'books' }); putFree(b, r, rng, O.TABLE); if (rng() < 0.6 && b.props.every(p => p.t !== O.BOOKSHELF)) put(b, r, rng, O.BOOKSHELF, { loot: 'books' });
       }
         else if (t === 'kitchen') { floorRect(r, G.LINO); put(b, r, rng, O.FRIDGE, { loot: 'fridge' }); put(b, r, rng, O.KCAB, { loot: 'kitchen' }); put(b, r, rng, O.KCAB, { loot: 'kitchen' }); put(b, r, rng, O.COUNTER, { loot: 'kitchen' }); put(b, r, rng, O.SINK); if (rng() < 0.7) putFree(b, r, rng, O.TABLE); if (rng() < 0.7) putFree(b, r, rng, O.CHAIR); }
         else if (t === 'bath') { floorRect(r, G.TILE); put(b, r, rng, O.TOILET); put(b, r, rng, O.SINK); put(b, r, rng, O.MEDCAB, { loot: 'medical' }); }
@@ -738,11 +740,7 @@
         // last resort: any free interior tile outside the kitchen, if no room has a usable wall
         if (!placed) for (const r of prefOrder) { if (putFree(b, r, rng, w[0], w[1])) break; }
       }
-      // Attic crate: an occasional crate of stored odds and ends, never in a kitchen.
-      if (rng() < 0.4) {
-        for (const r of nonKitchen) { if (put(b, r, rng, O.CRATE, { loot: 'attic' })) break; }
-      }
-    } else if (kind === 'shop' || kind === 'super' || kind === 'diner' || kind === 'gasstore') {
+      } else if (kind === 'shop' || kind === 'super' || kind === 'diner' || kind === 'gasstore') {
       const s = b.sales, bk = b.back, st = b.shop || 'general';
       floorRect(s, kind === 'diner' ? G.LINO : G.TILE); floorRect(bk, G.CONC_IN);
       const loot = ({ grocery: 'grocery', pharmacy: 'pharmacy', hardware: 'hardware', clothing: 'clothing', guns: 'guns', general: 'store', diner: 'kitchen', gas: 'gas', electronics: 'electronics' })[st] || 'store';
@@ -766,8 +764,7 @@
         const cx = Math.min(s.x1, Math.max(s.x0, dz[0] + 2)), cy = b.door === 'N' ? s.y0 : s.y1;
         if (!W.getObj(cx, cy)) { const c = { t: O.CHECKOUT, f: 1, b: b.id, v: 0, loot: 'register' }; W.setObj(cx, cy, c); b.props.push(c); }
       }
-      // back room
-      for (let i = 0; i < 3 + ((rng() * 3) | 0); i++) put(b, bk, rng, O.CRATE, { loot: loot === 'guns' ? 'guns' : 'storage' });
+       // back room
       put(b, bk, rng, O.LOCKER, { loot: 'locker' }); if (rng() < 0.5) put(b, bk, rng, O.DESK, { loot: 'office' });
     } else if (kind === 'police') {
       rooms.forEach(r => r.area = (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1));
@@ -809,7 +806,6 @@
           put(b, r, rng, O.LOCKER, { loot: 'military' }); putFree(b, r, rng, O.CHAIR);
         } else if (r.type === 'armory') {
           for (let i = 0; i < 4; i++) put(b, r, rng, O.LOCKER, { loot: 'military' });
-          for (let i = 0; i < 2; i++) put(b, r, rng, O.CRATE, { loot: 'military' });
           put(b, r, rng, O.WORKBENCH, { loot: 'tools' });
         } else {
           put(b, r, rng, O.BED, { loot: 'military' });
@@ -830,13 +826,11 @@
     } else if (kind === 'warehouse') {
       const r = rooms[0]; floorRect(r, G.CONC_IN);
       if (b.office) { floorRect(b.office, G.LINO); put(b, b.office, rng, O.DESK, { loot: 'office' }); put(b, b.office, rng, O.LOCKER, { loot: 'locker' }); }
-      for (let i = 0; i < 16; i++) putFree(b, r, rng, rng() < 0.5 ? O.CRATE : (rng() < 0.5 ? O.PALLET : O.BARREL), { loot: 'industrial' });
       for (let i = 0; i < 4; i++) put(b, r, rng, O.SHELF, { loot: 'industrial' });
       put(b, r, rng, O.WORKBENCH, { loot: 'tools' }); put(b, r, rng, O.GENERATOR);
     } else if (kind === 'church') {
       const r = rooms[0]; floorRect(r, G.WOOD);
       for (let y = r.y0 + 2; y <= r.y1 - 3; y += 2) for (let x = r.x0 + 1; x <= r.x1 - 1; x++) { if (Math.abs(x - (r.x0 + r.x1) / 2) < 1.5) continue; if (!W.getObj(x, y) && !nearDoor(b, x, y)) W.setObj(x, y, { t: O.BENCH, f: 1, b: b.id, v: 0 }); }
-      put(b, r, rng, O.CRATE, { loot: 'church' }); put(b, r, rng, O.WARDROBE, { loot: 'church' });
     } else {
       for (const r of rooms) { r.type = 'office'; floorRect(r, G.CARPET); put(b, r, rng, O.DESK, { loot: 'office' }); put(b, r, rng, O.LOCKER, { loot: 'locker' }); }
     }
