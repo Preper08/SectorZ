@@ -1186,29 +1186,45 @@ function expandHouse(b, W, dir, tiles) {
     if (o && o.t === O.WALL && o.b === b.id) W.setObj(x, y, null);
   };
   if (dir === "up") {
-    b.y -= expandBy; b.h += expandBy;
-    for (const r of b.rooms) { if (r.y0 === oy0) { r.y0 = Math.max(r.y0 - expandBy, b.y); if (r.y0 < b.y) r.y0 = b.y; } }
-    for (let x = ox0; x <= ox1; x++) removeWall(x, oy0);
-    for (let x = b.x; x < b.x + b.w; x++) for (let i = 0; i < expandBy; i++) buildWall(x, b.y + i);
-    for (let y = b.y; y < b.y + b.h; y++) { buildWall(b.x, y); buildWall(b.x + b.w - 1, y); }
+    let n = 0;
+    for (let i = 1; i <= expandBy; i++) { let blocked = false; for (let x = ox0; x <= ox1; x++) { const ry = oy0 - i; if (!W.inb(x, ry) || W.getObj(x, ry)) { blocked = true; break; } } if (blocked) break; n++; }
+    if (n > 0) {
+      b.y = oy0 - n; b.h += n;
+      for (const r of b.rooms) { if (r.y0 === oy0) { r.y0 = Math.max(r.y0 - n, b.y); if (r.y0 < b.y) r.y0 = b.y; } }
+      for (let x = ox0; x <= ox1; x++) removeWall(x, oy0);
+      for (let x = b.x; x < b.x + b.w; x++) for (let i = 0; i < n; i++) buildWall(x, b.y + i);
+      for (let y = b.y; y < b.y + b.h; y++) { buildWall(b.x, y); buildWall(b.x + b.w - 1, y); }
+    }
   } else if (dir === "down") {
-    b.h += expandBy;
-    for (const r of b.rooms) { if (r.y1 === oy1) r.y1 = Math.min(r.y1 + expandBy, b.y + b.h - 1); }
-    for (let x = ox0; x <= ox1; x++) removeWall(x, oy1);
-    for (let x = b.x; x < b.x + b.w; x++) for (let i = 0; i < expandBy; i++) buildWall(x, b.y + b.h - 1 - i);
-    for (let y = b.y; y < b.y + b.h; y++) { buildWall(b.x, y); buildWall(b.x + b.w - 1, y); }
+    let n = 0;
+    for (let i = 1; i <= expandBy; i++) { let blocked = false; for (let x = ox0; x <= ox1; x++) { const ry = oy1 + i; if (!W.inb(x, ry) || W.getObj(x, ry)) { blocked = true; break; } } if (blocked) break; n++; }
+    if (n > 0) {
+      b.h += n;
+      for (const r of b.rooms) { if (r.y1 === oy1) r.y1 = Math.min(r.y1 + n, b.y + b.h - 1); }
+      for (let x = ox0; x <= ox1; x++) removeWall(x, oy1);
+      for (let x = b.x; x < b.x + b.w; x++) for (let i = 0; i < n; i++) buildWall(x, b.y + b.h - 1 - i);
+      for (let y = b.y; y < b.y + b.h; y++) { buildWall(b.x, y); buildWall(b.x + b.w - 1, y); }
+    }
   } else if (dir === "left") {
-    b.x -= expandBy; b.w += expandBy;
-    for (const r of b.rooms) { if (r.x0 === ox0) { r.x0 = Math.max(r.x0 - expandBy, b.x); if (r.x0 < b.x) r.x0 = b.x; } }
-    for (let y = oy0; y <= oy1; y++) removeWall(ox0, y);
-    for (let y = b.y; y < b.y + b.h; y++) for (let i = 0; i < expandBy; i++) buildWall(b.x + i, y);
-    for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
+    let n = 0;
+    for (let i = 1; i <= expandBy; i++) { let blocked = false; for (let y = oy0; y <= oy1; y++) { const cx = ox0 - i; if (!W.inb(cx, y) || W.getObj(cx, y)) { blocked = true; break; } } if (blocked) break; n++; }
+    if (n > 0) {
+      b.x = ox0 - n; b.w += n;
+      for (const r of b.rooms) { if (r.x0 === ox0) { r.x0 = Math.max(r.x0 - n, b.x); if (r.x0 < b.x) r.x0 = b.x; } }
+      for (let y = oy0; y <= oy1; y++) removeWall(ox0, y);
+      for (let y = b.y; y < b.y + b.h; y++) for (let i = 0; i < n; i++) buildWall(b.x + i, y);
+      for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
+    }
   } else if (dir === "right") {
-    b.w += expandBy;
-    for (const r of b.rooms) { if (r.x1 === ox1) r.x1 = Math.min(r.x1 + expandBy, b.x + b.w - 1); }
-    for (let y = oy0; y <= oy1; y++) removeWall(ox1, y);
-    for (let y = b.y; y < b.y + b.h; y++) for (let i = 0; i < expandBy; i++) buildWall(b.x + b.w - 1 - i, y);
-    for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
+    let n = 0;
+    for (let i = 1; i <= expandBy; i++) { let blocked = false; for (let y = oy0; y <= oy1; y++) { const cx = ox1 + i; if (!W.inb(cx, y) || W.getObj(cx, y)) { blocked = true; break; } } if (blocked) break; n++; }
+    if (n > 0) {
+      b.w += n;
+      for (const r of b.rooms) { if (r.x1 === ox1) r.x1 = Math.min(r.x1 + n, b.x + b.w - 1); }
+      for (let y = oy0; y <= oy1; y++) removeWall(ox1, y);
+      for (let y = b.y; y < b.y + b.h; y++) for (let i = 0; i < n; i++) buildWall(b.x + b.w - 1 - i, y);
+      for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
+    }
   }
   return {
     success: true,
