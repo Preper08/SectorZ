@@ -571,7 +571,8 @@
     let rooms = [];
     const kind = o.kind;
     if (kind === 'house') {
-      split(b, inner, rng, 3, 3, rooms);
+      if (o.rooms === 2) split(b, inner, rng, 1, 3, rooms);
+      else split(b, inner, rng, 3, 3, rooms);
     } else if (kind === 'shop' || kind === 'super' || kind === 'diner' || kind === 'gasstore') {
       // sales floor + back room
       const depthDir = o.door;

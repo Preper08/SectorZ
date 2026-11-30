@@ -97,12 +97,12 @@
   }
 
   // ---------------------------------------------------------------- blocks
-  function houseLot(lx, ly, row, col, rows) {
+  function houseLot(lx, ly, row, col, start) {
     const hw = 8 + R(3), hh = 7 + R(2);
     const hx = lx + 1 + R(Math.max(1, 13 - hw - 1));
     const hy = row === 0 ? ly + 3 : ly + 13 - 3 - hh;
     const door = row === 0 ? 'N' : 'S';
-    const b = Bld.make({ x: hx, y: hy, w: hw, h: hh, kind: 'house', door, rng, name: 'House' });
+    const b = Bld.make({ x: hx, y: hy, w: hw, h: hh, kind: 'house', door, rng, name: 'House', rooms: start ? 2 : undefined });
     b.lit = rng() < 0.12;
     if (b.lit) { for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) { const o = W.getObj(x, y); if (o && o.t === O.WINDOW) { o.v = 3; } } }
     const [dx, dy] = b.frontDoor;
@@ -130,10 +130,10 @@
     return b;
   }
 
-  function resBlock(bx, by) {
+  function resBlock(bx, by, start) {
     fill(bx, by, 26, 26, G.GRASS);
     const houses = [];
-    for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) houses.push(houseLot(bx + col * 13, by + row * 13, row, col));
+    for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) houses.push(houseLot(bx + col * 13, by + row * 13, row, col, start && row === 0 && col === 0));
     // fences
     for (let y = by + 3; y < by + 23; y++) for (const x of [bx, bx + 12, bx + 25]) { if (rng() < 0.82 && free(x, y) && W.ground[W.idx(x, y)] === G.GRASS) put(x, y, O.FENCE, { f: 3 }); }
     for (let x = bx + 1; x < bx + 25; x++) { const y = by + 12; if (rng() < 0.8 && free(x, y) && W.ground[W.idx(x, y)] === G.GRASS && x !== bx + 12) put(x, y, O.FENCE, { f: 0 }); }
@@ -357,7 +357,7 @@
       const bx = Gen.centers[i] + 5, by = Gen.centers[j] + 5, t = layout[j][i];
       Gen.blocks.push({ x: bx, y: by, type: t });
       if (t === 'mil') continue; // built after the town with its own RNG stream
-      if (t === 'res') { const hs = resBlock(bx, by); if (!startHouse && i === 0 && j === 0) startHouse = hs[0]; }
+      if (t === 'res') { const hs = resBlock(bx, by, !startHouse && i === 0 && j === 0); if (!startHouse && i === 0 && j === 0) startHouse = hs[0]; }
       else if (t === 'comm') commBlock(bx, by, SHOP_ROTATIONS[commN++]);
       else if (t === 'super') superBlock(bx, by);
       else if (t === 'police' || t === 'hospital') civicBlock(bx, by, t);
