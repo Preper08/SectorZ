@@ -1096,8 +1096,6 @@ function expandHouse(b, W, dir, tiles) {
   let expandBy = (tiles === undefined) ? (1 + (W.rng() * 2) | 0) : tiles; // 1 or 2 tiles, or explicit count
   // Remember old room coordinates
   const oldRooms = b.rooms.map(r => ({ y0: r.y0, y1: r.y1, x0: r.x0, x1: r.x1 }));
-  // Remember the old footprint so interior props can be shifted along with the grown axis
-  const ox0 = b.x, oy0 = b.y, ox1 = b.x + b.w - 1, oy1 = b.y + b.h - 1;
   // Expand building bounds
   if (dir === "up") {
     b.y -= expandBy;
@@ -1127,19 +1125,6 @@ function expandHouse(b, W, dir, tiles) {
     for (const r of b.rooms) {
       r.x1 = Math.min(r.x1 + expandBy, b.x + b.w - 1);
     }
-  }
-  // Shift interior props along the grown axis so furniture follows the rooms into the new space
-  const axis = (dir === "right" || dir === "left") ? 0 : 1; // 0 = x, 1 = y
-  const lo = (axis === 0) ? ox0 : oy0, hi = (axis === 0) ? ox1 : oy1;
-  const delta = (dir === "right" || dir === "down") ? expandBy : -expandBy;
-  for (const p of b.props) {
-    if (!p || p.b !== b.id) continue;
-    const c = (axis === 0) ? p.x : p.y;
-    if (c < lo || c > hi) continue;
-    const ox = p.x, oy = p.y;
-    const n = (axis === 0) ? p.x + delta : p.y + delta;
-    if (axis === 0) { if (n === ox) continue; W.setObj(ox, oy, null); W.setObj(n, oy, p); }
-    else { if (n === oy) continue; W.setObj(ox, oy, null); W.setObj(ox, n, p); }
   }
   return {
     success: true,
