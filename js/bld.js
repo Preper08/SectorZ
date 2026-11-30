@@ -367,6 +367,15 @@
         }
       }
     }
+    // Final wall completeness: make sure every perimeter tile of every house has a
+    // wall (or door/window) so no wall is ever missing from the house outline.
+    for (const b of W.blds) {
+      if (!b || b.kind !== 'house') continue;
+      const x0 = b.x, y0 = b.y, x1 = b.x + b.w - 1, y1 = b.y + b.h - 1;
+      const present = (x, y) => { const o = W.getObj(x, y); return !!(o && (o.t === O.WALL || o.t === O.DOOR || o.t === O.WINDOW)); };
+      for (let x = x0; x <= x1; x++) { if (!present(x, y0)) { W.setObj(x, y0, { t: O.WALL, mat: b.mat, imat: b.imat, v: 0, b: b.id }); W.ground[W.idx(x, y0)] = G.WOOD; } if (!present(x, y1)) { W.setObj(x, y1, { t: O.WALL, mat: b.mat, imat: b.imat, v: 0, b: b.id }); W.ground[W.idx(x, y1)] = G.WOOD; } }
+      for (let y = y0; y <= y1; y++) { if (!present(x0, y)) { W.setObj(x0, y, { t: O.WALL, mat: b.mat, imat: b.imat, v: 0, b: b.id }); W.ground[W.idx(x0, y)] = G.WOOD; } if (!present(x1, y)) { W.setObj(x1, y, { t: O.WALL, mat: b.mat, imat: b.imat, v: 0, b: b.id }); W.ground[W.idx(x1, y)] = G.WOOD; } }
+    }
     // Last resort: a few TVs end up on east/south walls (f=2/3) where the screen
     // faces away from the isometric camera. Move them to any free west(0)/north(1)
     // wall tile in their room so the screen is always visible.
