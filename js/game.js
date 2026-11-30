@@ -515,6 +515,27 @@
       S.focus = (p.dead || S.build.active) ? null : findFocus(S);
       return;
     }
+    // Find a low, non-wall obstacle directly in the player's path. Used to start a
+    // vault when normal movement is blocked by furniture, fences or similar props.
+    // Walls and tall objects are never vaultable (world.vaultable is 0 for them).
+    const findVaultable = (px, py, vx, vy) => {
+      const len = Math.hypot(vx, vy);
+      if (len < 0.01) return null;
+      const tx = Math.floor(px), ty = Math.floor(py);
+      let best = null, bestD = Infinity;
+      for (let ay = ty - 1; ay <= ty + 1; ay++) for (let ax = tx - 1; ax <= tx + 1; ax++) {
+        if (!W.inb(ax, ay)) continue;
+        const i = ay * W.w + ax;
+        if (W.vaultable[i] !== 1 || W.solid[i] !== 1) continue;
+        const cx = U.clamp(px, ax, ax + 1), cy = U.clamp(py, ay, ay + 1);
+        const d = Math.hypot(px - cx, py - cy);
+        if (d > 0.8) continue;
+        // obstacle must be ahead of the player, not behind
+        if ((ax + 0.5 - px) * vx + (ay + 0.5 - py) * vy <= 0) continue;
+        if (d < bestD) { bestD = d; best = [ax, ay]; }
+      }
+      return best;
+    };
     // ---- movement
     let ix = (In.down('KeyD') || In.down('ArrowRight') ? 1 : 0) - (In.down('KeyA') || In.down('ArrowLeft') ? 1 : 0), iy = (In.down('KeyS') || In.down('ArrowDown') ? 1 : 0) - (In.down('KeyW') || In.down('ArrowUp') ? 1 : 0);
     if (S.sleeping || S.search && false) { ix = iy = 0; }
@@ -538,10 +559,25 @@
     const wt = Inv.weight(P); if (wt > 40) spd *= Math.max(0.6, 1 - (wt - 40) / 120);
     p.vx += (mx * spd - p.vx) * Math.min(1, dt * 14); p.vy += (my * spd - p.vy) * Math.min(1, dt * 14);
     const sp = Math.hypot(p.vx, p.vy); p.moving = sp > 0.3;
-    if (sp > 0.01) { const r = W.moveCircle(p.x, p.y, p.vx * dt, p.vy * dt, 0.27); p.x = r.x; p.y = r.y; E.pushFromCars(S, p, 0.27); S.stats.distance += sp * dt / 1000; }
+    if (sp > 0.01) {
+      const ignoring = p.vaultT > 0;
+      const r = W.moveCircle(p.x, p.y, p.vx * dt, p.vy * dt, 0.27, ignoring);
+      // A normal step blocked by a low obstacle starts a vault over it. During the
+      // vault the collision ignores vaultable tiles so the player actually crosses,
+      // but walls and tall props still stop movement via the normal solid grid.
+      if (!ignoring && (r.hitX || r.hitY) && p.vaultCd <= 0 && !p.driving && !p.dead) {
+        const vt = findVaultable(p.x, p.y, p.vx, p.vy);
+        if (vt) {
+          p.vaultT = 0.45; p.vaultCd = 0.6; p.vaultX = vt[0]; p.vaultY = vt[1];
+          A.play('step', p.x, p.y, 0.5, 12);
+          E.noise(S, p.x, p.y, 3);
+        }
+      }
+      p.x = r.x; p.y = r.y; E.pushFromCars(S, p, 0.27); S.stats.distance += sp * dt / 1000;
+    }
     // always resolve any overlap (a door closed on the player, a car shoved them into geometry)
     // so they can never be permanently trapped; cheap no-op when they are in the clear
-    const u = W.unstick(p.x, p.y, 0.27); p.x = u[0]; p.y = u[1];
+    const u = W.unstick(p.x, p.y, 0.27, p.vaultT > 0 || p.vaultCd > 0); p.x = u[0]; p.y = u[1];
     // Last-resort escape. unstick() only fires when the player physically overlaps a solid, but
     // they can be surrounded without touching anything: four walls built on the neighbouring
     // tiles, or a room the furniture closed off. Then every direction is blocked, the player is

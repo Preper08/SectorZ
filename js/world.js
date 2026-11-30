@@ -84,13 +84,13 @@
   def(O.BFURNACE, 'Furnace', { base: true, h: 40, hp: 240, light: true, fire: true, station: 'furnace' });
 
   const W = DSZ.World = {
-    w: C.W, h: C.H, ground: null, obj: null, solid: null, opaque: null, room: null, blds: [], lights: [], cars: [], drops: [],
+    w: C.W, h: C.H, ground: null, obj: null, solid: null, opaque: null, vaultable: null, room: null, blds: [], lights: [], cars: [], drops: [],
     seed: 1, roads: null, lightsVersion: 0, opaqueVersion: 0,
     init(seed) {
       const n = this.w * this.h;
       this.seed = seed;
       this.ground = new Uint8Array(n); this.obj = new Array(n).fill(null);
-      this.solid = new Uint8Array(n); this.opaque = new Uint8Array(n); this.room = new Uint16Array(n);
+      this.solid = new Uint8Array(n); this.opaque = new Uint8Array(n); this.vaultable = new Uint8Array(n); this.room = new Uint16Array(n);
       this.roadMask = new Uint8Array(n); // 1 = road (cars may drive), 2 = intersection/lines helper
       this.blds = [null]; this.lights = []; this.cars = []; this.drops = []; this.removed = [];
       this.lightsVersion++;
@@ -105,10 +105,13 @@
     refresh(x, y) {
       const i = y * this.w + x, o = this.obj[i];
       const wasOpaque = this.opaque[i];
-      if (!o) { this.solid[i] = 0; this.opaque[i] = 0; if (wasOpaque) this.opaqueVersion++; return; }
+      if (!o) { this.solid[i] = 0; this.opaque[i] = 0; this.vaultable[i] = 0; if (wasOpaque) this.opaqueVersion++; return; }
       const d = D[o.t];
       const open = (d.door && o.open);
       this.solid[i] = (d.solid && !open && !o.broken) ? 1 : 0;
+      // Low, solid, non-wall props (furniture, fences, crates...) can be vaulted over.
+      // Walls, doors, windows, pillars and tall furniture can never be vaulted.
+      this.vaultable[i] = (d.solid && !d.wall && !open && !o.broken && d.h <= 40) ? 1 : 0;
       this.opaque[i] = (d.opaque && !open) ? 1 : 0;
       if (this.opaque[i] !== wasOpaque) this.opaqueVersion++;
       if (o.broken && d.window) this.solid[i] = 0;
@@ -132,13 +135,13 @@
     buildingAt(x, y) { return this.inb(x, y) ? this.blds[this.room[y * this.w + x]] || null : null; },
 
     // circle-vs-tile collision: returns true if circle overlaps any solid tile
-    hitCircle(px, py, r) {
+    hitCircle(px, py, r, ignoreVault) {
       const x0 = Math.floor(px - r), x1 = Math.floor(px + r), y0 = Math.floor(py - r), y1 = Math.floor(py + r);
-      const w = this.w, h = this.h, solid = this.solid, rr = r * r;
+      const w = this.w, h = this.h, solid = this.solid, vault = this.vaultable, rr = r * r;
       for (let ty = y0; ty <= y1; ty++) {
         const row = ty * w, outsideY = ty < 0 || ty >= h, cy = U.clamp(py, ty, ty + 1), dy = py - cy;
         for (let tx = x0; tx <= x1; tx++) {
-          if (!outsideY && tx >= 0 && tx < w && solid[row + tx] !== 1) continue;
+          if (!outsideY && tx >= 0 && tx < w && (solid[row + tx] !== 1 || (ignoreVault && vault[row + tx] === 1))) continue;
           const cx = U.clamp(px, tx, tx + 1), dx = px - cx;
           if (dx * dx + dy * dy < rr) return true;
         }
@@ -146,11 +149,11 @@
       return false;
     },
     // move circle with axis-separated sliding. returns {x,y,hitX,hitY}
-    moveCircle(px, py, dx, dy, r) {
+    moveCircle(px, py, dx, dy, r, ignoreVault) {
       let nx = px + dx, hx = false, hy = false;
-      if (this.hitCircle(nx, py, r)) { nx = px; hx = true; }
+      if (this.hitCircle(nx, py, r, ignoreVault)) { nx = px; hx = true; }
       let ny = py + dy;
-      if (this.hitCircle(nx, ny, r)) { ny = py; hy = true; }
+      if (this.hitCircle(nx, ny, r, ignoreVault)) { ny = py; hy = true; }
       return { x: nx, y: ny, hitX: hx, hitY: hy };
     },
     // If the circle is somehow overlapping a solid tile (a door closed on it, a car pushed it
@@ -159,8 +162,8 @@
     // tests the four ways out of each overlapped tile and keeps the closest one that is not
     // inside any solid, so the entity pops out without ever tunnelling through a wall.
     // Returns the (possibly unchanged) position. Cheap no-op when not overlapping.
-    unstick(px, py, r) {
-      if (!this.hitCircle(px, py, r)) return [px, py];
+    unstick(px, py, r, ignoreVault) {
+      if (!this.hitCircle(px, py, r, ignoreVault)) return [px, py];
       const x0 = Math.floor(px - r), x1 = Math.floor(px + r), y0 = Math.floor(py - r), y1 = Math.floor(py + r);
       let bx = px, by = py, bd = Infinity;
       const eps = 0.001;
@@ -168,7 +171,7 @@
         if (!this.isSolid(tx, ty)) continue;
         const cand = [[tx - r - eps, py], [tx + 1 + r + eps, py], [px, ty - r - eps], [px, ty + 1 + r + eps]];
         for (const c of cand) {
-          if (this.hitCircle(c[0], c[1], r)) continue; // still inside something - not a valid exit
+          if (this.hitCircle(c[0], c[1], r, ignoreVault)) continue; // still inside something - not a valid exit
           const d = (c[0] - px) * (c[0] - px) + (c[1] - py) * (c[1] - py);
           if (d < bd) { bd = d; bx = c[0]; by = c[1]; }
         }
