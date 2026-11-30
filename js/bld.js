@@ -709,8 +709,13 @@
         // Place TV 1-per-house.
         if (b.props.every(p => p.t !== O.TV)) put(b, r, rng, O.TV, { wall: walls });
         if (b.props.every(p => p.t !== O.BOOKSHELF)) put(b, r, rng, O.BOOKSHELF, { loot: 'books' }); putFree(b, r, rng, O.TABLE); if (rng() < 0.6 && b.props.every(p => p.t !== O.BOOKSHELF)) put(b, r, rng, O.BOOKSHELF, { loot: 'books' });
+        // Place TABLE and CHAIR 1-per-house total (only if not already placed).
+        if (b.props.every(p => p.t !== O.TABLE)) putFree(b, r, rng, O.TABLE); if (rng() < 0.7 && b.props.every(p => p.t !== O.CHAIR)) putFree(b, r, rng, O.CHAIR);
       }
-        else if (t === 'kitchen') { floorRect(r, G.LINO); put(b, r, rng, O.FRIDGE, { loot: 'fridge' }); put(b, r, rng, O.KCAB, { loot: 'kitchen' }); put(b, r, rng, O.KCAB, { loot: 'kitchen' }); put(b, r, rng, O.COUNTER, { loot: 'kitchen' }); put(b, r, rng, O.SINK); if (rng() < 0.7) putFree(b, r, rng, O.TABLE); if (rng() < 0.7) putFree(b, r, rng, O.CHAIR); }
+        else if (t === 'kitchen') { floorRect(r, G.LINO); put(b, r, rng, O.FRIDGE, { loot: 'fridge' }); put(b, r, rng, O.KCAB, { loot: 'kitchen' }); put(b, r, rng, O.KCAB, { loot: 'kitchen' }); put(b, r, rng, O.COUNTER, { loot: 'kitchen' }); put(b, r, rng, O.SINK); // TABLE and CHAIR only if not already placed in living room.
+        if (b.props.every(p => p.t !== O.TABLE) && b.props.every(p => p.t !== O.CHAIR)) {
+          if (rng() < 0.7) putFree(b, r, rng, O.TABLE); if (rng() < 0.7) putFree(b, r, rng, O.CHAIR);
+        } }
         else if (t === 'bath') { floorRect(r, G.TILE); put(b, r, rng, O.TOILET); put(b, r, rng, O.SINK); put(b, r, rng, O.MEDCAB, { loot: 'medical' }); }
         else { floorRect(r, G.CARPET); put(b, r, rng, O.BED, { loot: 'bedroom' }); put(b, r, rng, O.WARDROBE, { loot: 'clothes' }); if (rng() < 0.5) put(b, r, rng, O.DESK, { loot: 'office' }); }
       }
