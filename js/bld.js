@@ -708,11 +708,13 @@
           ? [opposite].concat(visibleWalls.filter(w => w !== opposite)) : visibleWalls;
         // Place TV 1-per-house.
         if (b.props.every(p => p.t !== O.TV)) put(b, r, rng, O.TV, { wall: walls });
-        if (b.props.every(p => p.t !== O.BOOKSHELF)) put(b, r, rng, O.BOOKSHELF, { loot: 'books' }); putFree(b, r, rng, O.TABLE); if (rng() < 0.6 && b.props.every(p => p.t !== O.BOOKSHELF)) put(b, r, rng, O.BOOKSHELF, { loot: 'books' });
+        if (b.props.every(p => p.t !== O.BOOKSHELF)) put(b, r, rng, O.BOOKSHELF, { loot: 'books' }); if (rng() < 0.6 && b.props.every(p => p.t !== O.BOOKSHELF)) put(b, r, rng, O.BOOKSHELF, { loot: 'books' }); // No TABLE here: tables and chairs never belong in living/bedrooms (dining only).
         // Place TABLE and CHAIR 1-per-house total (only if not already placed).
-        if (b.props.every(p => p.t !== O.TABLE)) putFree(b, r, rng, O.TABLE); if (rng() < 0.7 && b.props.every(p => p.t !== O.CHAIR)) putFree(b, r, rng, O.CHAIR);
+        // TABLE and CHAIR never spawn in a living/bedroom room - only in the kitchen (dining).
+        const noDining = r.type === 'living' || r.type === 'bed';
+        if (b.props.every(p => p.t !== O.TABLE) && !noDining) putFree(b, r, rng, O.TABLE); if (rng() < 0.7 && b.props.every(p => p.t !== O.CHAIR) && !noDining) putFree(b, r, rng, O.CHAIR);
       }
-        else if (t === 'kitchen') { floorRect(r, G.LINO); put(b, r, rng, O.FRIDGE, { loot: 'fridge' }); put(b, r, rng, O.KCAB, { loot: 'kitchen' }); put(b, r, rng, O.KCAB, { loot: 'kitchen' }); put(b, r, rng, O.COUNTER, { loot: 'kitchen' }); put(b, r, rng, O.SINK); // TABLE and CHAIR only if not already placed in living room.
+        else if (t === 'kitchen') { floorRect(r, G.LINO); put(b, r, rng, O.FRIDGE, { loot: 'fridge' }); put(b, r, rng, O.KCAB, { loot: 'kitchen' }); put(b, r, rng, O.KCAB, { loot: 'kitchen' }); put(b, r, rng, O.COUNTER, { loot: 'kitchen' }); put(b, r, rng, O.SINK); // TABLE and CHAIR go here (dining) - never in living/bedroom.
         if (b.props.every(p => p.t !== O.TABLE) && b.props.every(p => p.t !== O.CHAIR)) {
           if (rng() < 0.7) putFree(b, r, rng, O.TABLE); if (rng() < 0.7) putFree(b, r, rng, O.CHAIR);
         } }
@@ -1033,3 +1035,140 @@
     return null;
   };
 })();
+// ============================
+// House Expansion System
+// ============================
+
+// Ground types that are traversable (player can walk on)
+const TRAVERSABLE_GROUND = new Set([1, 2, 4, 5, 7, 8, 9]); // DIRT, ASPHALT, CONCRETE, GRAVEL, TILE, CARPET, LINO
+
+// Check if a wall tile borders traversable ground
+function isExpandableWall(W, bld, x, y) {
+  // Must be a wall tile on the building perimeter
+  if (x <= bld.x || x >= bld.x + bld.w || y <= bld.y || y >= bld.y + bld.h) return false;
+  const obj = W.getObj(x, y);
+  if (!obj || obj.t !== 1) return false;
+  // Check the 4 outside adjacent tiles
+  const outside = [
+    { x: x - 1, y: y, dir: "left" },
+    { x: x + 1, y: y, dir: "right" },
+    { x: x, y: y - 1, dir: "up" },
+    { x: x, y: y + 1, dir: "down" }
+  ];
+  for (const check of outside) {
+    if (!W.inb(check.x, check.y)) continue;
+    const outsideObj = W.getObj(check.x, check.y);
+    if (outsideObj && TRAVERSABLE_GROUND.has(outsideObj.t)) {
+      return { expandable: true, dir: check.dir };
+    }
+  }
+  return { expandable: false };
+}
+
+// Find all expandable walls for a house
+function findExpandableWalls(W, bld) {
+  const expandable = [];
+  const checked = new Set();
+  // Check all perimeter tiles
+  for (let x = bld.x; x < bld.x + bld.w; x++) {
+    for (let y of [bld.y, bld.y + bld.h - 1]) {
+      if (checked.has(`${x},${y}`)) continue;
+      checked.add(`${x},${y}`);
+      const result = isExpandableWall(W, bld, x, y);
+      if (result.expandable) expandable.push({ x, y, dir: result.dir });
+    }
+  }
+  for (let y = bld.y; y < bld.y + bld.h; y++) {
+    for (let x of [bld.x, bld.x + bld.w - 1]) {
+      if (checked.has(`${x},${y}`)) continue;
+      checked.add(`${x},${y}`);
+      const result = isExpandableWall(W, bld, x, y);
+      if (result.expandable) expandable.push({ x, y, dir: result.dir });
+    }
+  }
+  return expandable;
+}
+
+// Expand a house by 1-2 tiles in the given direction
+function expandHouse(b, W, dir) {
+  let expandBy = 1 + (W.rng() * 2) | 0; // 1 or 2 tiles
+  // Remember old room coordinates
+  const oldRooms = b.rooms.map(r => ({ y0: r.y0, y1: r.y1, x0: r.x0, x1: r.x1 }));
+  // Expand building bounds
+  if (dir === "up") {
+    b.y -= expandBy;
+    b.h += expandBy;
+    // Expand rooms upward
+    for (const r of b.rooms) {
+      r.y0 = Math.max(r.y0 - expandBy, b.y);
+      if (r.y0 < b.y) r.y0 = b.y;
+    }
+  } else if (dir === "down") {
+    b.h += expandBy;
+    // Expand rooms downward
+    for (const r of b.rooms) {
+      r.y1 = Math.min(r.y1 + expandBy, b.y + b.h - 1);
+    }
+  } else if (dir === "left") {
+    b.x -= expandBy;
+    b.w += expandBy;
+    // Expand rooms leftward
+    for (const r of b.rooms) {
+      r.x0 = Math.max(r.x0 - expandBy, b.x);
+      if (r.x0 < b.x) r.x0 = b.x;
+    }
+  } else if (dir === "right") {
+    b.w += expandBy;
+    // Expand rooms rightward
+    for (const r of b.rooms) {
+      r.x1 = Math.min(r.x1 + expandBy, b.x + b.w - 1);
+    }
+  }
+  return {
+    success: true,
+    direction: dir,
+    expansion: expandBy,
+    oldY: b.y + (dir === "up" ? expandBy : 0) - (dir === "down" ? expandBy : 0),
+    oldX: b.x + (dir === "left" ? expandBy : 0) - (dir === "right" ? expandBy : 0)
+  };
+}
+
+// Expand rooms into new space, avoid overlap
+function expandRooms(b) {
+  for (const r of b.rooms) {
+    const expandDirs = [];
+    if (r.y0 > b.y) expandDirs.push("up");
+    if (r.y1 < b.y + b.h - 1) expandDirs.push("down");
+    if (r.x0 > b.x) expandDirs.push("left");
+    if (r.x1 < b.x + b.w - 1) expandDirs.push("right");
+    if (expandDirs.length > 0) {
+      const dir = expandDirs[(Math.random() * expandDirs.length) | 0];
+      const expansion = 1 + (Math.random() * 2) | 0; // 1-3 tiles
+      if (dir === "up") r.y0 = Math.max(r.y0 - expansion, b.y);
+      else if (dir === "down") r.y1 = Math.min(r.y1 + expansion, b.y + b.h - 1);
+      else if (dir === "left") r.x0 = Math.max(r.x0 - expansion, b.x);
+      else if (dir === "right") r.x1 = Math.min(r.x1 + expansion, b.x + b.w - 1);
+    }
+  }
+}
+
+// Minimal expansion: expand houses with traversable ground outside
+function minimalExpansion(DSZ) {
+  const W = DSZ.World;
+  let expanded = 0;
+  for (const b of W.blds) {
+    if (!b || b.kind !== "house") continue;
+    const expandable = findExpandableWalls(W, b);
+    if (expandable.length > 0 && (Math.random() * 100) < 50) {
+      const target = expandable[0];
+      const result = expandHouse(b, W, target.dir);
+      repairDoors(b);
+      expanded++;
+    }
+  }
+  return expanded;
+}
+
+// ============================
+// End House Expansion System
+// ============================
