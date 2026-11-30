@@ -307,6 +307,8 @@
   }
   // Move or remove every interactive piece that cannot actually be used from any reachable tile.
   Bld.repairProps = function (spawns, rng) {
+    const _tvCount = (W) => { let c = 0; for (const b of W.blds) if (b && b.kind === "house") for (const p of b.props) if (p && p.t === 37) c++; return c; };
+    console.log("repairProps START TVs=" + _tvCount(W));
     const banned = new Set();
     if (spawns) for (const z of spawns) banned.add(tileKey(Math.floor(z[0]), Math.floor(z[1])));
     for (const b of W.blds) {
@@ -315,6 +317,8 @@
         let changed = 0;
         for (const o of b.props.slice()) {
           if (!D[o.t] || !D[o.t].solid || D[o.t].wall) continue; // only solid furniture, never walls
+          // Protect TVs: their visibility is handled by the dedicated TV steps below.
+          if (o.t === O.TV) continue;
           const isRequired = (o.t === O.FRIDGE || o.t === O.KCAB || o.t === O.COUNTER || o.t === O.SINK);
           const interactive = isInteractive(o.t);
           const reach = reachableSet(b);
@@ -358,7 +362,7 @@
         for (let step = 1; step <= 2; step++) {
           const cx = tv.x + d[0] * step, cy = tv.y + d[1] * step;
           const o = W.getObj(cx, cy);
-          if (o && o !== tv && !D[o.t].wall) { // don't remove walls or windows (any wall-type tile)
+          if (o && o !== tv && !D[o.t].wall && o.t !== O.TV) { // don't remove walls or other TVs
             W.setObj(cx, cy, null);
             const oi = b.props.indexOf(o); if (oi >= 0) b.props.splice(oi, 1);
           }
@@ -392,7 +396,7 @@
                 for (let step = 1; step <= 2; step++) {
                   const fx = x + sd[0]*step, fy = y + sd[1]*step;
                   const fo = W.getObj(fx, fy);
-                  if (fo && fo !== tv && !D[fo.t].wall) {
+                  if (fo && fo !== tv && !D[fo.t].wall && fo.t !== O.TV) {
                     W.setObj(fx, fy, null);
                     const fi = b.props.indexOf(fo); if (fi >= 0) b.props.splice(fi, 1);
                   }
@@ -491,6 +495,7 @@
         }
       }
     }
+    console.log("repairProps END TVs=" + _tvCount(W));
     // Expanding a kitchen rect can swallow a bed/wardrobe/crate placed earlier.
     // Remove any such prop so a kitchen never contains one.
     for (const b of W.blds) {
@@ -498,7 +503,7 @@
       for (const kr of b.rooms) {
         if (!kr || kr.type !== 'kitchen') continue;
         for (const p of b.props.slice()) {
-          if (!p || (p.t !== O.BED && p.t !== O.WARDROBE && p.t !== O.CRATE && p.t !== O.BOOKSHELF && p.t !== O.TV)) continue;
+          if (!p || (p.t !== O.BED && p.t !== O.WARDROBE && p.t !== O.CRATE && p.t !== O.BOOKSHELF)) continue;
           if (!(p.x >= kr.x0 && p.x <= kr.x1 && p.y >= kr.y0 && p.y <= kr.y1)) continue;
           // Remove in place; re-adding would risk landing in the overlapping kitchen again.
           W.setObj(p.x, p.y, null);
@@ -515,6 +520,8 @@
         let changed = 0;
         for (const o of b.props.slice()) {
           if (!D[o.t] || !D[o.t].solid || D[o.t].wall) continue;
+          // Protect TVs: their visibility is handled by the dedicated TV steps below.
+          if (o.t === O.TV) continue;
           const isRequired = (o.t === O.FRIDGE || o.t === O.KCAB || o.t === O.COUNTER || o.t === O.SINK);
           const interactive = isInteractive(o.t);
           const reach = reachableSet(b);
@@ -1163,40 +1170,48 @@ function findExpandableWalls(W, bld) {
   return expandable;
 }
 
-// Expand a house by 1-2 tiles in the given direction, or by `tiles` when given
+// Expand a house by 1-2 tiles in the given direction, or by tiles when given.
+// Rebuilds the perimeter wall on the new edge and opens the old one so the
+// expanded space stays usable (no sealed-off rooms, no furniture in walls).
 function expandHouse(b, W, dir, tiles) {
-  let expandBy = (tiles === undefined) ? (1 + (W.rng() * 2) | 0) : tiles; // 1 or 2 tiles, or explicit count
-  // Remember old room coordinates
+  let expandBy = (tiles === undefined) ? (1 + (W.rng() * 2) | 0) : tiles;
   const oldRooms = b.rooms.map(r => ({ y0: r.y0, y1: r.y1, x0: r.x0, x1: r.x1 }));
-  // Expand building bounds
+  const ox0 = b.x, oy0 = b.y, ox1 = b.x + b.w - 1, oy1 = b.y + b.h - 1;
+  const buildWall = (x, y) => {
+    if (!W.inb(x, y)) return;
+    if (W.getObj(x, y)) return;
+    W.setObj(x, y, { t: O.WALL, mat: b.mat, imat: b.imat, v: 0, b: b.id });
+    W.ground[W.idx(x, y)] = G.WOOD;
+  };
+  const removeWall = (x, y) => {
+    if (!W.inb(x, y)) return;
+    const o = W.getObj(x, y);
+    if (o && o.t === O.WALL && o.b === b.id) W.setObj(x, y, null);
+  };
   if (dir === "up") {
-    b.y -= expandBy;
-    b.h += expandBy;
-    // Expand rooms upward
-    for (const r of b.rooms) {
-      r.y0 = Math.max(r.y0 - expandBy, b.y);
-      if (r.y0 < b.y) r.y0 = b.y;
-    }
+    b.y -= expandBy; b.h += expandBy;
+    for (const r of b.rooms) { if (r.y0 === oy0) { r.y0 = Math.max(r.y0 - expandBy, b.y); if (r.y0 < b.y) r.y0 = b.y; } }
+    for (let x = ox0; x <= ox1; x++) removeWall(x, oy0);
+    for (let x = b.x; x < b.x + b.w; x++) for (let i = 0; i < expandBy; i++) buildWall(x, b.y + i);
+    for (let y = b.y; y < b.y + b.h; y++) { buildWall(b.x, y); buildWall(b.x + b.w - 1, y); }
   } else if (dir === "down") {
     b.h += expandBy;
-    // Expand rooms downward
-    for (const r of b.rooms) {
-      r.y1 = Math.min(r.y1 + expandBy, b.y + b.h - 1);
-    }
+    for (const r of b.rooms) { if (r.y1 === oy1) r.y1 = Math.min(r.y1 + expandBy, b.y + b.h - 1); }
+    for (let x = ox0; x <= ox1; x++) removeWall(x, oy1);
+    for (let x = b.x; x < b.x + b.w; x++) for (let i = 0; i < expandBy; i++) buildWall(x, b.y + b.h - 1 - i);
+    for (let y = b.y; y < b.y + b.h; y++) { buildWall(b.x, y); buildWall(b.x + b.w - 1, y); }
   } else if (dir === "left") {
-    b.x -= expandBy;
-    b.w += expandBy;
-    // Expand rooms leftward
-    for (const r of b.rooms) {
-      r.x0 = Math.max(r.x0 - expandBy, b.x);
-      if (r.x0 < b.x) r.x0 = b.x;
-    }
+    b.x -= expandBy; b.w += expandBy;
+    for (const r of b.rooms) { if (r.x0 === ox0) { r.x0 = Math.max(r.x0 - expandBy, b.x); if (r.x0 < b.x) r.x0 = b.x; } }
+    for (let y = oy0; y <= oy1; y++) removeWall(ox0, y);
+    for (let y = b.y; y < b.y + b.h; y++) for (let i = 0; i < expandBy; i++) buildWall(b.x + i, y);
+    for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
   } else if (dir === "right") {
     b.w += expandBy;
-    // Expand rooms rightward
-    for (const r of b.rooms) {
-      r.x1 = Math.min(r.x1 + expandBy, b.x + b.w - 1);
-    }
+    for (const r of b.rooms) { if (r.x1 === ox1) r.x1 = Math.min(r.x1 + expandBy, b.x + b.w - 1); }
+    for (let y = oy0; y <= oy1; y++) removeWall(ox1, y);
+    for (let y = b.y; y < b.y + b.h; y++) for (let i = 0; i < expandBy; i++) buildWall(b.x + b.w - 1 - i, y);
+    for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
   }
   return {
     success: true,
@@ -1232,22 +1247,24 @@ function expandRooms(b) {
 function minimalExpansion(DSZ, opts) {
   opts = opts || {};
   const W = DSZ.World;
-  const dir = opts.dir || null;
-  const tiles = opts.tiles;
-  const prob = (opts.prob === undefined) ? 50 : opts.prob;
+  const maxTiles = opts.maxTiles || 4;
+  const prob = (opts.prob === undefined) ? 100 : opts.prob;
+  const onlyDir = opts.dir || null;
   let expanded = 0;
   for (const b of W.blds) {
     if (!b || b.kind !== "house") continue;
-    const expandable = findExpandableWalls(W, b);
-    let target = null;
-    if (dir) {
-      const pool = expandable.filter(e => e.dir === dir);
-      if (pool.length > 0) target = pool[0];
-    } else if (expandable.length > 0) target = expandable[0];
-    if (target && (Math.random() * 100) < prob) {
-      const result = expandHouse(b, W, target.dir, tiles);
-      repairDoors(b);
-      expanded++;
+    const dirs = opts.dirs ? opts.dirs : (onlyDir ? [onlyDir] : ["right"]);
+    for (const dir of dirs) {
+      if (Math.random() * 100 >= prob) continue;
+      // Expand in this direction until no more expandable walls or max reached.
+      for (let step = 0; step < maxTiles; step++) {
+        const expandable = findExpandableWalls(W, b);
+        const target = expandable.find(e => e.dir === dir);
+        if (!target) break;
+        expandHouse(b, W, dir, 1);
+        repairDoors(b);
+        expanded++;
+      }
     }
   }
   return expanded;
