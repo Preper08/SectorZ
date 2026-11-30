@@ -351,9 +351,11 @@
         for (let y = room.y0; y <= room.y1 && !moved; y++) {
           for (let x = room.x0; x <= room.x1 && !moved; x++) {
             if (W.getObj(x, y)) continue;
+            if (blocksDoor(b, x, y)) continue; // only the 4 tiles directly at a door, not diagonals
             for (const side of [0, 1]) {
               const d = WALL_SIDE[side];
-              if (wallAt(x + d[0], y + d[1])) {
+              const wo = W.getObj(x + d[0], y + d[1]);
+              if (wo && wo.t === 1) { // a real wall, never a door (isWallT counts doors as walls)
                 W.setObj(tv.x, tv.y, null);
                 tv.f = side;
                 W.setObj(x, y, tv);
@@ -375,6 +377,9 @@
         }
       }
     }
+    // Last pass: TV relocations and clearance may have shifted objects around doors.
+    // Re-run the door repair so no door ends up sealed by a neighbouring wall/prop.
+    for (const b of W.blds) { if (b) repairDoors(b); }
   };
 
   function split(b, r, rng, depth, minSize, out) {
@@ -413,6 +418,12 @@
     const passable = (x, y) => { const S = (ax, ay) => W.isSolid(ax, ay); return (!S(x - 1, y) && !S(x + 1, y)) || (!S(x, y - 1) && !S(x, y + 1)); };
     const onEdge = (x, y) => x === b.x || y === b.y || x === b.x + b.w - 1 || y === b.y + b.h - 1;
     const front = b.frontDoor;
+    // Drop stale door entries: a previous repair may have removed the wall object
+    // that hosted an interior door, but the coordinate can linger in b.doors.
+    for (let i = b.doors.length - 1; i >= 0; i--) {
+      const d = b.doors[i];
+      if (!W.getObj(d[0], d[1])) b.doors.splice(i, 1);
+    }
     for (const d of b.doors) {
       const x = d[0], y = d[1];
       if (!W.getObj(x, y) || passable(x, y)) continue;
@@ -524,6 +535,21 @@
   Bld.furnish = function (b, rooms, rng, o) {
     const kind = b.kind;
     if (kind === 'house') {
+      // Every house must have a kitchen and a living/bed room. Small houses can
+      // collapse into a single room under split(3,3), so force a 2-way split with
+      // minSize=2 (inner rooms are at least 6x5 and always split at that size).
+      if (rooms.length < 2 && rooms[0]) {
+        const r0 = rooms[0];
+        const splitRooms = [];
+        split(b, r0, rng, 1, 2, splitRooms);
+        if (splitRooms.length >= 2) {
+          rooms.length = 0;
+          for (const r of splitRooms) rooms.push(r);
+          // This split adds a new interior wall/door after Bld.make already ran
+          // repairDoors, so re-run it now to keep every door passable.
+          repairDoors(b);
+        }
+      }
       rooms.forEach(r => r.area = (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1));
       const sorted = rooms.slice().sort((a, c) => c.area - a.area);
       sorted.forEach((r, i) => {
