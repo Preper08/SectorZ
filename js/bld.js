@@ -49,6 +49,11 @@
     if (!c.length) return null;
     const base = D[type] && D[type].solid ? roomComponents(r, -1, -1) : 0;
     let pool = c.map(t => ({ t, f: placeFlags(b, t, type), split: splitsRoom(r, t[0], t[1], type, base) }));
+    if (opts && opts.wall !== undefined) {
+      const walls = Array.isArray(opts.wall) ? opts.wall : [opts.wall];
+      const forced = pool.filter(p => walls.indexOf(p.t[2]) >= 0);
+      if (forced.length) pool = forced;
+    }
     pool = prefer(pool, p => !p.split);
     pool = prefer(pool, p => !p.f.window);
     pool = prefer(pool, p => !p.f.frontSolid);
@@ -275,6 +280,16 @@
     if (wallMounted) for (const c of wall) if (c[2] !== oldF) order.push(c);
     for (const c of free) order.push(c);
     for (const c of wall) if (!order.includes(c)) order.push(c);
+    // A TV's screen faces WALL_SIDE[DIR_OPP[f]]; the isometric camera only sees
+    // faces pointing east(+x)/south(+y), i.e. TVs mounted on west(0)/north(1) walls.
+    // Prefer those walls so the screen stays visible after relocation.
+    if (o.t === O.TV) {
+      const visible = order.filter(c => c[2] === 0 || c[2] === 1);
+      const rest = order.filter(c => c[2] !== 0 && c[2] !== 1);
+      order.length = 0;
+      for (const c of visible) order.push(c);
+      for (const c of rest) order.push(c);
+    }
     for (const c of order) {
       o.f = c[2] >= 0 ? c[2] : oldF;
       W.setObj(c[0], c[1], o);
@@ -301,6 +316,63 @@
           relocate(b, o, banned); changed++;
         }
         if (!changed) break;
+      }
+    }
+    // Final TV clearance: repairProps may have relocated interactive furniture into
+    // the space in front of a TV. Clear 2 tiles in front of every TV (based on facing)
+    // so the screen stays visible and the player isn't trapped.
+    for (const b of W.blds) {
+      if (!b || b.kind !== 'house') continue;
+      for (const tv of b.props.slice()) {
+        if (!tv || tv.t !== 37 || W.getObj(tv.x, tv.y) !== tv) continue;
+        // The screen faces WALL_SIDE[DIR_OPP[f]] (opposite the wall it is mounted on).
+        const d = WALL_SIDE[DIR_OPP[tv.f & 3]];
+        for (let step = 1; step <= 2; step++) {
+          const cx = tv.x + d[0] * step, cy = tv.y + d[1] * step;
+          const o = W.getObj(cx, cy);
+          if (o && o !== tv && o.t !== 1) { // don't remove structural walls
+            W.setObj(cx, cy, null);
+            const oi = b.props.indexOf(o); if (oi >= 0) b.props.splice(oi, 1);
+          }
+        }
+      }
+    }
+    // Last resort: a few TVs end up on east/south walls (f=2/3) where the screen
+    // faces away from the isometric camera. Move them to any free west(0)/north(1)
+    // wall tile in their room so the screen is always visible.
+    for (const b of W.blds) {
+      if (!b || b.kind !== 'house') continue;
+      for (const tv of b.props.slice()) {
+        if (!tv || tv.t !== 37 || W.getObj(tv.x, tv.y) !== tv) continue;
+        if ((tv.f | 0) === 0 || (tv.f | 0) === 1) continue;
+        const room = roomOf(b, tv.x, tv.y);
+        if (!room) continue;
+        let moved = false;
+        for (let y = room.y0; y <= room.y1 && !moved; y++) {
+          for (let x = room.x0; x <= room.x1 && !moved; x++) {
+            if (W.getObj(x, y)) continue;
+            for (const side of [0, 1]) {
+              const d = WALL_SIDE[side];
+              if (wallAt(x + d[0], y + d[1])) {
+                W.setObj(tv.x, tv.y, null);
+                tv.f = side;
+                W.setObj(x, y, tv);
+                // Clear 2 tiles in front of the new screen position
+                const sd = WALL_SIDE[DIR_OPP[side]];
+                for (let step = 1; step <= 2; step++) {
+                  const fx = x + sd[0]*step, fy = y + sd[1]*step;
+                  const fo = W.getObj(fx, fy);
+                  if (fo && fo !== tv && fo.t !== 1) {
+                    W.setObj(fx, fy, null);
+                    const fi = b.props.indexOf(fo); if (fi >= 0) b.props.splice(fi, 1);
+                  }
+                }
+                moved = true;
+                break;
+              }
+            }
+          }
+        }
       }
     }
   };
@@ -459,7 +531,18 @@
       });
       for (const r of rooms) {
         const t = r.type;
-        if (t === 'living') { floorRect(r, rng() < 0.5 ? G.WOOD : G.CARPET); put(b, r, rng, O.COUCH, { loot: 'living' }); put(b, r, rng, O.TV); put(b, r, rng, O.BOOKSHELF, { loot: 'books' }); putFree(b, r, rng, O.TABLE); if (rng() < 0.6) put(b, r, rng, O.BOOKSHELF, { loot: 'books' }); }
+        if (t === 'living') { floorRect(r, rng() < 0.5 ? G.WOOD : G.CARPET); put(b, r, rng, O.COUCH, { loot: 'living' }); // TV placed opposite front door, facing into room
+        // The TV screen faces WALL_SIDE[DIR_OPP[f]]; the isometric camera only sees
+        // faces pointing east(+x)/south(+y), i.e. TVs mounted on west(0)/north(1) walls.
+        // Prefer the wall opposite the door when it is camera-visible, else any visible wall.
+        const fd = b.frontDoor; const doorSide = fd[1] === b.y ? 1 : 3;
+        const opposite = (doorSide + 2) & 3;
+        const visibleWalls = [0, 1];
+        const walls = visibleWalls.indexOf(opposite) >= 0
+          ? [opposite].concat(visibleWalls.filter(w => w !== opposite)) : visibleWalls;
+        put(b, r, rng, O.TV, { wall: walls });
+        put(b, r, rng, O.BOOKSHELF, { loot: 'books' }); putFree(b, r, rng, O.TABLE); if (rng() < 0.6) put(b, r, rng, O.BOOKSHELF, { loot: 'books' });
+      }
         else if (t === 'kitchen') { floorRect(r, G.LINO); put(b, r, rng, O.FRIDGE, { loot: 'fridge' }); put(b, r, rng, O.KCAB, { loot: 'kitchen' }); put(b, r, rng, O.KCAB, { loot: 'kitchen' }); put(b, r, rng, O.COUNTER, { loot: 'kitchen' }); put(b, r, rng, O.SINK); if (rng() < 0.7) putFree(b, r, rng, O.TABLE); if (rng() < 0.7) putFree(b, r, rng, O.CHAIR); }
         else if (t === 'bath') { floorRect(r, G.TILE); put(b, r, rng, O.TOILET); put(b, r, rng, O.SINK); put(b, r, rng, O.MEDCAB, { loot: 'medical' }); }
         else { floorRect(r, G.CARPET); put(b, r, rng, O.BED, { loot: 'bedroom' }); put(b, r, rng, O.WARDROBE, { loot: 'clothes' }); if (rng() < 0.5) put(b, r, rng, O.DESK, { loot: 'office' }); }
