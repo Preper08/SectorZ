@@ -1034,7 +1034,9 @@
     }
     return null;
   };
-})();
+
+  Bld.minimalExpansion = minimalExpansion;
+
 // ============================
 // House Expansion System
 // ============================
@@ -1089,11 +1091,13 @@ function findExpandableWalls(W, bld) {
   return expandable;
 }
 
-// Expand a house by 1-2 tiles in the given direction
-function expandHouse(b, W, dir) {
-  let expandBy = 1 + (W.rng() * 2) | 0; // 1 or 2 tiles
+// Expand a house by 1-2 tiles in the given direction, or by `tiles` when given
+function expandHouse(b, W, dir, tiles) {
+  let expandBy = (tiles === undefined) ? (1 + (W.rng() * 2) | 0) : tiles; // 1 or 2 tiles, or explicit count
   // Remember old room coordinates
   const oldRooms = b.rooms.map(r => ({ y0: r.y0, y1: r.y1, x0: r.x0, x1: r.x1 }));
+  // Remember the old footprint so interior props can be shifted along with the grown axis
+  const ox0 = b.x, oy0 = b.y, ox1 = b.x + b.w - 1, oy1 = b.y + b.h - 1;
   // Expand building bounds
   if (dir === "up") {
     b.y -= expandBy;
@@ -1124,6 +1128,19 @@ function expandHouse(b, W, dir) {
       r.x1 = Math.min(r.x1 + expandBy, b.x + b.w - 1);
     }
   }
+  // Shift interior props along the grown axis so furniture follows the rooms into the new space
+  const axis = (dir === "right" || dir === "left") ? 0 : 1; // 0 = x, 1 = y
+  const lo = (axis === 0) ? ox0 : oy0, hi = (axis === 0) ? ox1 : oy1;
+  const delta = (dir === "right" || dir === "down") ? expandBy : -expandBy;
+  for (const p of b.props) {
+    if (!p || p.b !== b.id) continue;
+    const c = (axis === 0) ? p.x : p.y;
+    if (c < lo || c > hi) continue;
+    const ox = p.x, oy = p.y;
+    const n = (axis === 0) ? p.x + delta : p.y + delta;
+    if (axis === 0) { if (n === ox) continue; W.setObj(ox, oy, null); W.setObj(n, oy, p); }
+    else { if (n === oy) continue; W.setObj(ox, oy, null); W.setObj(ox, n, p); }
+  }
   return {
     success: true,
     direction: dir,
@@ -1152,16 +1169,26 @@ function expandRooms(b) {
   }
 }
 
-// Minimal expansion: expand houses with traversable ground outside
-function minimalExpansion(DSZ) {
+// Minimal expansion: expand houses with traversable ground outside.
+// opts: { dir, tiles, prob } - dir pins the expansion side ('up'|'down'|'left'|'right'),
+// tiles is the expansion size (defaults to 1-2 random), prob is the chance per eligible house.
+function minimalExpansion(DSZ, opts) {
+  opts = opts || {};
   const W = DSZ.World;
+  const dir = opts.dir || null;
+  const tiles = opts.tiles;
+  const prob = (opts.prob === undefined) ? 50 : opts.prob;
   let expanded = 0;
   for (const b of W.blds) {
     if (!b || b.kind !== "house") continue;
     const expandable = findExpandableWalls(W, b);
-    if (expandable.length > 0 && (Math.random() * 100) < 50) {
-      const target = expandable[0];
-      const result = expandHouse(b, W, target.dir);
+    let target = null;
+    if (dir) {
+      const pool = expandable.filter(e => e.dir === dir);
+      if (pool.length > 0) target = pool[0];
+    } else if (expandable.length > 0) target = expandable[0];
+    if (target && (Math.random() * 100) < prob) {
+      const result = expandHouse(b, W, target.dir, tiles);
       repairDoors(b);
       expanded++;
     }
@@ -1172,3 +1199,4 @@ function minimalExpansion(DSZ) {
 // ============================
 // End House Expansion System
 // ============================
+})();
