@@ -307,8 +307,6 @@
   }
   // Move or remove every interactive piece that cannot actually be used from any reachable tile.
   Bld.repairProps = function (spawns, rng) {
-    const _tvCount = (W) => { let c = 0; for (const b of W.blds) if (b && b.kind === "house") for (const p of b.props) if (p && p.t === 37) c++; return c; };
-    console.log("repairProps START TVs=" + _tvCount(W));
     const banned = new Set();
     if (spawns) for (const z of spawns) banned.add(tileKey(Math.floor(z[0]), Math.floor(z[1])));
     for (const b of W.blds) {
@@ -495,7 +493,6 @@
         }
       }
     }
-    console.log("repairProps END TVs=" + _tvCount(W));
     // Expanding a kitchen rect can swallow a bed/wardrobe/crate placed earlier.
     // Remove any such prop so a kitchen never contains one.
     for (const b of W.blds) {
