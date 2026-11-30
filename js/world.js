@@ -111,7 +111,7 @@
       this.solid[i] = (d.solid && !open && !o.broken) ? 1 : 0;
       // Low, solid, non-wall props (furniture, fences, crates...) can be vaulted over.
       // Walls, doors, windows, pillars and tall furniture can never be vaulted.
-      this.vaultable[i] = (d.solid && !d.wall && !open && !o.broken && d.h <= 40) ? 1 : 0;
+      this.vaultable[i] = (d.solid && !d.wall && !open && !o.broken && d.h <= 40 && this.room[i] === 0) ? 1 : 0;
       this.opaque[i] = (d.opaque && !open) ? 1 : 0;
       if (this.opaque[i] !== wasOpaque) this.opaqueVersion++;
       if (o.broken && d.window) this.solid[i] = 0;
