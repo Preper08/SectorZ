@@ -535,6 +535,12 @@
   Bld.furnish = function (b, rooms, rng, o) {
     const kind = b.kind;
     if (kind === 'house') {
+      // split() can emit degenerate rooms with x0>x1 or y0>y1 on oddly shaped
+      // rectangles. They have no floor and no walls, so drop them before typing.
+      for (let i = rooms.length - 1; i >= 0; i--) {
+        const r = rooms[i];
+        if (r && (r.x0 > r.x1 || r.y0 > r.y1)) rooms.splice(i, 1);
+      }
       // Every house must have a kitchen and a living/bed room. Small houses can
       // collapse into a single room under split(3,3), so force a 2-way split with
       // minSize=2 (inner rooms are at least 6x5 and always split at that size).
@@ -555,6 +561,41 @@
       sorted.forEach((r, i) => {
         if (i === 0) r.type = 'living'; else if (i === 1) r.type = 'kitchen'; else if (i === sorted.length - 1 && sorted.length > 3) r.type = 'bath'; else r.type = 'bed';
       });
+      // Every living/bed/kitchen room needs at least one window. Exterior windows are
+      // placed in Bld.make before the interior split, so inner rooms often end up with
+      // none. Add a window on a plain interior wall of any such room that lacks one.
+      for (const r of rooms) {
+        if (!r || (r.type !== 'living' && r.type !== 'kitchen' && r.type !== 'bed')) continue;
+        let hasWindow = false;
+        for (let y = r.y0; y <= r.y1 && !hasWindow; y++) for (let x = r.x0; x <= r.x1 && !hasWindow; x++) {
+          for (const [dx, dy] of [[-1,0],[0,-1],[1,0],[0,1]]) {
+            const o = W.getObj(x + dx, y + dy);
+            if (o && isWindowWall(o)) { hasWindow = true; break; }
+          }
+        }
+        if (hasWindow) continue;
+        const candidates = [];
+        for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+          for (const [dx, dy] of [[-1,0],[0,-1],[1,0],[0,1]]) {
+            const wx = x + dx, wy = y + dy;
+            const o = W.getObj(wx, wy);
+            if (!o || o.t !== O.WALL || o.b !== b.id) continue;
+            if (nearDoor(b, wx, wy)) continue;
+            // a straight wall segment, not a corner, and no partition meeting it
+            const h = wallAt(wx - 1, wy) && wallAt(wx + 1, wy);
+            const v = wallAt(wx, wy - 1) && wallAt(wx, wy + 1);
+            if (!(h ^ v)) continue;
+            candidates.push([wx, wy]);
+          }
+        }
+        if (candidates.length) {
+          const c = candidates[(rng() * candidates.length) | 0];
+          const w = W.getObj(c[0], c[1]);
+          w.t = O.WINDOW;
+          w.v = (rng() < 0.18 ? 1 : (rng() < 0.2 ? 2 : 0));
+          w.hp = D[O.WINDOW].hp; W.refresh(c[0], c[1]);
+        }
+      }
       for (const r of rooms) {
         const t = r.type;
         if (t === 'living') { floorRect(r, rng() < 0.5 ? G.WOOD : G.CARPET); put(b, r, rng, O.COUCH, { loot: 'living' }); // TV placed opposite front door, facing into room
