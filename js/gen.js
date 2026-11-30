@@ -442,7 +442,7 @@
     // Repair interactive pieces that generation sealed in or left permanently shadowed. This runs
     // last, after zombie spawns and cars exist, so moving furniture cannot change the population
     // or shift the RNG stream.
-    Bld.repairProps(Gen.zombieSpawns);
+    Bld.repairProps(Gen.zombieSpawns, rng);
     return Gen;
   };
 

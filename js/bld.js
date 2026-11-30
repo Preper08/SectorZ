@@ -63,9 +63,9 @@
     W.setObj(t[0], t[1], o); b.props.push(o);
     return o;
   }
-  function putFree(b, r, rng, type, opts) {
+  function putFree(b, r, rng, type, opts, force) {
     const c = [];
-    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) if (!W.getObj(x, y) && !nearDoor(b, x, y)) c.push([x, y]);
+    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) if (!W.getObj(x, y) && (force ? !blocksDoor(b, x, y) : !nearDoor(b, x, y))) c.push([x, y]);
     if (!c.length) return null;
     const base = D[type] && D[type].solid ? roomComponents(r, -1, -1) : 0;
     let pool = c.map(p => ({
@@ -302,7 +302,7 @@
     return false;
   }
   // Move or remove every interactive piece that cannot actually be used from any reachable tile.
-  Bld.repairProps = function (spawns) {
+  Bld.repairProps = function (spawns, rng) {
     const banned = new Set();
     if (spawns) for (const z of spawns) banned.add(tileKey(Math.floor(z[0]), Math.floor(z[1])));
     for (const b of W.blds) {
@@ -330,7 +330,7 @@
         for (let step = 1; step <= 2; step++) {
           const cx = tv.x + d[0] * step, cy = tv.y + d[1] * step;
           const o = W.getObj(cx, cy);
-          if (o && o !== tv && o.t !== 1) { // don't remove structural walls
+          if (o && o !== tv && !D[o.t].wall) { // don't remove walls or windows (any wall-type tile)
             W.setObj(cx, cy, null);
             const oi = b.props.indexOf(o); if (oi >= 0) b.props.splice(oi, 1);
           }
@@ -364,7 +364,7 @@
                 for (let step = 1; step <= 2; step++) {
                   const fx = x + sd[0]*step, fy = y + sd[1]*step;
                   const fo = W.getObj(fx, fy);
-                  if (fo && fo !== tv && fo.t !== 1) {
+                  if (fo && fo !== tv && !D[fo.t].wall) {
                     W.setObj(fx, fy, null);
                     const fi = b.props.indexOf(fo); if (fi >= 0) b.props.splice(fi, 1);
                   }
@@ -380,6 +380,104 @@
     // Last pass: TV relocations and clearance may have shifted objects around doors.
     // Re-run the door repair so no door ends up sealed by a neighbouring wall/prop.
     for (const b of W.blds) { if (b) repairDoors(b); }
+    // Every kitchen must keep at least one of each default fixture. Done here, after
+    // repairProps has relocated/removed unusable interactive props, so nothing can
+    // strip a fixture out again afterwards.
+    for (const b of W.blds) {
+      if (!b || b.kind !== 'house') continue;
+      for (const kr of b.rooms) {
+        if (!kr || kr.type !== 'kitchen') continue;
+        for (const [type, loot] of [[O.FRIDGE, { loot: 'fridge' }], [O.KCAB, { loot: 'kitchen' }], [O.COUNTER, { loot: 'kitchen' }], [O.SINK, null]]) {
+          const present = b.props.some(p => p && p.t === type && p.x >= kr.x0 && p.x <= kr.x1 && p.y >= kr.y0 && p.y <= kr.y1);
+          if (present) continue;
+          // Keep doors clear when a wall tile is reclaimed for a fixture.
+          repairDoors(b);
+          if (!put(b, kr, rng, type, loot) && !putFree(b, kr, rng, type, loot) && !putFree(b, kr, rng, type, loot, true)) {
+            // A one-row kitchen can be completely full. Reclaim a decorative tile
+            // (table/chair) for a required fixture; never displace another fixture.
+            const spare = b.props.find(p => p && (p.t === O.TABLE || p.t === O.CHAIR) && p.x >= kr.x0 && p.x <= kr.x1 && p.y >= kr.y0 && p.y <= kr.y1);
+            if (spare) {
+              const sx = spare.x, sy = spare.y;
+              W.setObj(sx, sy, null);
+              const si = b.props.indexOf(spare); if (si >= 0) b.props.splice(si, 1);
+              const o = Object.assign({ t: type, f: 0, b: b.id, v: 0 }, loot || {});
+              W.setObj(sx, sy, o); b.props.push(o);
+            } else {
+              // A one-row kitchen with every tile occupied: claim a free tile just
+              // outside its bounds (still inside the building) and grow the room rect.
+              let ex = null, ey = null;
+              const usable = (x, y) => W.inb(x, y) && !W.getObj(x, y) && W.room[y * W.w + x] === b.id && !blocksDoor(b, x, y);
+              for (let x = kr.x0; x <= kr.x1 && ex === null; x++) for (const y of [kr.y0 - 1, kr.y1 + 1]) {
+                if (usable(x, y)) { ex = x; ey = y; break; }
+              }
+              for (let y = kr.y0; y <= kr.y1 && ex === null; y++) for (const x of [kr.x0 - 1, kr.x1 + 1]) {
+                if (usable(x, y)) { ex = x; ey = y; break; }
+              }
+              if (ex !== null) {
+                kr.x0 = Math.min(kr.x0, ex); kr.x1 = Math.max(kr.x1, ex);
+                kr.y0 = Math.min(kr.y0, ey); kr.y1 = Math.max(kr.y1, ey);
+                const o = Object.assign({ t: type, f: 0, b: b.id, v: 0 }, loot || {});
+                W.setObj(ex, ey, o); b.props.push(o);
+              } else {
+                // Truly sealed one-row kitchen: open one interior wall tile (never
+                // the building perimeter or a door/window) and claim it for the room.
+                const interior = (x, y) => x > b.x && y > b.y && x < b.x + b.w - 1 && y < b.y + b.h - 1;
+                for (let x = kr.x0; x <= kr.x1 && ex === null; x++) for (const y of [kr.y0 - 1, kr.y1 + 1]) {
+                  const o = W.getObj(x, y);
+                  if (interior(x, y) && o && o.t === O.WALL && o.b === b.id && !blocksDoor(b, x, y)) { ex = x; ey = y; break; }
+                }
+                for (let y = kr.y0; y <= kr.y1 && ex === null; y++) for (const x of [kr.x0 - 1, kr.x1 + 1]) {
+                  const o = W.getObj(x, y);
+                  if (interior(x, y) && o && o.t === O.WALL && o.b === b.id && !blocksDoor(b, x, y)) { ex = x; ey = y; break; }
+                }
+                if (ex !== null) {
+                  W.setObj(ex, ey, null);
+                  kr.x0 = Math.min(kr.x0, ex); kr.x1 = Math.max(kr.x1, ex);
+                  kr.y0 = Math.min(kr.y0, ey); kr.y1 = Math.max(kr.y1, ey);
+                  const o = Object.assign({ t: type, f: 0, b: b.id, v: 0 }, loot || {});
+                  W.setObj(ex, ey, o); b.props.push(o);
+                } else {
+                  // Last resort: a free kitchen tile sits next to a redundant interior
+                  // door. Remove that door (never the front door) and use the tile.
+                  for (let x = kr.x0; x <= kr.x1 && ex === null; x++) for (let y = kr.y0; y <= kr.y1 && ex === null; y++) {
+                    if (W.getObj(x, y)) continue;
+                    for (const dd of [[0,1],[0,-1],[1,0],[-1,0]]) {
+                      const dx = x + dd[0], dy = y + dd[1];
+                      const o = W.getObj(dx, dy);
+                      if (!o || o.t !== O.DOOR || o.b !== b.id || o.front) continue;
+                      if (b.frontDoor[0] === dx && b.frontDoor[1] === dy) continue;
+                      W.setObj(dx, dy, null);
+                      const di = b.doors.findIndex(d => d[0] === dx && d[1] === dy);
+                      if (di >= 0) b.doors.splice(di, 1);
+                      ex = x; ey = y; break;
+                    }
+                  }
+                  if (ex !== null) {
+                    const o = Object.assign({ t: type, f: 0, b: b.id, v: 0 }, loot || {});
+                    W.setObj(ex, ey, o); b.props.push(o);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    // Expanding a kitchen rect can swallow a bed/wardrobe/crate placed earlier.
+    // Remove any such prop so a kitchen never contains one.
+    for (const b of W.blds) {
+      if (!b || b.kind !== 'house') continue;
+      for (const kr of b.rooms) {
+        if (!kr || kr.type !== 'kitchen') continue;
+        for (const p of b.props.slice()) {
+          if (!p || (p.t !== O.BED && p.t !== O.WARDROBE && p.t !== O.CRATE && p.t !== O.BOOKSHELF && p.t !== O.TV)) continue;
+          if (!(p.x >= kr.x0 && p.x <= kr.x1 && p.y >= kr.y0 && p.y <= kr.y1)) continue;
+          // Remove in place; re-adding would risk landing in the overlapping kitchen again.
+          W.setObj(p.x, p.y, null);
+          const pi = b.props.indexOf(p); if (pi >= 0) b.props.splice(pi, 1);
+        }
+      }
+    }
   };
 
   function split(b, r, rng, depth, minSize, out) {
@@ -624,24 +722,25 @@
       //
       // A small house with only a living room and a kitchen has no room typed 'bed', so this
       // top-up used to put the bed and wardrobe in the *kitchen* simply because it was the
-      // smallest room. Prefer a real bedroom, then the living room (a studio bed reads fine),
-      // and only fall back to a kitchen or bathroom when nothing else has wall space.
+      // smallest room. Beds, wardrobes and crates are never allowed in a kitchen: keep them
+      // in a real bedroom first, then the living room (a studio bed reads fine), then a bath.
+      // Every house has a living room, so dropping the kitchen from the candidates is safe.
+      const nonKitchen = sorted.filter(r => r && r.type !== 'kitchen');
       const hasProp = t => b.props.some(p => p.t === t);
       const wanted = [];
       if (!hasProp(O.BED)) wanted.push([O.BED, { loot: 'bedroom' }]);
       if (!hasProp(O.WARDROBE)) wanted.push([O.WARDROBE, { loot: 'clothes' }]);
-      const rank = r => r.type === 'bed' ? 0 : r.type === 'living' ? 1 : r.type === 'bath' ? 3 : 2;
-      const prefOrder = sorted.slice().sort((a, c) => rank(a) - rank(c));
+      const rank = r => r.type === 'bed' ? 0 : r.type === 'living' ? 1 : 2;
+      const prefOrder = nonKitchen.slice().sort((a, c) => rank(a) - rank(c));
       for (const w of wanted) {
         let placed = false;
         for (const r of prefOrder) { if (put(b, r, rng, w[0], w[1])) { placed = true; break; } }
-        // last resort: any free interior tile, in case no room has a usable wall run left
+        // last resort: any free interior tile outside the kitchen, if no room has a usable wall
         if (!placed) for (const r of prefOrder) { if (putFree(b, r, rng, w[0], w[1])) break; }
       }
-      // Attic crate: an occasional crate of stored odds and ends. This used to be placed inside
-      // the bedroom branch, so houses without a bedroom never had one at all. Any room will do.
+      // Attic crate: an occasional crate of stored odds and ends, never in a kitchen.
       if (rng() < 0.4) {
-        for (const r of sorted) { if (put(b, r, rng, O.CRATE, { loot: 'attic' })) break; }
+        for (const r of nonKitchen) { if (put(b, r, rng, O.CRATE, { loot: 'attic' })) break; }
       }
     } else if (kind === 'shop' || kind === 'super' || kind === 'diner' || kind === 'gasstore') {
       const s = b.sales, bk = b.back, st = b.shop || 'general';
