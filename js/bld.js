@@ -262,13 +262,17 @@
     return false;
   }
   function relocate(b, o, banned) {
-    const room = roomOf(b, o.x, o.y) || { x0: b.x + 1, y0: b.y + 1, x1: b.x + b.w - 2, y1: b.y + b.h - 2 };
     const oldF = o.f, oldX = o.x, oldY = o.y;
+    const room = roomOf(b, o.x, o.y);
+    const isRequiredFixture = (o.t === O.FRIDGE || o.t === O.KCAB || o.t === O.COUNTER || o.t === O.SINK);
+    if (isRequiredFixture && !room) { W.setObj(oldX, oldY, o); return false; }
+    const searchRoom = isRequiredFixture ? room : (room || { x0: b.x + 1, y0: b.y + 1, x1: b.x + b.w - 2, y1: b.y + b.h - 2 });
+    if (!searchRoom) { W.setObj(oldX, oldY, o); return false; }
     const wallMounted = wallSideAt(oldX, oldY, oldF) === oldF;
     W.setObj(oldX, oldY, null);                        // the old tile is free while we search
     const before = reachableSet(b);
     const wall = [], free = [];
-    for (let y = room.y0; y <= room.y1; y++) for (let x = room.x0; x <= room.x1; x++) {
+    for (let y = searchRoom.y0; y <= searchRoom.y1; y++) for (let x = searchRoom.x0; x <= searchRoom.x1; x++) {
       if ((x === oldX && y === oldY) || !freeAt(x, y) || blocksDoor(b, x, y)) continue;
       if (banned && banned.has(tileKey(x, y))) continue;
       const side = wallSideAt(x, y, wallMounted ? oldF : -1);
@@ -310,10 +314,34 @@
       for (let pass = 0; pass < 8; pass++) {
         let changed = 0;
         for (const o of b.props.slice()) {
-          if (!D[o.t].solid || !isInteractive(o.t)) continue;
+          if (!D[o.t] || !D[o.t].solid || D[o.t].wall) continue; // only solid furniture, never walls
+          const isRequired = (o.t === O.FRIDGE || o.t === O.KCAB || o.t === O.COUNTER || o.t === O.SINK);
+          const interactive = isInteractive(o.t);
           const reach = reachableSet(b);
-          if (approachIn(reach, o.x, o.y) && focusWins(reach, o.x, o.y, o)) continue;
-          relocate(b, o, banned); changed++;
+          const hasApproach = approachIn(reach, o.x, o.y);
+          const ok = interactive ? (hasApproach && focusWins(reach, o.x, o.y, o)) : hasApproach;
+          if (ok) continue;
+          if (!isRequired) {
+            const relocated = relocate(b, o, banned);
+            if (W.getObj(o.x, o.y) !== o) { if (relocated) changed++; continue; }
+            const reach2 = reachableSet(b);
+            if (approachIn(reach2, o.x, o.y)) { changed++; continue; }
+          }
+          let cleared = false;
+          for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
+            const nx = o.x + dx, ny = o.y + dy;
+            if (!W.inb(nx, ny)) continue;
+            const no = W.getObj(nx, ny);
+            if (!no || no === o || (D[no.t] && D[no.t].wall)) continue;
+            if (no.t === O.FRIDGE || no.t === O.KCAB || no.t === O.COUNTER || no.t === O.SINK) continue;
+            W.setObj(nx, ny, null);
+            const ni = b.props.indexOf(no); if (ni >= 0) b.props.splice(ni, 1);
+            cleared = true; break;
+          }
+          if (cleared) changed++;
+          else if (!(o.t === O.FRIDGE || o.t === O.KCAB || o.t === O.COUNTER || o.t === O.SINK)) {
+            const i = b.props.indexOf(o); if (i >= 0) b.props.splice(i, 1); W.setObj(o.x, o.y, null); changed++;
+          }
         }
         if (!changed) break;
       }
@@ -476,6 +504,49 @@
           W.setObj(p.x, p.y, null);
           const pi = b.props.indexOf(p); if (pi >= 0) b.props.splice(pi, 1);
         }
+      }
+    }
+    // Final pass: TV clearance and kitchen stock guarantee above may have sealed
+    // (or freshly placed) furniture. Re-run the repair so every piece has an
+    // approach tile.
+    for (const b of W.blds) {
+      if (!b) continue;
+      for (let pass = 0; pass < 8; pass++) {
+        let changed = 0;
+        for (const o of b.props.slice()) {
+          if (!D[o.t] || !D[o.t].solid || D[o.t].wall) continue;
+          const isRequired = (o.t === O.FRIDGE || o.t === O.KCAB || o.t === O.COUNTER || o.t === O.SINK);
+          const interactive = isInteractive(o.t);
+          const reach = reachableSet(b);
+          const hasApproach = approachIn(reach, o.x, o.y);
+          const ok = interactive ? (hasApproach && focusWins(reach, o.x, o.y, o)) : hasApproach;
+          if (ok) continue;
+          if (!isRequired) {
+            const relocated = relocate(b, o, banned);
+            if (W.getObj(o.x, o.y) !== o) { if (relocated) changed++; continue; }
+            const reach2 = reachableSet(b);
+            if (approachIn(reach2, o.x, o.y)) { changed++; continue; }
+          }
+          let cleared = false;
+          for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
+            const nx = o.x + dx, ny = o.y + dy;
+            if (!W.inb(nx, ny)) continue;
+            const no = W.getObj(nx, ny);
+            if (!no || no === o) continue;
+            if (D[no.t] && D[no.t].wall) {
+              const isDoorOrWindow = D[no.t].door || no.t === O.WINDOW || no.t === O.STORE;
+              if (isDoorOrWindow || no.b !== b.id) continue;
+              // allow clearing interior and perimeter walls as last resort
+            } else if (no.t === O.FRIDGE || no.t === O.KCAB || no.t === O.COUNTER || no.t === O.SINK) {
+              continue; // protect required kitchen fixtures
+            }
+            W.setObj(nx, ny, null);
+            const ni = b.props.indexOf(no); if (ni >= 0) b.props.splice(ni, 1);
+            cleared = true; break;
+          }
+          if (cleared) changed++;
+        }
+        if (!changed) break;
       }
     }
   };
