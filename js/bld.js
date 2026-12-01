@@ -372,9 +372,9 @@
     for (const b of W.blds) {
       if (!b || b.kind !== 'house') continue;
       const x0 = b.x, y0 = b.y, x1 = b.x + b.w - 1, y1 = b.y + b.h - 1;
-      const present = (x, y) => { const o = W.getObj(x, y); return !!(o && (o.t === O.WALL || o.t === O.DOOR || o.t === O.WINDOW)); };
-      for (let x = x0; x <= x1; x++) { if (!present(x, y0)) { W.setObj(x, y0, { t: O.WALL, mat: b.mat, imat: b.imat, v: 0, b: b.id }); W.ground[W.idx(x, y0)] = G.WOOD; } if (!present(x, y1)) { W.setObj(x, y1, { t: O.WALL, mat: b.mat, imat: b.imat, v: 0, b: b.id }); W.ground[W.idx(x, y1)] = G.WOOD; } }
-      for (let y = y0; y <= y1; y++) { if (!present(x0, y)) { W.setObj(x0, y, { t: O.WALL, mat: b.mat, imat: b.imat, v: 0, b: b.id }); W.ground[W.idx(x0, y)] = G.WOOD; } if (!present(x1, y)) { W.setObj(x1, y, { t: O.WALL, mat: b.mat, imat: b.imat, v: 0, b: b.id }); W.ground[W.idx(x1, y)] = G.WOOD; } }
+      const place = (x, y) => { if (!W.getObj(x, y)) { W.setObj(x, y, { t: O.WALL, mat: b.mat, imat: b.imat, v: 0, b: b.id }); } };
+      for (let x = x0; x <= x1; x++) { place(x, y0); place(x, y1); }
+      for (let y = y0; y <= y1; y++) { place(x0, y); place(x1, y); }
     }
     // Last resort: a few TVs end up on east/south walls (f=2/3) where the screen
     // faces away from the isometric camera. Move them to any free west(0)/north(1)
@@ -546,10 +546,22 @@
             if (!W.inb(nx, ny)) continue;
             const no = W.getObj(nx, ny);
             if (!no || no === o) continue;
+            // Do not clear perimeter walls of any house — they must remain visible
+            // so the house outline is always complete. Skip only interior walls.
+            const isPerimeter = (() => {
+              for (const b2 of W.blds) {
+                if (!b2 || b2.kind !== 'house') continue;
+                if (nx >= b2.x && nx <= b2.x + b2.w - 1 && ny >= b2.y && ny <= b2.y + b2.h - 1) {
+                  const x0 = b2.x, y0 = b2.y, x1 = b2.x + b2.w - 1, y1 = b2.y + b2.h - 1;
+                  if (nx === x0 || nx === x1 || ny === y0 || ny === y1) return true;
+                }
+              }
+              return false;
+            })();
+            if (isPerimeter) continue;
             if (D[no.t] && D[no.t].wall) {
               const isDoorOrWindow = D[no.t].door || no.t === O.WINDOW || no.t === O.STORE;
               if (isDoorOrWindow || no.b !== b.id) continue;
-              // allow clearing interior and perimeter walls as last resort
             } else if (no.t === O.FRIDGE || no.t === O.KCAB || no.t === O.COUNTER || no.t === O.SINK) {
               continue; // protect required kitchen fixtures
             }
