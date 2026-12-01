@@ -667,23 +667,20 @@
     let rooms = [];
     const kind = o.kind;
     if (kind === 'house') {
-      if (o.rooms === 2) {
-        // The starting house keeps its two zones - living and kitchen, but with no interior
-        // wall and no interior door between them: an open plan.
-        const w = inner.x1 - inner.x0 + 1, h = inner.y1 - inner.y0 + 1;
-        const canX = w >= 7, canY = h >= 7;
-        const vertical = canX && (!canY || w >= h ? rng() < 0.8 : rng() < 0.25);
-        if (vertical) {
-          const s = inner.x0 + 3 + ((rng() * (w - 6)) | 0);
-          rooms.push({ x0: inner.x0, y0: inner.y0, x1: s - 1, y1: inner.y1 });
-          rooms.push({ x0: s + 1, y0: inner.y0, x1: inner.x1, y1: inner.y1 });
-        } else {
-          const s = inner.y0 + 3 + ((rng() * (h - 6)) | 0);
-          rooms.push({ x0: inner.x0, y0: inner.y0, x1: inner.x1, y1: s - 1 });
-          rooms.push({ x0: inner.x0, y0: s + 1, x1: inner.x1, y1: inner.y1 });
-        }
+      // Every house keeps two zones - living and kitchen, but with no interior wall and no
+      // interior door between them: an open plan.
+      const rw = inner.x1 - inner.x0 + 1, rh = inner.y1 - inner.y0 + 1;
+      const canX = rw >= 7, canY = rh >= 7;
+      const vertical = canX && (!canY || rw >= rh ? rng() < 0.8 : rng() < 0.25);
+      if (vertical) {
+        const s = inner.x0 + 3 + ((rng() * (rw - 6)) | 0);
+        rooms.push({ x0: inner.x0, y0: inner.y0, x1: s - 1, y1: inner.y1 });
+        rooms.push({ x0: s + 1, y0: inner.y0, x1: inner.x1, y1: inner.y1 });
+      } else {
+        const s = inner.y0 + 3 + ((rng() * (rh - 6)) | 0);
+        rooms.push({ x0: inner.x0, y0: inner.y0, x1: inner.x1, y1: s - 1 });
+        rooms.push({ x0: inner.x0, y0: s + 1, x1: inner.x1, y1: inner.y1 });
       }
-      else split(b, inner, rng, 3, 3, rooms);
     } else if (kind === 'shop' || kind === 'super' || kind === 'diner' || kind === 'gasstore') {
       // sales floor + back room
       const depthDir = o.door;
