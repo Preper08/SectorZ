@@ -667,7 +667,22 @@
     let rooms = [];
     const kind = o.kind;
     if (kind === 'house') {
-      if (o.rooms === 2) split(b, inner, rng, 1, 3, rooms);
+      if (o.rooms === 2) {
+        // The starting house keeps its two zones - living and kitchen, but with no interior
+        // wall and no interior door between them: an open plan.
+        const w = inner.x1 - inner.x0 + 1, h = inner.y1 - inner.y0 + 1;
+        const canX = w >= 7, canY = h >= 7;
+        const vertical = canX && (!canY || w >= h ? rng() < 0.8 : rng() < 0.25);
+        if (vertical) {
+          const s = inner.x0 + 3 + ((rng() * (w - 6)) | 0);
+          rooms.push({ x0: inner.x0, y0: inner.y0, x1: s - 1, y1: inner.y1 });
+          rooms.push({ x0: s + 1, y0: inner.y0, x1: inner.x1, y1: inner.y1 });
+        } else {
+          const s = inner.y0 + 3 + ((rng() * (h - 6)) | 0);
+          rooms.push({ x0: inner.x0, y0: inner.y0, x1: inner.x1, y1: s - 1 });
+          rooms.push({ x0: inner.x0, y0: s + 1, x1: inner.x1, y1: inner.y1 });
+        }
+      }
       else split(b, inner, rng, 3, 3, rooms);
     } else if (kind === 'shop' || kind === 'super' || kind === 'diner' || kind === 'gasstore') {
       // sales floor + back room
@@ -818,6 +833,18 @@
         else if (t === 'bath') { floorRect(r, G.TILE); put(b, r, rng, O.TOILET); put(b, r, rng, O.SINK); put(b, r, rng, O.MEDCAB, { loot: 'medical' }); }
         else { floorRect(r, G.CARPET); put(b, r, rng, O.BED, { loot: 'bedroom' }); put(b, r, rng, O.WARDROBE, { loot: 'clothes' }); if (rng() < 0.5) put(b, r, rng, O.DESK, { loot: 'office' }); }
       }
+      // Open plan: the starting house keeps a single room with no interior walls, so its
+      // living set doubles as the kitchen - the kitchen fixtures join the living room instead
+      // of waiting for a second room that no longer exists.
+      if (o.rooms === 1) {
+        const r = rooms[0];
+        put(b, r, rng, O.FRIDGE, { loot: 'fridge' });
+        put(b, r, rng, O.KCAB, { loot: 'kitchen' });
+        put(b, r, rng, O.KCAB, { loot: 'kitchen' });
+        put(b, r, rng, O.COUNTER, { loot: 'kitchen' });
+        put(b, r, rng, O.SINK);
+      }
+
       // Guarantee a bedroom in every house. Two separate problems had to be covered:
       //   - houses with one or two rooms spend them all on living and kitchen, so no room is ever
       //     typed 'bed' and the town ends up with almost no wardrobes;
