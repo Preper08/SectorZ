@@ -843,6 +843,9 @@
       p.food = Math.max(0, p.food - 0.042 * dt * sleepMul * needs * (p.running ? 1.5 : 1)); p.water = Math.max(0, p.water - 0.066 * dt * sleepMul * needs * (p.running ? 1.6 : 1) * (p.infection > 30 ? 1.15 : 1)); p.energy = Math.max(0, p.energy - 0.012 * dt * (S.sleeping ? 0 : 1));
       let dmg = 0; if (p.food <= 0) dmg += 0.25; if (p.water <= 0) dmg += 0.4; if (p.energy <= 0) dmg += 0.1; if (p.bleed > 0) { dmg += 0.55 * p.bleed; p.bleed = Math.max(0, p.bleed - 0.012 * dt); if (Math.random() < dt * 1.2) E.blood(S, p.x, p.y, Math.random() * 6.28, 1, 0.1); }
       if (p.infection > 0) { p.infection = Math.min(100, p.infection + 0.07 * inf * dt); if (p.infection > 45) dmg += (p.infection - 45) * 0.01; if (p.infection >= 100) { Game.die(S, 'infection'); return; } }
+      // Cold (hypothermia) now costs health: low daylight/rain with insufficient warm clothing
+      // actually drains the player, instead of staying a pure HUD warning.
+      if (p.thermal === 'cold') dmg += 0.035;
       if (dmg > 0) { p.hp -= dmg * dt; if (p.hp <= 0) { Game.die(S, p.water <= 0 ? 'thirst' : (p.food <= 0 ? 'hunger' : (p.bleed > 0 ? 'bleeding' : 'infection'))); return; } }
       // Waking regeneration for normal players: recover slowly when well fed, hydrated,
       // undamaged this frame and uninfected. Guarded by !S.sleeping so it never stacks
