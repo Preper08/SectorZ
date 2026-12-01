@@ -158,6 +158,8 @@
     build: (g, t) => { noise(g, t, 0.1, 1800, 400, 1, 'bandpass', 0.8); tone(g, t, 0.1, 160, 90, 'square', 0.4); noise(g, t + 0.14, 0.1, 1800, 400, 1, 'bandpass', 0.7); },
     eat: (g, t) => { for (let i = 0; i < 4; i++) noise(g, t + i * 0.12, 0.08, 1800, 600, 1, 'bandpass', 0.5); },
     drink: (g, t) => { for (let i = 0; i < 3; i++) tone(g, t + i * 0.14, 0.1, 300 + i * 60, 200, 'sine', 0.3); },
+    // The sink's tap: a single soft plink when a drop falls into the basin.
+    drip: (g, t) => { noise(g, t, 0.08, 5200, 2400, 1.4, 'bandpass', 0.22, 0.003); tone(g, t, 0.08, 1500, 750, 'sine', 0.1, 0.004); },
     bandage: (g, t) => noise(g, t, 0.4, 3000, 1500, 0.8, 'bandpass', 0.4, 0.08),
     horn: (g, t) => { tone(g, t, 0.6, 392, 392, 'square', 0.35, 0.02); tone(g, t, 0.6, 494, 494, 'square', 0.3, 0.02); },
     explosion: (g, t) => { noise(g, t, 1.4, 3000, 60, 0.5, 'lowpass', 2.2, 0.002); tone(g, t, 0.8, 70, 25, 'sine', 2); },

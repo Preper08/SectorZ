@@ -1037,12 +1037,34 @@
     cam.shake = Math.max(0, cam.shake - dt * 3);
   }
 
+  // The sink tap drips: while the player stands at the basin the tap occasionally lets a drop
+  // fall into the water. Purely cosmetic - one falling drop plus a plink - so a sink never reads
+  // as a dry tub.
+  let sinkDripT = 0;
+  function updateSinkDrip(S, dt) {
+    if (S.paused || S.state !== 'play') return;
+    const p = S.player; if (p.driving) return;
+    const tx = Math.floor(p.x), ty = Math.floor(p.y);
+    let near = null, nd = 2.2;
+    for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) {
+      const o = W.getObj(x, y); if (!o || o.t !== O.SINK) continue;
+      const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y); if (d < nd) { nd = d; near = o; }
+    }
+    if (!near) { sinkDripT = 0; return; }
+    sinkDripT -= dt; if (sinkDripT > 0) return; sinkDripT = 2.5 + Math.random() * 4;
+    if (Math.random() > 0.35) return;
+    const o = near;
+    E.particle(S, { type: 'drip', x: o.x + 0.5, y: o.y + 0.5, z: 0.8 + Math.random() * 0.8, vx: 0, vy: 0, vz: 0.5 + Math.random() * 0.8, life: 0.9, size: 1.1, grav: 9, drag: 2 });
+    A.play('drip', o.x + 0.5, o.y + 0.5, 0.8);
+    if ((o.water || 0) > 0) o.water = Math.max(0, (o.water || 0) - 0.05);
+  }
   // ---------------------------------------------------------------- main update
   Game.update = function (S, dt) {
     if (S.paused) return;
     E.prepareCarCollisions(S);
     if (S.state === 'dead') { updateWorldLite(S, dt); return; }
     updateWorld(S, dt);
+    updateSinkDrip(S, dt);
     updatePlayer(S, dt);
     updateBuild(S, dt);
     updateSurvival(S, dt);

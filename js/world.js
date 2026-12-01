@@ -53,7 +53,7 @@
   def(O.MAILBOX, 'Mailbox', { h: 30, thin: true, cont: { w: 3, h: 2, loot: 'mail', name: 'Mailbox' } });
   def(O.BARRIER, 'Barrier', { h: 30, hp: 600 });
   def(O.TV, 'TV', { h: 26 });
-  def(O.SINK, 'Sink', { h: 32, solid: true });
+  def(O.SINK, 'Sink', { h: 32, solid: true, water: 0 });
   def(O.BOOKSHELF, 'Bookshelf', { h: 66, cont: { w: 6, h: 3, loot: 'books', name: 'Bookshelf' } });
   def(O.WORKBENCH, 'Workbench', { h: 32, cont: { w: 6, h: 3, loot: 'tools', name: 'Workbench' } });
   // A writing desk with a computer on it: office furniture, not a crafting station. It hides

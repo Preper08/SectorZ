@@ -644,6 +644,7 @@
     const grid = t.closest && t.closest('.grid'); if (grid) { const name = grid.dataset.slot || (grid.id === 'g-loot' ? 'loot' : 'bag'); return { type: 'grid', name, el: grid }; }
     const hs = t.closest && t.closest('.hslot'); if (hs) return { type: 'hot', idx: +hs.dataset.slot, el: hs };
     const eq = t.closest && t.closest('.eqslot'); if (eq) return { type: 'equip', slot: eq.dataset.eq, el: eq };
+    const cp = t.closest && t.closest('#char-preview'); if (cp) return { type: 'char', el: cp };
     if (t.closest && t.closest('#win')) return { type: 'panel' };
     return { type: 'world' };
   }
@@ -675,6 +676,7 @@
       const slot = def.type === 'clothes' ? def.slot : def.type === 'bag' ? 'bag' : def.type === 'light' ? 'light' : null;
       if (slot === t.slot) { const prev = P.equip[slot]; P.equip[slot] = it; if (Inv.STORE.indexOf(slot) >= 0) { Inv.refreshSlot(P, slot, DSZ.Game.dropFn(S)); } if (prev) { const left = Inv.give(P, prev); if (left) DSZ.Game.dropItem(S, S.player.x, S.player.y, left); } placed = true; DSZ.Game.refreshEquipVisuals(S); }
     } else if (t && t.type === 'world') { DSZ.Game.dropItem(S, S.player.x + Math.cos(S.player.ang) * 0.8, S.player.y + Math.sin(S.player.ang) * 0.8, it); placed = true; A.play('click'); }
+    else if (t && t.type === 'char') { const def = I[d.it.id]; if (def.type === 'clothes' && def.slot === 'head') { const slot = 'head'; const prev = P.equip[slot]; P.equip[slot] = it; if (Inv.STORE.indexOf(slot) >= 0) { Inv.refreshSlot(P, slot, DSZ.Game.dropFn(S)); } if (prev) { const left = Inv.give(P, prev); if (left) DSZ.Game.dropItem(S, S.player.x, S.player.y, left); } placed = true; DSZ.Game.refreshEquipVisuals(S); } }
     if (!placed) revert(d);
     else if (d.origin.type === 'equip' && Inv.STORE.indexOf(d.origin.slot) >= 0) { Inv.refreshSlot(P, d.origin.slot, DSZ.Game.dropFn(S)); }
     if (d.origin.type === 'equip') DSZ.Game.refreshEquipVisuals(S);

@@ -340,7 +340,7 @@
   // pane shows the yield. Armour and footwear stay out: a ballistic vest is not cloth, and boots
   // are not a rag source. Only carried copies count (Inv.countStored), never worn gear.
   const TEAR = {
-    tshirt: 1, cap: 1, shorts: 1,
+    tshirt: 1, cap: 1, shorts: 1, beanie: 1, buckethat: 1,
     flannel: 2, sweater: 2, hoodie: 2, jacket: 2, raincoat: 2, leather: 2, padded: 3, wintercoat: 3,
     jeans: 2, trousers: 2, tracksuit: 2, cargopants: 2
   };

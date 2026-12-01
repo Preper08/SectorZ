@@ -1182,6 +1182,8 @@
       case 'casing': ctx.fillStyle = '#d8b050'; ctx.fillRect(i[0] - 1, y - 0.5, 2.4, 1.4); break;
       case 'debris': ctx.fillStyle = pt.col || '#7a5a3a'; ctx.fillRect(i[0] - pt.size / 2, y - pt.size / 2, pt.size, pt.size * 0.7); break;
       case 'dust': ctx.globalAlpha = t * 0.35; ctx.drawImage(sprites.smoke, i[0] - pt.size / 2, y - pt.size / 2, pt.size, pt.size); ctx.globalAlpha = 1; break;
+      // A falling drip: a small fading bead that drops from the tap and lands.
+      case 'drip': { ctx.globalAlpha = Math.min(1, t * 2); ctx.fillStyle = 'rgba(150,195,240,' + Math.min(1, t) + ')'; ctx.beginPath(); ctx.arc(i[0], y, pt.size * (0.35 + t * 0.65), 0, 6.28); ctx.fill(); ctx.globalAlpha = 1; break; }
       case 'splash': ctx.strokeStyle = 'rgba(200,220,255,' + (t * 0.5) + ')'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(i[0], y, (1 - t) * 5 + 1, (1 - t) * 2.5 + 0.5, 0, 0, 7); ctx.stroke(); break;
       case 'text': ctx.font = 'bold ' + (pt.size || 13) + 'px Rajdhani, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,' + t + ')'; ctx.fillText(pt.text, i[0] + 1, y + 1); ctx.fillStyle = pt.col || 'rgba(255,255,255,1)'; ctx.globalAlpha = Math.min(1, t * 2); ctx.fillText(pt.text, i[0], y); ctx.globalAlpha = 1; break;
     }
