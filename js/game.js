@@ -1051,8 +1051,8 @@
       const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y); if (d < nd) { nd = d; near = o; }
     }
     if (!near) { sinkDripT = 0; return; }
-    sinkDripT -= dt; if (sinkDripT > 0) return; sinkDripT = 2.5 + Math.random() * 4;
-    if (Math.random() > 0.35) return;
+    sinkDripT -= dt; if (sinkDripT > 0) return; sinkDripT = 1 + Math.random() * 2;
+    if (Math.random() > 0.3) return;
     const o = near;
     E.particle(S, { type: 'drip', x: o.x + 0.5, y: o.y + 0.5, z: 0.8 + Math.random() * 0.8, vx: 0, vy: 0, vz: 0.5 + Math.random() * 0.8, life: 0.9, size: 1.1, grav: 9, drag: 2 });
     A.play('drip', o.x + 0.5, o.y + 0.5, 0.8);
