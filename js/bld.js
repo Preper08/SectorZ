@@ -305,6 +305,66 @@
     const i = b.props.indexOf(o); if (i >= 0) b.props.splice(i, 1);
     return false;
   }
+  // A wall-backed piece whose backing wall was removed (a partition taken out by door
+  // repair, or the old perimeter row after a house grew) is moved to the nearest free tile
+  // in the same room that still has a wall of this building behind it. If no such tile
+  // exists the piece stays where it is; it is never moved onto open floor just to "fix" it.
+  function alignHouseProps(DSZ, spawns) {
+    const W = DSZ.World, banned = new Set();
+    if (spawns) for (const z of spawns) banned.add(tileKey(Math.floor(z[0]), Math.floor(z[1])));
+    // A wall spot may be the only one available but hold a worldgen zombie. Rather than
+    // leave the piece floating, move that one spawn to another free tile in the same house.
+    const moveSpawn = (b, tx, ty) => {
+      if (!spawns) return false;
+      let si = -1;
+      for (let i = 0; i < spawns.length; i++) if (Math.floor(spawns[i][0]) === tx && Math.floor(spawns[i][1]) === ty) { si = i; break; }
+      if (si < 0) return true;
+      for (let y = b.y + 1; y < b.y + b.h - 1; y++) for (let x = b.x + 1; x < b.x + b.w - 1; x++) {
+        if (W.isSolid(x, y) || W.getObj(x, y) || banned.has(tileKey(x, y))) continue;
+        banned.delete(tileKey(tx, ty)); banned.add(tileKey(x, y));
+        spawns[si][0] = x + 0.5; spawns[si][1] = y + 0.5;
+        return true;
+      }
+      return false;
+    };
+    for (const b of W.blds) {
+      if (!b || b.kind !== 'house') continue;
+      for (const o of b.props.slice()) {
+        if (!o || W.getObj(o.x, o.y) !== o || !WALL_BACKED.has(o.t)) continue;
+        const oldF = o.f | 0, oldX = o.x, oldY = o.y;
+        const bd = WALL_SIDE[oldF & 3], back = W.getObj(oldX + bd[0], oldY + bd[1]);
+        if (back && D[back.t].wall && back.b === b.id && !D[back.t].door) continue;
+        const room = roomOf(b, oldX, oldY);
+        const search = room || { x0: b.x + 1, y0: b.y + 1, x1: b.x + b.w - 2, y1: b.y + b.h - 2 };
+        W.setObj(oldX, oldY, null);
+        const before = reachableSet(b), cands = [];
+        const base = D[o.t] && D[o.t].solid ? roomComponents(search, -1, -1) : 0;
+        for (let y = search.y0; y <= search.y1; y++) for (let x = search.x0; x <= search.x1; x++) {
+          if (!freeAt(x, y) || blocksDoor(b, x, y)) continue;
+          const split = splitsRoom(search, x, y, o.t, base), held = banned.has(tileKey(x, y));
+          for (let s = 0; s < 4; s++) {
+            const d = WALL_SIDE[s], w = W.getObj(x + d[0], y + d[1]);
+            if (!w || !D[w.t].wall || w.b !== b.id || D[w.t].door) continue;
+            cands.push({ x, y, s, split, held, score: (s === oldF ? 0 : 10) + (isWindowWall(w) ? 5 : 0) + Math.abs(x - oldX) + Math.abs(y - oldY) });
+          }
+        }
+        cands.sort((a, c) => (a.held ? 1 : 0) - (c.held ? 1 : 0) || (a.split ? 1 : 0) - (c.split ? 1 : 0) || a.score - c.score);
+        let moved = false;
+        for (const c of cands) {
+          o.f = c.s; W.setObj(c.x, c.y, o);
+          const after = reachableSet(b);
+          if (approachIn(after, c.x, c.y) && preserves(b, before, after, o) && (!isInteractive(o.t) || focusWins(after, c.x, c.y, o))) {
+            if (c.held && !moveSpawn(b, c.x, c.y)) { W.setObj(c.x, c.y, null); continue; }
+            moved = true; break;
+          }
+          W.setObj(c.x, c.y, null);
+        }
+        if (!moved) { o.f = oldF; W.setObj(oldX, oldY, o); }
+      }
+    }
+  }
+  Bld.alignHouseProps = alignHouseProps;
+
   // Move or remove every interactive piece that cannot actually be used from any reachable tile.
   Bld.repairProps = function (spawns, rng) {
     const banned = new Set();
