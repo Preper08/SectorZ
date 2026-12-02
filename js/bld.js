@@ -1230,12 +1230,32 @@ function expandHouse(b, W, dir, tiles) {
     const o = W.getObj(x, y);
     if (o && o.t === O.WALL && o.b === b.id) W.setObj(x, y, null);
   };
+  // When a house grows on the same edge its front door sits on, the old door would
+  // end up one tile inside the new perimeter wall and be sealed off. Move the door
+  // onto the new perimeter edge (keeping its lateral position) so the entrance stays
+  // usable. axis 'y' = horizontal edge (top/bottom), 'x' = vertical edge (left/right).
+  const moveFrontDoorOnEdge = (axis, oldEdge, newEdge) => {
+    const fd = b.frontDoor;
+    if (!fd) return;
+    const oldCoord = axis === 'y' ? fd[1] : fd[0];
+    if (oldCoord !== oldEdge) return;
+    const dx = fd[0], dy = fd[1];
+    const d = W.getObj(dx, dy);
+    if (!d || d.t !== O.DOOR) return;
+    const nx = axis === 'y' ? dx : newEdge;
+    const ny = axis === 'y' ? newEdge : dy;
+    W.setObj(dx, dy, null);
+    W.setObj(nx, ny, Object.assign({}, d));
+    for (const dd of b.doors) { if (dd[0] === dx && dd[1] === dy) { dd[0] = nx; dd[1] = ny; } }
+    fd[0] = nx; fd[1] = ny;
+  };
   if (dir === "up") {
     let n = 0;
     for (let i = 1; i <= expandBy; i++) { let blocked = false; for (let x = ox0; x <= ox1; x++) { const ry = oy0 - i; if (!W.inb(x, ry) || W.getObj(x, ry)) { blocked = true; break; } } if (blocked) break; n++; }
     if (n > 0) {
       b.y = oy0 - n; b.h += n;
       for (const r of b.rooms) { if (r.y0 === oy0) { r.y0 = Math.max(r.y0 - n, b.y); if (r.y0 < b.y) r.y0 = b.y; } }
+      moveFrontDoorOnEdge('y', oy0, b.y);
       for (let x = ox0; x <= ox1; x++) removeWall(x, oy0);
       for (let x = b.x; x < b.x + b.w; x++) for (let i = 0; i < n; i++) buildWall(x, b.y + i);
       for (let y = b.y; y < b.y + b.h; y++) { buildWall(b.x, y); buildWall(b.x + b.w - 1, y); }
@@ -1246,6 +1266,7 @@ function expandHouse(b, W, dir, tiles) {
     if (n > 0) {
       b.h += n;
       for (const r of b.rooms) { if (r.y1 === oy1) r.y1 = Math.min(r.y1 + n, b.y + b.h - 1); }
+      moveFrontDoorOnEdge('y', oy1, b.y + b.h - 1);
       for (let x = ox0; x <= ox1; x++) removeWall(x, oy1);
       for (let x = b.x; x < b.x + b.w; x++) for (let i = 0; i < n; i++) buildWall(x, b.y + b.h - 1 - i);
       for (let y = b.y; y < b.y + b.h; y++) { buildWall(b.x, y); buildWall(b.x + b.w - 1, y); }
@@ -1256,6 +1277,7 @@ function expandHouse(b, W, dir, tiles) {
     if (n > 0) {
       b.x = ox0 - n; b.w += n;
       for (const r of b.rooms) { if (r.x0 === ox0) { r.x0 = Math.max(r.x0 - n, b.x); if (r.x0 < b.x) r.x0 = b.x; } }
+      moveFrontDoorOnEdge('x', ox0, b.x);
       for (let y = oy0; y <= oy1; y++) removeWall(ox0, y);
       for (let y = b.y; y < b.y + b.h; y++) for (let i = 0; i < n; i++) buildWall(b.x + i, y);
       for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
@@ -1266,6 +1288,7 @@ function expandHouse(b, W, dir, tiles) {
     if (n > 0) {
       b.w += n;
       for (const r of b.rooms) { if (r.x1 === ox1) r.x1 = Math.min(r.x1 + n, b.x + b.w - 1); }
+      moveFrontDoorOnEdge('x', ox1, b.x + b.w - 1);
       for (let y = oy0; y <= oy1; y++) removeWall(ox1, y);
       for (let y = b.y; y < b.y + b.h; y++) for (let i = 0; i < n; i++) buildWall(b.x + b.w - 1 - i, y);
       for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
