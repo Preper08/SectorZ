@@ -1157,6 +1157,7 @@
   };
 
   Bld.minimalExpansion = minimalExpansion;
+  Bld.growStartHouse = growStartHouse;
 
 // ============================
 // House Expansion System
@@ -1282,6 +1283,7 @@ function expandHouse(b, W, dir, tiles) {
     for (let y = b.y; y < b.y + b.h; y++) buildWall(newRight, y);
     for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
   }
+  b.expanded = (b.expanded || 0) + n;
   return { success: true, direction: dir, expansion: n };
 }
 
@@ -1332,6 +1334,35 @@ function minimalExpansion(DSZ, opts) {
     }
   }
   return expanded;
+}
+
+// The start house is the player's first base, so it gets one guaranteed growth step
+// even when a loose yard prop (tree, bush, bin, mailbox) sits in the strip. Only props
+// that belong to no building are cleared; a wall, door, window or another building is
+// never touched. If the strip still fails the outdoor-ground test the house stays as is.
+function growStartHouse(DSZ, b, dir) {
+  if (!b || b.kind !== 'house') return false;
+  const W = DSZ.World; dir = dir || 'up';
+  if (!expansionStrip(W, b, dir, 1)) {
+    const coords = [];
+    if (dir === 'up' || dir === 'down') {
+      const y = dir === 'up' ? b.y - 1 : b.y + b.h;
+      for (let x = b.x; x < b.x + b.w; x++) coords.push([x, y]);
+    } else {
+      const x = dir === 'left' ? b.x - 1 : b.x + b.w;
+      for (let y = b.y; y < b.y + b.h; y++) coords.push([x, y]);
+    }
+    for (const [x, y] of coords) {
+      if (!W.inb(x, y)) return false;
+      const o = W.getObj(x, y);
+      if (o && o.b) return false;             // never cut through a building
+      if (o) W.removeObj(x, y);               // loose yard prop
+    }
+    if (!expansionStrip(W, b, dir, 1)) return false;
+  }
+  const ok = expandHouse(b, W, dir, 1).success;
+  if (ok) repairDoors(b);
+  return ok;
 }
 
 // ============================

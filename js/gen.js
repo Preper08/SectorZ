@@ -399,6 +399,9 @@
     // must be free of props and other buildings and on ordinary outdoor ground, so a house
     // never grows over a road, sidewalk, fence or neighbour.
     Bld.minimalExpansion(DSZ, { dir: 'up', maxTiles: 1, prob: 100, rng });
+    // The start house is the player's first base: guarantee the same single-tile growth
+    // even when a loose yard prop sits in the strip. Another building is never cut through.
+    if (startHouse && !startHouse.expanded) Bld.growStartHouse(DSZ, startHouse, 'up');
     // The compound uses its own RNG stream, so adding it cannot reshuffle the existing town's
     // props, zombies or cars - a given seed still produces the same world it did before.
     {
