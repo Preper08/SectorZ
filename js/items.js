@@ -264,7 +264,7 @@
     // A prisoner who turned in the holding cell: the orange jumpsuit is the whole drop, plus
     // whatever was smuggled into the cell. No weapons or armour, they were searched on arrival.
     zombiePrisoner: { n: [1, 2], t: [['prisonertop', 3], ['prisonerpants', 3], ['rags', 4], ['cloth', 3], ['bandage', 1.5], ['candy', 1.5], ['keys', 0.6]] },
-    // The cell's rare heavyweight: same orange issue, plus the heavier contraband a big man
+    // The cell's heavyweight: same orange issue, plus the heavier contraband a big man
     // could keep hidden. Still no firearms or armour - he was searched on arrival.
     zombiePrisonerBrute: { n: [1, 3], t: [['prisonertop', 3], ['prisonerpants', 3], ['rags', 4], ['cloth', 3], ['bandage', 2], ['candy', 1.5], ['keys', 0.8], ['scrap', 3], ['nails', 3], ['pipe', 2], ['tape', 2], ['painkillers', 1.5]] },
     // Infected staff still clutching what they took from the ward: the best medical drops in the
