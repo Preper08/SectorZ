@@ -441,7 +441,7 @@
     // changes how many attempts Bld.randomInterior needs to find a free tile for a zombie, and
     // every extra attempt consumes draws, which reshuffles every building generated afterwards.
     // At this point the cost is zero for the rest of the world.
-    shrinkPoliceCell();
+    shrinkPoliceCell(seed);
     // Repair interactive pieces that generation sealed in or left permanently shadowed. This runs
     // last, after zombie spawns and cars exist, so moving furniture cannot change the population
     // or shift the RNG stream.
@@ -452,7 +452,7 @@
   // Narrow the first holding cell of the police station so it reads as a cell rather than as
   // another office-sized room, and fit a cot, a toilet and a sink inside it. Runs after the
   // whole town exists, takes nothing from rng, and only touches that one building.
-  function shrinkPoliceCell() {
+  function shrinkPoliceCell(seed) {
     const pol = W.blds.find(b => b && b.kind === 'police');
     if (!pol) return;
     // bld.js has already re-typed the holding cells: one to 'cell' and the rest to 'bath'.
@@ -601,6 +601,14 @@
         const s = spots[i % spots.length];
         Gen.zombieSpawns.push([s[0] + 0.5, s[1] + 0.5, 'prisoner']);
       }
+    }
+    // A rare heavyweight inmate: one of the cell's dead was already a brute before he turned.
+    // The roll is derived from the world seed rather than the generation stream, so adding this
+    // variant cannot reshuffle repairProps or any other late generation decision.
+    const inmates = Gen.zombieSpawns.filter(z => z[2] === 'prisoner' && inCell(Math.floor(z[0]), Math.floor(z[1])));
+    if (inmates.length) {
+      const rr = U.mulberry32((seed ^ 0x9e3779b9 ^ (R2.x0 * 73856093) ^ (R2.y0 * 19349663)) >>> 0);
+      if (rr() < 0.15) inmates[(rr() * inmates.length) | 0][2] = 'prisonerBrute';
     }
   }
 })();
