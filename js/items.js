@@ -352,7 +352,9 @@
   const TEAR = {
     tshirt: 1, cap: 1, shorts: 1, beanie: 1, buckethat: 1,
     flannel: 2, sweater: 2, hoodie: 2, jacket: 2, raincoat: 2, leather: 2, padded: 3, wintercoat: 3,
-    jeans: 2, trousers: 2, tracksuit: 2, cargopants: 2
+    jeans: 2, trousers: 2, tracksuit: 2, cargopants: 2,
+    // Thin prison cotton: a full jumpsuit tears into the same two rags as ordinary trousers.
+    prisonertop: 2, prisonerpants: 2
   };
   for (const id in TEAR) R.push({ id: 'r_tear_' + id, tab: 'Salvage', icon: id, out: ['rags', TEAR[id]], in: [[id, 1]], desc: 'Tear the ' + I[id].name.toLowerCase() + ' into rags.' });
 
