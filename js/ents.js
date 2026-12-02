@@ -19,9 +19,17 @@
     // A heavyweight inmate: brute strength and bulk, but still soft from lockup and never issued a weapon.
     prisonerBrute: { speed: 1.1, hp: 220, dmg: 24, r: 0.4, sc: 1.18, rate: 1.4 },
     // The hospital's own staff: the infection got them too, and they still carry the ward's stock.
-    doctor: { speed: 1.35, hp: 80, dmg: 13, r: 0.3, sc: 1, rate: 1.05 }
+    doctor: { speed: 1.35, hp: 80, dmg: 13, r: 0.3, sc: 1, rate: 1.05 },
+    // Brute builds of the uniformed dead: same kit, much more mass and no stagger.
+    policeBrute: { speed: 1.25, hp: 230, dmg: 24, r: 0.4, sc: 1.17, rate: 1.35 },
+    militaryBrute: { speed: 1.15, hp: 260, dmg: 28, r: 0.43, sc: 1.22, rate: 1.45 },
+    doctorBrute: { speed: 1.15, hp: 210, dmg: 22, r: 0.4, sc: 1.16, rate: 1.35 }
   };
   E.ZT = ZT;
+  // One shared check for everything that makes a brute a brute: no stagger, a short-range
+  // charge and enough mass to damage a car on contact.
+  const BRUTE_TYPES = { brute: 1, prisonerBrute: 1, policeBrute: 1, militaryBrute: 1, doctorBrute: 1 };
+  const isBruteType = type => !!BRUTE_TYPES[type];
 
   // ------------------------------------------------------------ particles & decals
   E.particle = function (S, o) { if (S.particles.length > 700) S.particles.shift(); o.max = o.life; S.particles.push(o); return o; };
@@ -224,7 +232,7 @@
     if (opts.text) E.floatText(S, z.x, z.y, opts.text, opts.col || '#ffd070', 14);
     A.play('hitFlesh', z.x, z.y, 0.8);
     if (z.hp <= 0) { E.killZombie(S, z, ang); return true; }
-    if (z.type !== 'brute' && z.type !== 'prisonerBrute' && Math.random() < 0.18) { z.stagger = 0.5; }
+    if (!isBruteType(z.type) && Math.random() < 0.18) { z.stagger = 0.5; }
     return false;
   };
   E.killZombie = function (S, z, ang) {
@@ -291,7 +299,7 @@
         spd = z.speed * (z.type === 'runner' ? 1 : 1);
         if (dist < 7 && (playerLos === undefined ? playerVisible(z, p) : playerLos) && !W.raycastSolid(z.x, z.y, p.x, p.y, true)) { mx = dx / dist; my = dy / dist; }
         else { const f = flowDir(z); if (f) { mx = f[0]; my = f[1]; const t = W.getObj(f[2], f[3]); if (t && W.isSolid(f[2], f[3])) bashTarget = t; } else { mx = dx / (dist || 1); my = dy / (dist || 1); } }
-        if ((z.type === 'brute' || z.type === 'prisonerBrute') && dist < 5 && dist > 2.5) spd *= 1.5;
+        if (isBruteType(z.type) && dist < 5 && dist > 2.5) spd *= 1.5;
       } else if (z.state === 'investigate') {
         const tdx = z.tx - z.x, tdy = z.ty - z.y, td = Math.hypot(tdx, tdy);
         if (td < 1.2) { z.state = 'idle'; z.wander = 2 + Math.random() * 3; }
@@ -525,7 +533,7 @@
     // run over zombies
     if (Math.abs(vf) > 2.2) for (const z of S.zombies) {
       if (z.dead || Math.abs(z.x - c.x) > 3.6 || Math.abs(z.y - c.y) > 3.6) continue;
-      for (const q of E.carCircles(c, [])) { const d = Math.hypot(z.x - q[0], z.y - q[1]); if (d < q[2] + z.r + 0.15) { const dmg = Math.abs(vf) * 15; E.hurtZombie(S, z, dmg, Math.atan2(c.vy, c.vx), Math.abs(vf) * 0.7); A.play('thud', z.x, z.y, 1); c.vx *= 0.97; c.vy *= 0.97; if (z.type === 'brute' || z.type === 'prisonerBrute') E.damageCar(S, c, 4, z.x, z.y); S.cam.shake = Math.min(1, (S.cam.shake || 0) + 0.2); break; } }
+      for (const q of E.carCircles(c, [])) { const d = Math.hypot(z.x - q[0], z.y - q[1]); if (d < q[2] + z.r + 0.15) { const dmg = Math.abs(vf) * 15; E.hurtZombie(S, z, dmg, Math.atan2(c.vy, c.vx), Math.abs(vf) * 0.7); A.play('thud', z.x, z.y, 1); c.vx *= 0.97; c.vy *= 0.97; if (isBruteType(z.type)) E.damageCar(S, c, 4, z.x, z.y); S.cam.shake = Math.min(1, (S.cam.shake || 0) + 0.2); break; } }
     }
     // visuals: skid marks, fuel, noise
     const slip = Math.abs(vl);

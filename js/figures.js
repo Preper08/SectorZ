@@ -1301,8 +1301,11 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
   };
   Fig.zombieSpec = function (seed, type) {
     const r = U.mulberry32(seed * 7919 + 13);
-    const isBrute = type === 'brute' || type === 'prisonerBrute';
+    const isBrute = type === 'brute' || type === 'prisonerBrute' || type === 'policeBrute' || type === 'militaryBrute' || type === 'doctorBrute';
     const isInmate = type === 'prisoner' || type === 'prisonerBrute';
+    const isPolice = type === 'police' || type === 'policeBrute';
+    const isMilitary = type === 'military' || type === 'militaryBrute';
+    const isDoctor = type === 'doctor' || type === 'doctorBrute';
     const sk = SKIN[(r() * SKIN.length) | 0], dead = [sk[0] * 0.78 - 6, sk[1] * 0.92 + 6, sk[2] * 0.78];
     const sh = SHIRTS[(r() * SHIRTS.length) | 0].map(v => v * (0.45 + r() * 0.3)), pn = PANTS[(r() * PANTS.length) | 0].map(v => v * 0.6);
     const spec = { id: 'Z' + type + seed, seed, skin: dead, hair: HAIR[(r() * HAIR.length) | 0], shirt: sh, pants: pn, shoes: [28, 24, 22], eye: 'rgba(120,20,16,0.95)', bald: r() < 0.22, blood: 3 + ((r() * 8) | 0), armR: 0.062 };
@@ -1316,19 +1319,19 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.hat = hatCol || [r() * 90 | 0, r() * 90 | 0, r() * 90 | 0];
       if (hatCol) spec.headId = hatId;
     }
-    if (type === 'doctor') {
+    if (isDoctor) {
       // A stained surgical green coat over scrubs, surgical cap and no armour - the staff the ward turned.
       const dirt = 0.72 + r() * 0.16;
       const uniform = [58, 175, 156];
       spec.shirt = uniform.map(v => v * dirt);
       spec.pants = uniform.map(v => v * dirt); // surgical green scrubs, stained like the coat
-      spec.shoes = [60, 64, 70]; spec.armR = 0.058;
+      spec.shoes = [60, 64, 70]; spec.armR = isBrute ? 0.092 : 0.058;
       spec.hat = uniform.map(v => v * dirt); spec.headId = 'surgicalcap';
       // The uniform is the real Lab Coat + Scrub Pants, so the figure and a corpse's possible
       // loot describe the same outfit (the surgical cap stays a figure-only headpiece).
       spec.bodyId = 'surgicalcoat'; spec.legsId = 'scrubpants';
       spec.worn = ['surgicalcoat', 'scrubpants'];
-      spec.blood = 6 + ((r() * 6) | 0);
+      spec.blood = (isBrute ? 9 : 6) + ((r() * 6) | 0);
     }
     if (isInmate) {
       // The holding cell's dead still wear the bright orange issued jumpsuit: thin cotton,
@@ -1339,36 +1342,36 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.bodyId = 'prisonertop'; spec.legsId = 'prisonerpants';
       spec.blood = (isBrute ? 7 : 4) + ((r() * 6) | 0);
     }
-    if (type === 'police') {
+    if (isPolice) {
       // Navy duty uniform, ballistic vest, riot helmet and duty pack, straight from the station.
       spec.shirt = [32 + ((r() * 10) | 0), 49 + ((r() * 10) | 0), 84 + ((r() * 12) | 0)];
       spec.pants = spec.shirt.map(v => v * 0.72);
-      spec.shoes = [20, 26, 43]; spec.armR = 0.07;
+      spec.shoes = [20, 26, 43]; spec.armR = isBrute ? 0.095 : 0.07;
       spec.hat = [32, 49, 84]; spec.headId = 'helmet';
       spec.vestId = 'vest'; spec.vestCol = [44, 56, 82];
       spec.bagId = 'policepack'; spec.bagCol = [20, 28, 48];
-      spec.blood = 3 + ((r() * 6) | 0);
+      spec.blood = (isBrute ? 6 : 3) + ((r() * 6) | 0);
     }
-    if (type === 'military') {
+    if (isMilitary) {
       // The compound's dead still wear their camo, plate carrier, helmet and pack.
       const camo = [107 + ((r() * 14) | 0), 112 + ((r() * 14) | 0), 72 + ((r() * 10) | 0)];
       spec.shirt = camo; spec.pants = camo.map(v => v * 0.66);
-      spec.shoes = [122, 98, 70]; spec.armR = 0.075;
+      spec.shoes = [122, 98, 70]; spec.armR = isBrute ? 0.1 : 0.075;
       spec.hat = [74, 80, 54]; spec.headId = 'milhelmet';
       spec.vestId = 'milvest'; spec.vestCol = [75, 81, 54];
       spec.bagId = 'milpack'; spec.bagCol = [74, 80, 54];
-      spec.blood = 4 + ((r() * 6) | 0);
+      spec.blood = (isBrute ? 7 : 4) + ((r() * 6) | 0);
     }
     // Legs and footwear. drawLegs falls back to shorts + barefoot when these are unset, which
     // made every zombie look like it was in summer shorts with no shoes. Uniformed dead keep
     // full-length duty trousers and boots; civilians get a believable mix of long trousers,
     // shorts and ragged/bare legs.
-    if (type === 'police') {
+    if (isPolice) {
       spec.legsId = 'policepants'; spec.pants = [28 + ((r() * 10) | 0), 42 + ((r() * 10) | 0), 74];
       spec.feetId = 'policeboots'; spec.shoes = [20, 26, 43];
-    } else if (type === 'military') {
+    } else if (isMilitary) {
       spec.legsId = 'milpants'; spec.feetId = 'milboots'; spec.shoes = [122, 98, 70];
-    } else if (type === 'doctor') {
+    } else if (isDoctor) {
       spec.feetId = 'sneakers'; spec.shoes = [210, 212, 205];
     } else if (isInmate) {
       // Issued cells did not come with boots: most inmates are barefoot, some still have the
@@ -1404,7 +1407,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       }
     }
     // Torn/dirty duty uniform on some of the uniformed dead, without changing their silhouette.
-    if ((type === 'police' || type === 'military') && r() < 0.3) {
+    if ((isPolice || isMilitary) && r() < 0.3) {
       spec.pants = spec.pants.map(v => v * 0.76); spec.blood = (spec.blood || 3) + 3;
     }
     // A prisoner's corpse can yield the orange uniform it is wearing. The shoes are only
@@ -1415,7 +1418,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     }
     // Civilian dead wear real player clothing ids, so the figure and a corpse's possible loot
     // describe the same outfit. Common shirts are weighted heavily; coats and armour stay rare.
-    if (type !== 'police' && type !== 'military' && type !== 'doctor' && !isInmate) {
+    if (!isPolice && !isMilitary && !isDoctor && !isInmate) {
       const body = U.weighted(r, [['tshirt', 5], ['flannel', 4], ['hoodie', 3], ['sweater', 3], ['jacket', 3], ['leather', 1.2], ['raincoat', 1], ['padded', 0.7], ['wintercoat', 0.6]]);
       spec.bodyId = body;
       spec.fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'hoodie', 'sweater', 'padded'].indexOf(body) >= 0;

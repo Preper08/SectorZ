@@ -192,8 +192,10 @@
     // other buildings later in the stream must keep their exact shapes and populations.
     const zAdd = (x, y) => {
       addZ(x, y);
-      if (kind === 'police') Gen.zombieSpawns[Gen.zombieSpawns.length - 1][2] = 'police';
-      else if (kind === 'hospital') Gen.zombieSpawns[Gen.zombieSpawns.length - 1][2] = 'doctor';
+      const z = Gen.zombieSpawns[Gen.zombieSpawns.length - 1];
+      const brute = z[2] === 'brute';
+      if (kind === 'police') z[2] = brute ? 'policeBrute' : 'police';
+      else if (kind === 'hospital') z[2] = brute ? 'doctorBrute' : 'doctor';
     };
     const big = kind === 'hospital';
     const b = Bld.make({ x: bx + 2, y: by + 2, w: big ? 22 : 20, h: big ? 15 : 13, kind, door: 'S', rng, floor: G.LINO, name: kind === 'police' ? 'Police Station' : 'Hospital', mat: kind === 'police' ? 'brick_b' : 'stucco', imat: 'int_blue', roof: '#44484e', locked: false });
@@ -272,6 +274,7 @@
     fill(bx + 2, by + 18, 22, 7, G.PARKING);
     const b = Bld.make({ x: bx + 2, y: by + 2, w: 22, h: 15, kind: 'military', door: 'S', rng, floor: G.CONC_IN, name: 'Military Base', mat: 'block', imat: 'int_conc', roof: '#3b4234', locked: false });
     b.flat = true; b.big = true;
+    const z0 = Gen.zombieSpawns.length;
     for (let i = 0; i < 8; i++) { const p = Bld.randomInterior(b, rng); if (p) addZ(p[0], p[1], 'military'); }
     // perimeter fence with a gated front
     for (let x = bx; x < bx + 26; x++) if (x < bx + 11 || x > bx + 14) put(x, by + 25, O.FENCE_CL, { f: 0 });
@@ -293,6 +296,11 @@
     const wf = W.getObj(bx + 2, by + 19); if (wf) wf.light = W.addLight({ x: bx + 2.5, y: by + 19.5, r: 7, col: [255, 140, 50], a: 1, kind: 'fire', flick: 2, seed: rng() * 100, h: 1 });
     for (let i = 0; i < 10; i++) addZ(bx + 2 + rng() * 22, by + 17 + rng() * 8, 'military');
     for (const [x, y] of [[bx + 6, by + 15], [bx + 19, by + 15], [bx + 11, by + 14], [bx + 14, by + 14]]) addZ(x, y, 'military');
+    // A couple of the compound's dead are brutes. This runs at the end of the compound's own
+    // RNG stream, so it cannot reshuffle the town that was generated before it.
+    let milBrutes = 0;
+    for (let i = z0; i < Gen.zombieSpawns.length && milBrutes < 2; i++)
+      if (rng() < 0.12) { Gen.zombieSpawns[i][2] = 'militaryBrute'; milBrutes++; }
     Gen.poi.push({ name: 'Military Base', x: b.x + b.w / 2, y: b.y + b.h / 2 });
   }
 

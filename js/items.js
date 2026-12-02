@@ -274,7 +274,7 @@
     cartrunk: { n: [0, 3], t: [['scrap', 3], ['tire', 2], ['gascan', 2.5], ['wire', 2], ['rags', 3], ['tape', 2], ['water', 2], ['beans', 2], ['backpack', 0.8], ['crowbar', 1.5], ['policeboots', 0.4], ['policepack', 0.35]] }
   };
   // Which corpse table a zombie type rolls. game.js uses this when a body is searched.
-  DSZ.ZOMBIE_LOOT = { walker: 'zombie', runner: 'zombieRunner', brute: 'zombieBrute', crawler: 'zombieCrawler', military: 'zombieMilitary', police: 'zombiePolice', doctor: 'zombieDoctor', prisoner: 'zombiePrisoner', prisonerBrute: 'zombiePrisonerBrute' };
+  DSZ.ZOMBIE_LOOT = { walker: 'zombie', runner: 'zombieRunner', brute: 'zombieBrute', crawler: 'zombieCrawler', military: 'zombieMilitary', police: 'zombiePolice', doctor: 'zombieDoctor', prisoner: 'zombiePrisoner', prisonerBrute: 'zombiePrisonerBrute', policeBrute: 'zombiePolice', militaryBrute: 'zombieMilitary', doctorBrute: 'zombieDoctor' };
   // One roll of a stackable item. Ammo and nails come by the handful, everything else that
   // stacks by the one-to-three. The item's own stack limit caps it, so a roll can never ask
   // for more than one legal stack no matter what a table lists.
