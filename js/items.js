@@ -367,19 +367,19 @@
 
   // ----------------------------------------------------------------- base-building catalogue
   const B = DSZ.BUILD = [
-    { id: 'bwall_w', obj: O.BWALL_W, name: 'Wood Wall', tab: 'Walls', cost: [['wood', 3], ['nails', 4]], desc: 'Basic barricade.' },
-    { id: 'bwall_m', obj: O.BWALL_M, name: 'Metal Wall', tab: 'Walls', cost: [['sheetmetal', 2], ['nails', 6]], desc: 'Tough as nails.' },
-    { id: 'bdoor', obj: O.BDOOR, name: 'Door', tab: 'Walls', cost: [['wood', 3], ['nails', 4]], desc: 'Lockable door.' },
-    { id: 'bwin', obj: O.BWINDOW, name: 'Barricaded Window', tab: 'Walls', cost: [['wood', 2], ['nails', 4]], desc: 'See out, hard to get in.' },
-    { id: 'bfence', obj: O.BFENCE, name: 'Wood Fence', tab: 'Defense', cost: [['wood', 2], ['nails', 2]], desc: 'Slows zombies.' },
-    { id: 'bgate', obj: O.BGATE, name: 'Gate', tab: 'Defense', cost: [['wood', 3], ['nails', 3]] },
-    { id: 'bbarr', obj: O.BBARR, name: 'Spike Barricade', tab: 'Defense', cost: [['wood', 2], ['scrap', 3], ['nails', 3]], desc: 'Hurts zombies that push through.' },
-    { id: 'bstore', obj: O.BSTORAGE, name: 'Storage Chest', tab: 'Furniture', cost: [['wood', 4], ['nails', 6]], desc: 'Large stash.' },
-    { id: 'bbed', obj: O.BBED, name: 'Bed', tab: 'Furniture', cost: [['wood', 3], ['cloth', 4], ['nails', 3]], desc: 'Sleep to recover energy and pass time.' },
-    { id: 'bbench', obj: O.BWORKBENCH, name: 'Workbench', tab: 'Utility', cost: [['wood', 4], ['nails', 8], ['scrap', 4]], desc: 'Unlocks advanced crafting.' },
-    { id: 'bfire', obj: O.BFIRE, name: 'Campfire', tab: 'Utility', cost: [['log', 1], ['stick', 3]], desc: 'Light, warmth, cooking.' },
-    { id: 'bfurn', obj: O.BFURNACE, name: 'Furnace', tab: 'Utility', cost: [['scrap', 8], ['cement', 1]], desc: 'Hot, bright. Cooks and smelts.' },
-    { id: 'blamp', obj: O.BLAMP, name: 'Lantern Post', tab: 'Utility', cost: [['wood', 1], ['scrap', 1], ['rags', 2]], desc: 'Lights the area.' },
-    { id: 'brain', obj: O.BRAIN, name: 'Rain Collector', tab: 'Utility', cost: [['scrap', 4], ['tape', 1]], desc: 'Fills bottles when it rains.' }
+    { id: 'bwall_w', obj: O.BWALL_W, name: 'Wood Wall', tab: 'Walls', icon: 'wood', cost: [['wood', 3], ['nails', 4]], desc: 'Basic barricade.' },
+    { id: 'bwall_m', obj: O.BWALL_M, name: 'Metal Wall', tab: 'Walls', icon: 'sheetmetal', cost: [['sheetmetal', 2], ['nails', 6]], desc: 'Tough as nails.' },
+    { id: 'bdoor', obj: O.BDOOR, name: 'Door', tab: 'Walls', icon: 'wood', cost: [['wood', 3], ['nails', 4]], desc: 'Lockable door.' },
+    { id: 'bwin', obj: O.BWINDOW, name: 'Barricaded Window', tab: 'Walls', icon: 'nails', cost: [['wood', 2], ['nails', 4]], desc: 'See out, hard to get in.' },
+    { id: 'bfence', obj: O.BFENCE, name: 'Wood Fence', tab: 'Defense', icon: 'wood', cost: [['wood', 2], ['nails', 2]], desc: 'Slows zombies.' },
+    { id: 'bgate', obj: O.BGATE, name: 'Gate', tab: 'Defense', icon: 'wood', cost: [['wood', 3], ['nails', 3]] },
+    { id: 'bbarr', obj: O.BBARR, name: 'Spike Barricade', tab: 'Defense', icon: 'scrap', cost: [['wood', 2], ['scrap', 3], ['nails', 3]], desc: 'Hurts zombies that push through.' },
+    { id: 'bstore', obj: O.BSTORAGE, name: 'Storage Chest', tab: 'Furniture', icon: 'wood', cost: [['wood', 4], ['nails', 6]], desc: 'Large stash.' },
+    { id: 'bbed', obj: O.BBED, name: 'Bed', tab: 'Furniture', icon: 'cloth', cost: [['wood', 3], ['cloth', 4], ['nails', 3]], desc: 'Sleep to recover energy and pass time.' },
+    { id: 'bbench', obj: O.BWORKBENCH, name: 'Workbench', tab: 'Utility', icon: 'hammer', cost: [['wood', 4], ['nails', 8], ['scrap', 4]], desc: 'Unlocks advanced crafting.' },
+    { id: 'bfire', obj: O.BFIRE, name: 'Campfire', tab: 'Utility', icon: 'torch', cost: [['log', 1], ['stick', 3]], desc: 'Light, warmth, cooking.' },
+    { id: 'bfurn', obj: O.BFURNACE, name: 'Furnace', tab: 'Utility', icon: 'scrap', cost: [['scrap', 8], ['cement', 1]], desc: 'Hot, bright. Cooks and smelts.' },
+    { id: 'blamp', obj: O.BLAMP, name: 'Lantern Post', tab: 'Utility', icon: 'lantern', cost: [['wood', 1], ['scrap', 1], ['rags', 2]], desc: 'Lights the area.' },
+    { id: 'brain', obj: O.BRAIN, name: 'Rain Collector', tab: 'Utility', icon: 'bottle', cost: [['scrap', 4], ['tape', 1]], desc: 'Fills bottles when it rains.' }
   ];
 })();

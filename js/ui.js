@@ -11,7 +11,7 @@
   const CELL_MAX = 44, CELL_MIN = 20;
   let CELL = CELL_MAX;
   let vitalNodes = [];
-  let S = null, els = {}, imgCache = {}, craftTab = 'Survival', craftSel = null, hudT = 0, hotSig = '', toastSig = '', hovered = null, mmCanvas = null, mapRendered = null;
+  let S = null, els = {}, imgCache = {}, craftTab = 'Survival', craftSel = null, buildTab = '', buildSel = null, hudT = 0, hotSig = '', toastSig = '', hovered = null, mmCanvas = null, mapRendered = null;
   // PROTOTYPE: original parents of the nodes borrowed by the unified Player tab.
   let playerHomes = null;
 
@@ -23,7 +23,7 @@
 
   // ------------------------------------------------------------------ init
   UI.init = function () {
-    for (const id of ['hud', 'win', 'tip', 'dragghost', 'mapwin', 'pause', 'settings', 'controls', 'death', 'title', 'loading', 'cursor', 'vitals', 'clk', 'dayl', 'wx', 'nightw', 'toasts', 'prompt', 'progress', 'proglabel', 'hotbar', 'buildbar', 'fps', 'equip', 'condition', 'gridcol', 'g-loot', 'lootcol', 'loottitle', 'crafttabs', 'craftlist', 'craftdetail', 'tab-inv', 'tab-craft', 'tab-char', 'tab-admin', 'tab-player', 'pcharhost', 'peqhost', 'pinvhost', 'pcondhost', 'chardollcol', 'chareqcol', 'charlookcol', 'condition', 'admin-search', 'admin-list', 'tab-admin-btn', 'char-preview', 'charequip', 'skin-sw', 'hair-sw', 'char-bald', 'char-rot', 'char-pose', 'bigmap', 'mm', 'setbody', 'ctlbody', 'lbar', 'ltxt', 'deathwhy', 'deathstats', 'takeall', 'ver', 'tvwin', 'tvx', 'tvclose', 'tvscreen', 'tvch', 'diffbtns', 'dlab', 'pcwin', 'pcx', 'pcclose', 'pcscreen', 'pcmode', 'pctabs', 'doghud', 'dogtier', 'dogbond', 'dognote', 'carhud', 'carname', 'carkmh', 'carhp', 'carhpv', 'carfuel', 'carfuelv', 'carsirenrow', 'carsiren', 'tvttl']) els[id] = $(id);
+    for (const id of ['hud', 'win', 'tip', 'dragghost', 'mapwin', 'pause', 'settings', 'controls', 'death', 'title', 'loading', 'cursor', 'vitals', 'clk', 'dayl', 'wx', 'nightw', 'toasts', 'prompt', 'progress', 'proglabel', 'hotbar', 'buildbar', 'fps', 'equip', 'condition', 'gridcol', 'g-loot', 'lootcol', 'loottitle', 'crafttabs', 'craftlist', 'craftdetail', 'tab-build', 'buildtabs', 'buildlist', 'builddetail', 'tab-inv', 'tab-craft', 'tab-char', 'tab-admin', 'tab-player', 'pcharhost', 'peqhost', 'pinvhost', 'pcondhost', 'chardollcol', 'chareqcol', 'charlookcol', 'condition', 'admin-search', 'admin-list', 'tab-admin-btn', 'char-preview', 'charequip', 'skin-sw', 'hair-sw', 'char-bald', 'char-rot', 'char-pose', 'bigmap', 'mm', 'setbody', 'ctlbody', 'lbar', 'ltxt', 'deathwhy', 'deathstats', 'takeall', 'ver', 'tvwin', 'tvx', 'tvclose', 'tvscreen', 'tvch', 'diffbtns', 'dlab', 'pcwin', 'pcx', 'pcclose', 'pcscreen', 'pcmode', 'pctabs', 'doghud', 'dogtier', 'dogbond', 'dognote', 'carhud', 'carname', 'carkmh', 'carhp', 'carhpv', 'carfuel', 'carfuelv', 'carsirenrow', 'carsiren', 'tvttl']) els[id] = $(id);
     vitalNodes = Array.from(els.vitals.querySelectorAll('.vrow'), row => ({ row, key: row.dataset.k, bar: row.querySelector('i'), value: row.querySelector('b') }));
     els.status = $('status'); els.progressBar = els.progress.querySelector('i');
     els.eqcol = $('eqcol');
@@ -93,8 +93,8 @@
     if (t === 'player' && prev !== 'player') setPlayerLayout(true);
     UI.open.tab = t; els.win.classList.toggle('player-open', t === 'player'); els.hud.classList.toggle('player-open', t === 'player'); document.querySelectorAll('#win .tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     els['tab-admin-btn'].classList.toggle('hidden', !DSZ.settings.godmode); // admin tab exists only in god mode
-    els['tab-inv'].classList.toggle('hidden', t !== 'inv'); els['tab-craft'].classList.toggle('hidden', t !== 'craft'); els['tab-char'].classList.toggle('hidden', t !== 'char'); els['tab-admin'].classList.toggle('hidden', t !== 'admin'); els['tab-player'].classList.toggle('hidden', t !== 'player');
-    if (t === 'craft') renderCraft(); else if (t === 'admin') renderAdmin(); else if (t === 'char') renderChar(); else if (t === 'player') { renderInv(); renderChar(); } else renderInv();
+    els['tab-inv'].classList.toggle('hidden', t !== 'inv'); els['tab-craft'].classList.toggle('hidden', t !== 'craft'); els['tab-build'].classList.toggle('hidden', t !== 'build'); els['tab-char'].classList.toggle('hidden', t !== 'char'); els['tab-admin'].classList.toggle('hidden', t !== 'admin'); els['tab-player'].classList.toggle('hidden', t !== 'player');
+    if (t === 'craft') renderCraft(); else if (t === 'build') renderBuildTab(); else if (t === 'admin') renderAdmin(); else if (t === 'char') renderChar(); else if (t === 'player') { renderInv(); renderChar(); } else renderInv();
   };
   UI.openWin = function (tab) { UI.open.win = true; els.win.classList.remove('hidden'); hotbarLift(); UI.showTab(tab || UI.open.tab || 'player'); A.play('click', null, null, 0.4); };
   UI.closeWin = function () { cancelDrag(); if (UI.open.tab === 'player') { setPlayerLayout(false); UI.open.tab = 'inv'; } els.hud.classList.remove('player-open'); UI.open.win = false; UI.loot = null; els.win.classList.add('hidden'); hideTip(); els.lootcol.classList.add('hidden'); hotbarLift(); };
@@ -580,7 +580,7 @@
     else { A.play('pickup'); DSZ.Game.toast(S, 'Admin: +' + d.name); }
     UI.refresh();
   }
-  UI.refresh = () => { hotbarLift(); if (UI.open.win) { if (UI.open.tab === 'inv' || UI.open.tab === 'char' || UI.open.tab === 'player') { renderInv(); if (UI.open.tab !== 'inv') renderChar(); } else renderCraft(); } renderHot(true); };
+  UI.refresh = () => { hotbarLift(); if (UI.open.win) { if (UI.open.tab === 'inv' || UI.open.tab === 'char' || UI.open.tab === 'player') { renderInv(); if (UI.open.tab !== 'inv') renderChar(); } else if (UI.open.tab === 'build') renderBuildTab(); else renderCraft(); } renderHot(true); };
   UI.markCraftDirty = () => { UI._csig = null; };
   function renderHot(force) {
     if (!S) return; const P = S.player.inv, p = S.player;
@@ -739,27 +739,93 @@
     renderCraftDetail();
   }
 
+  // ------------------------------------------------------------------ build catalogue
+  // Build lives in the unified window next to Crafting. Selecting a structure arms normal
+  // placement mode and closes the window, so the bottom bar only has to explain the controls
+  // while the ghost is being placed.
+  function selectBuild(d) {
+    buildSel = d;
+    for (const node of els.buildlist.children) node.classList.toggle('sel', node._build === d);
+    renderBuildDetail();
+  }
+  function beginBuild(d) {
+    if (!S) return;
+    S.build.tab = d.tab; S.build.def = d;
+    DSZ.Game.setBuild(S, true);
+    S.build.def = d; S.build.tab = d.tab; buildSig = '';
+    UI.closeWin();
+    A.play('click', null, null, 0.4);
+  }
+  function renderBuildDetail() {
+    if (!S) return;
+    const P = S.player.inv, d = buildSel;
+    if (!d) { els.builddetail.innerHTML = ''; return; }
+    const hammer = Inv.has(P, 'hammer');
+    let html = '<h4>Structure</h4><h3>' + d.name + '</h3><div class="d">' + (d.desc || '') + '</div><h4>Requires</h4>';
+    for (const [id, q] of d.cost) {
+      const have = Inv.count(P, id);
+      html += '<div class="ing"><img src="' + img(id) + '" draggable="false"><span>' + I[id].name + '</span><b class="' + (have >= q ? 'ok' : 'no') + '">' + have + ' / ' + q + '</b></div>';
+    }
+    html += '<div class="ing"><img src="' + img('hammer') + '" draggable="false"><span>Hammer (tool)</span><b class="' + (hammer ? 'ok' : 'no') + '">' + (hammer ? 'have' : 'missing') + '</b></div>';
+    html += '<button class="btn" id="dobuild" style="margin-top:10px;width:100%">Place</button>';
+    html += '<div class="buildhint">LMB place &nbsp;·&nbsp; R rotate &nbsp;·&nbsp; RMB / X deconstruct (70% refund)</div>';
+    els.builddetail.innerHTML = html;
+    const btn = $('dobuild');
+    if (btn) btn.onclick = () => beginBuild(d);
+  }
+  function renderBuildTab() {
+    if (!S) return; UI._bsig = buildSigUI();
+    const P = S.player.inv, tabs = [...new Set(DSZ.BUILD.map(d => d.tab))];
+    if (!tabs.includes(buildTab)) buildTab = tabs[0];
+    els.buildtabs.innerHTML = '<h4>Categories</h4>';
+    for (const t of tabs) {
+      const b = document.createElement('button'); b.textContent = t; b.className = t === buildTab ? 'on' : '';
+      b.onclick = () => { buildTab = t; buildSel = null; renderBuildTab(); };
+      els.buildtabs.appendChild(b);
+    }
+    const hammer = Inv.has(P, 'hammer'), stat = document.createElement('div');
+    stat.style.cssText = 'margin-top:12px;font-size:13px;color:var(--dim)';
+    stat.innerHTML = 'Tool<br><b style="color:' + (hammer ? 'var(--good)' : 'var(--dim)') + '">' + (hammer ? '● Hammer' : '○ Hammer') + '</b>';
+    els.buildtabs.appendChild(stat);
+    els.buildlist.innerHTML = '';
+    const list = DSZ.BUILD.filter(d => d.tab === buildTab);
+    if (!buildSel || buildSel.tab !== buildTab) buildSel = list[0];
+    for (const d of list) {
+      const ok = Inv.canBuild(P, d) && hammer, node = document.createElement('div');
+      node.className = 'rcp' + (d === buildSel ? ' sel' : '') + (ok ? '' : ' no');
+      node._build = d;
+      node.innerHTML = '<img src="' + img(d.icon || d.id) + '" draggable="false">' + (ok ? '<i class="ok"></i>' : '');
+      node.onclick = () => { selectBuild(d); A.play('click', null, null, 0.3); };
+      node.onmouseenter = () => {
+        els.tip.innerHTML = '<b>' + d.name + '</b><div class="d">' + (d.desc || '') + '</div><div class="d">' + d.cost.map(c => c[1] + '× ' + I[c[0]].name).join(' · ') + '</div>';
+        els.tip.classList.remove('hidden'); const rc = node.getBoundingClientRect(); placeTip(rc.right + 8, rc.top);
+      };
+      node.onmouseleave = hideTip;
+      node.addEventListener('mousedown', () => hideTip());
+      els.buildlist.appendChild(node);
+    }
+    renderBuildDetail();
+  }
+  // What the build pane shows: the category, the selection, and which entries are buildable now.
+  function buildSigUI() {
+    const P = S.player.inv, hammer = Inv.has(P, 'hammer');
+    return buildTab + '|' + (buildSel ? buildSel.id : '-') + '|' + (hammer ? 1 : 0) + '|' + DSZ.BUILD.map(d => Inv.canBuild(P, d) ? 1 : 0).join('');
+  }
+
   // ------------------------------------------------------------------ build bar
   let buildSig = '';
   function renderBuild() {
-    const b = S.build, bar = els.buildbar; if (!b.active) { bar.classList.add('hidden'); buildSig = ''; return; }
+    const b = S.build, bar = els.buildbar; if (!b.active || UI.open.win) { bar.classList.add('hidden'); buildSig = ''; return; }
+    bar.classList.remove('hidden');
     // Placing a carried item (the portable Workbench): the catalogue does not apply here, only
     // the controls do, and switching to another build would consume the item for the wrong thing.
     if (b.itemId) {
       const isig = 'item|' + b.itemId + '|' + (b.def && b.def.id) + '|' + (b.why || '');
-      if (isig !== buildSig) { buildSig = isig; bar.classList.remove('hidden'); bar.innerHTML = '<div class="bhelp">LMB place &nbsp;·&nbsp; RMB / X cancel (keeps the item) &nbsp;·&nbsp; R rotate &nbsp;·&nbsp; B / Esc exit' + (b.why ? ' &nbsp;·&nbsp; <b style="color:var(--bad)">' + b.why + '</b>' : '') + '</div>'; }
-      else bar.classList.remove('hidden');
+      if (isig !== buildSig) { buildSig = isig; bar.innerHTML = '<div class="bhelp">LMB place &nbsp;·&nbsp; RMB / X cancel (keeps the item) &nbsp;·&nbsp; R rotate &nbsp;·&nbsp; B / Esc exit' + (b.why ? ' &nbsp;·&nbsp; <b style="color:var(--bad)">' + b.why + '</b>' : '') + '</div>'; }
       return;
     }
-    const P = S.player.inv, sig = b.tab + '|' + (b.def && b.def.id) + '|' + DSZ.BUILD.map(d => Inv.canBuild(P, d) ? 1 : 0).join('') + '|' + (b.why || ''); if (sig === buildSig) { bar.classList.remove('hidden'); return; } buildSig = sig;
-    bar.classList.remove('hidden');
-    const tabs = [...new Set(DSZ.BUILD.map(d => d.tab))];
-    let html = '<div class="btabs">' + tabs.map(t => '<button data-t="' + t + '" class="' + (t === b.tab ? 'on' : '') + '">' + t + '</button>').join('') + '</div><div class="bgrid">';
-    for (const d of DSZ.BUILD.filter(d => d.tab === b.tab)) { const ok = Inv.canBuild(P, d); html += '<div class="bitem' + (b.def === d ? ' on' : '') + (ok ? '' : ' no') + '" data-id="' + d.id + '"><b>' + d.name + '</b><small>' + d.cost.map(c => (Inv.count(P, c[0]) >= c[1] ? '' : '⚠ ') + c[1] + '× ' + I[c[0]].name).join(', ') + '</small></div>'; }
-    html += '</div><div class="bhelp">LMB place &nbsp;·&nbsp; RMB / X deconstruct (70% refund) &nbsp;·&nbsp; R rotate &nbsp;·&nbsp; B exit &nbsp;·&nbsp; needs a hammer' + (b.def ? ' &nbsp;·&nbsp; <i>' + (b.def.desc || '') + '</i>' : '') + (b.why ? ' &nbsp;·&nbsp; <b style="color:var(--bad)">' + b.why + '</b>' : '') + '</div>';
-    bar.innerHTML = html;
-    bar.querySelectorAll('.btabs button').forEach(x => x.onclick = () => { b.tab = x.dataset.t; b.def = DSZ.BUILD.find(d => d.tab === b.tab); buildSig = ''; A.play('click', null, null, 0.3); });
-    bar.querySelectorAll('.bitem').forEach(x => x.onclick = () => { b.def = DSZ.BUILD.find(d => d.id === x.dataset.id); buildSig = ''; A.play('click', null, null, 0.3); });
+    const sig = (b.def ? b.def.id : '-') + '|' + (b.why || ''); if (sig === buildSig) return; buildSig = sig;
+    bar.innerHTML = '<div class="bhelp">LMB place &nbsp;·&nbsp; RMB / X deconstruct (70% refund) &nbsp;·&nbsp; R rotate &nbsp;·&nbsp; B exit &nbsp;·&nbsp; needs a hammer' + (b.def ? ' &nbsp;·&nbsp; <i>' + (b.def.desc || '') + '</i>' : '') + (b.why ? ' &nbsp;·&nbsp; <b style="color:var(--bad)">' + b.why + '</b>' : '') + '</div>';
   }
 
   // ------------------------------------------------------------------ minimap / map
@@ -937,7 +1003,11 @@
           if (In.pressed('KeyC')) UI.toggleWin('craft');
           if (In.pressed('KeyP')) UI.toggleWin('char');
           if (In.pressed('KeyM')) { if (UI.open.map) UI.closeMap(); else UI.openMap(); }
-          if (In.pressed('KeyB') && !p.driving) { if (UI.open.win) UI.closeWin(); DSZ.Game.setBuild(S, !S.build.active); A.play('click'); }
+          if (In.pressed('KeyB') && !p.driving) {
+            if (S.build.active) { DSZ.Game.setBuild(S, false); A.play('click'); }
+            else if (UI.open.win && UI.open.tab === 'build') UI.closeWin();
+            else UI.openWin('build');
+          }
           if (UI.drag && In.pressed('KeyR')) { UI.drag.it.rot = !UI.drag.it.rot; sizeGhost(); }
         }
       } else if (In.pressed('Escape')) { if (UI.open.settings) UI.showSettings(false); else if (UI.open.controls) UI.showControls(false); }
@@ -963,7 +1033,7 @@
       drawMini();
       renderDogHud(S);
       const sig = S.toasts.map(t => t.text + t.kind).join('|'); if (sig !== toastSig) { toastSig = sig; els.toasts.innerHTML = S.toasts.map(t => '<div class="toast ' + t.kind + '">' + t.text + '</div>').join(''); }
-      if (UI.open.win) { if (UI.open.tab === 'inv' && !UI.drag) { renderCondition(); } else if (UI.open.tab === 'craft') { /* only when the recipe availability actually changed */ if (!UI.drag) { const cs = craftSig(); if (cs !== UI._csig) { UI._csig = cs; renderCraft(); } } } if (UI.open.tab === 'inv' && !UI.drag) { const sg = invSig(); if (sg !== UI._isig) { UI._isig = sg; renderInv(); } } }
+      if (UI.open.win) { if (UI.open.tab === 'inv' && !UI.drag) { renderCondition(); } else if (UI.open.tab === 'craft') { /* only when the recipe availability actually changed */ if (!UI.drag) { const cs = craftSig(); if (cs !== UI._csig) { UI._csig = cs; renderCraft(); } } } else if (UI.open.tab === 'build') { if (!UI.drag) { const bs = buildSigUI(); if (bs !== UI._bsig) { UI._bsig = bs; renderBuildTab(); } } } if (UI.open.tab === 'inv' && !UI.drag) { const sg = invSig(); if (sg !== UI._isig) { UI._isig = sg; renderInv(); } } }
       if (UI.open.map) drawBigMap();
       if (UI.loot && UI.open.win && UI.loot.owner) { const o = UI.loot.owner, ox = o.x !== undefined ? (o.t !== undefined && o.hp !== undefined ? o.x + 0.5 : o.x) : p.x, oy = o.y !== undefined ? (o.t !== undefined && o.hp !== undefined ? o.y + 0.5 : o.y) : p.y; if (Math.hypot(ox - p.x, oy - p.y) > 3.6) { UI.closeWin(); } }
     }
