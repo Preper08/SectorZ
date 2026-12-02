@@ -525,6 +525,19 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       cap([J.shL[0] + 0.02, -0.14, J.shL[2] + 0.02], [J.shL[0] + 0.02, -0.05, J.shL[2] + 0.02], 0.026, dk); // shoulder tabs
       cap([J.shR[0] + 0.02, 0.14, J.shR[2] + 0.02], [J.shR[0] + 0.02, 0.05, J.shR[2] + 0.02], 0.026, dk);
     },
+    // prisoner top: plain orange jumpsuit top with a soft collar, button placket and a dark
+    // stencilled inmate number on the chest. Matches the inventory icon and the orange corpse.
+    prisonertop: (J, cap, shirt, covered) => {
+      const dk = shirt.map(v => v * 0.55), ink = [26, 22, 18];
+      cap([J.neck[0] - 0.02, -0.075, J.neck[2] - 0.02], [J.neck[0] - 0.02, 0.075, J.neck[2] - 0.02], 0.06, shirt); // collar
+      if (!covered) {
+        const xf = J.pel[0] + 0.16;
+        cap([xf, 0, J.pel[2] + 0.08], [xf, 0, J.neck[2] - 0.08], 0.012, dk); // button placket
+        // Stencil: short bars across the chest, in the same place as the icon's number.
+        const z = J.pel[2] + (J.neck[2] - J.pel[2]) * 0.42;
+        for (let i = 0; i < 4; i++) cap([xf + 0.004, -0.06 + i * 0.04, z], [xf + 0.004, -0.045 + i * 0.04, z], 0.009, ink);
+      }
+    },
     // military combat top: olive/coyote camouflage patches, reinforced shoulders and chest pockets
     miltop: (J, cap, shirt, covered) => {
       const dk = shirt.map(v => v * 0.62), tan = shirt.map((v, i) => Math.min(255, v * 1.25 + [22, 18, 8][i]));
@@ -887,6 +900,14 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       const pR = lerp3(J.hipR, J.kneeR, 0.45), pR2 = lerp3(J.hipR, J.kneeR, 0.63);
       cap([pL[0] + 0.025, pL[1] - 0.06, pL[2]], [pL2[0] + 0.025, pL2[1] - 0.06, pL2[2]], 0.05, dk); // duty pockets
       cap([pR[0] + 0.025, pR[1] + 0.06, pR[2]], [pR2[0] + 0.025, pR2[1] + 0.06, pR2[2]], 0.05, dk);
+    },
+    // prisoner trousers: plain orange cotton, full length, with a soft elastic waist and no
+    // pockets, stripes or knee panels - the cheapest legwear in the game.
+    prisonerpants: (J, cap, pr, skin, col, legR) => {
+      cap(J.hipL, J.kneeL, legR * 0.98, col); cap(J.kneeL, J.footL, 0.074, col);
+      cap(J.hipR, J.kneeR, legR * 0.98, col); cap(J.kneeR, J.footR, 0.074, col);
+      const waist = col.map(v => v * 0.8);
+      cap([J.pel[0] + 0.005, 0, J.pel[2]], [J.pel[0] + 0.005, 0, J.pel[2] - 0.03], 0.055, waist); // elastic waist
     },
     // military camo trousers: olive base, two-tone camo patches, big knee pads and cargo pockets
     milpants: (J, cap, pr, skin, col, legR) => {
@@ -1285,7 +1306,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const spec = { id: 'Z' + type + seed, seed, skin: dead, hair: HAIR[(r() * HAIR.length) | 0], shirt: sh, pants: pn, shoes: [28, 24, 22], eye: 'rgba(120,20,16,0.95)', bald: r() < 0.22, blood: 3 + ((r() * 8) | 0), armR: 0.062 };
     if (type === 'brute') { spec.shirt = sh.map(v => v * 0.8); spec.armR = 0.09; spec.skin = [dead[0] * 0.95, dead[1] * 0.95, dead[2] * 0.95]; }
     if (type === 'runner') { spec.skin = [dead[0] + 14, dead[1] - 4, dead[2] - 4]; }
-    if (r() < 0.22) { // a real player cap, dirtied rather than a random invisible colour
+    if (type !== 'prisoner' && r() < 0.22) { // a real player cap, dirtied rather than a random invisible colour
       const hatId = U.weighted(r, [['cap', 2], ['beanie', 2], ['buckethat', 1]]);
       const shades = DSZ.CLOTH_TINTS && DSZ.CLOTH_TINTS[hatId];
       const hatCol = shades ? hexRgb(shades[(r() * shades.length) | 0], 0.6 + r() * 0.35)
@@ -1306,6 +1327,15 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.bodyId = 'surgicalcoat'; spec.legsId = 'scrubpants';
       spec.worn = ['surgicalcoat', 'scrubpants'];
       spec.blood = 6 + ((r() * 6) | 0);
+    }
+    if (type === 'prisoner') {
+      // The holding cell's dead still wear the bright orange issued jumpsuit: thin cotton,
+      // no armour, pack or gear, so the figure reads as an inmate at a glance.
+      const orange = [214 + ((r() * 24) | 0), 92 + ((r() * 18) | 0), 28 + ((r() * 12) | 0)];
+      spec.shirt = orange; spec.pants = orange.map(v => v * 0.9);
+      spec.shoes = [52, 44, 38]; spec.armR = 0.06;
+      spec.bodyId = 'prisonertop'; spec.legsId = 'prisonerpants';
+      spec.blood = 4 + ((r() * 6) | 0);
     }
     if (type === 'police') {
       // Navy duty uniform, ballistic vest, riot helmet and duty pack, straight from the station.
@@ -1338,6 +1368,11 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.legsId = 'milpants'; spec.feetId = 'milboots'; spec.shoes = [122, 98, 70];
     } else if (type === 'doctor') {
       spec.feetId = 'sneakers'; spec.shoes = [210, 212, 205];
+    } else if (type === 'prisoner') {
+      // Issued cells did not come with boots: most inmates are barefoot, some still have the
+      // cheap shoes they were arrested in. The orange trousers cover the whole leg either way.
+      if (r() < 0.55) { spec.feetId = 'barefoot'; spec.shoes = [58, 50, 44]; }
+      else { spec.feetId = 'casualshoes'; spec.shoes = [42, 36, 32]; }
     } else {
       const lv = r();
       if (lv < 0.55) { // full-length trousers
@@ -1370,9 +1405,15 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     if ((type === 'police' || type === 'military') && r() < 0.3) {
       spec.pants = spec.pants.map(v => v * 0.76); spec.blood = (spec.blood || 3) + 3;
     }
+    // A prisoner's corpse can yield the orange uniform it is wearing. The shoes are only
+    // recorded when the inmate actually has a pair, so barefoot bodies do not drop footwear.
+    if (type === 'prisoner') {
+      spec.worn = ['prisonertop', 'prisonerpants'];
+      if (spec.feetId && spec.feetId !== 'barefoot' && DSZ.ITEMS[spec.feetId]) spec.worn.push(spec.feetId);
+    }
     // Civilian dead wear real player clothing ids, so the figure and a corpse's possible loot
     // describe the same outfit. Common shirts are weighted heavily; coats and armour stay rare.
-    if (type !== 'police' && type !== 'military' && type !== 'doctor') {
+    if (type !== 'police' && type !== 'military' && type !== 'doctor' && type !== 'prisoner') {
       const body = U.weighted(r, [['tshirt', 5], ['flannel', 4], ['hoodie', 3], ['sweater', 3], ['jacket', 3], ['leather', 1.2], ['raincoat', 1], ['padded', 0.7], ['wintercoat', 0.6]]);
       spec.bodyId = body;
       spec.fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'hoodie', 'sweater', 'padded'].indexOf(body) >= 0;

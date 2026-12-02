@@ -455,10 +455,18 @@
   function shrinkPoliceCell() {
     const pol = W.blds.find(b => b && b.kind === 'police');
     if (!pol) return;
-    // bld.js has already re-typed the first holding cell to 'cell' and the second to 'bath',
-    // so the room to trim is the one now called 'cell'.
-    const R2 = pol.rooms.find(r => r.type === 'cell');
+    // bld.js has already re-typed the holding cells: one to 'cell' and the rest to 'bath'.
+    // A malformed 0-area room can occasionally be the one tagged 'cell' (it sorts last but
+    // still lands in the cells branch of the type loop), so never trust the tag alone: pick
+    // the first valid 'cell', or the largest valid 'bath' (a former cell) if that tag is broken.
+    const valid = r => r && r.x1 >= r.x0 && r.y1 >= r.y0;
+    const cellRooms = pol.rooms.filter(r => valid(r) && (r.type === 'cell' || r.type === 'bath'));
+    let R2 = cellRooms.find(r => r.type === 'cell');
+    if (!R2) R2 = cellRooms.slice().sort((a, c) => ((c.x1 - c.x0 + 1) * (c.y1 - c.y0 + 1)) - ((a.x1 - a.x0 + 1) * (a.y1 - a.y0 + 1)))[0];
     if (!R2) return;
+    // Only one holding cell stays a cell; any stale tag (including the malformed room above)
+    // is demoted to a bathroom, so the rest of the station keeps its old layout.
+    for (const r of pol.rooms) if (r !== R2 && r.type === 'cell') r.type = 'bath';
     const orig = { x0: R2.x0, y0: R2.y0, x1: R2.x1, y1: R2.y1 };
     const door = pol.doors.find(d =>
       ((d[0] === orig.x0 - 1 || d[0] === orig.x1 + 1) && d[1] >= orig.y0 && d[1] <= orig.y1) ||
@@ -562,5 +570,37 @@
       add(trio[2], O.SINK);
     }
     R2.type = 'cell';
+    // The holding cell's own dead. Any body generated inside the cell is retagged as a
+    // prisoner; bodies that the trim above just walled over are moved onto the remaining
+    // floor. This runs after the global spawn filters, so the cell always keeps a prisoner.
+    const cellFree = [];
+    for (let y = R2.y0; y <= R2.y1; y++) for (let x = R2.x0; x <= R2.x1; x++)
+      if (!W.getObj(x, y)) cellFree.push([x, y]);
+    const stand = cellFree.filter(([x, y]) => !(doorTile && doorTile[0] === x && doorTile[1] === y));
+    const spots = stand.length ? stand : cellFree;
+    const inCell = (x, y) => x >= R2.x0 && x <= R2.x1 && y >= R2.y0 && y <= R2.y1;
+    let prisoners = 0;
+    for (const z of Gen.zombieSpawns) {
+      const zx = Math.floor(z[0]), zy = Math.floor(z[1]);
+      if (inCell(zx, zy) && !W.getObj(zx, zy)) { z[2] = 'prisoner'; prisoners++; }
+    }
+    if (spots.length) {
+      for (const z of Gen.zombieSpawns) {
+        const zx = Math.floor(z[0]), zy = Math.floor(z[1]);
+        if (zx < orig.x0 || zx > orig.x1 || zy < orig.y0 || zy > orig.y1) continue;
+        if (inCell(zx, zy) && !W.getObj(zx, zy)) continue;
+        const s = spots[(prisoners + zx + zy) % spots.length];
+        z[0] = s[0] + 0.5; z[1] = s[1] + 0.5; z[2] = 'prisoner';
+        prisoners++;
+      }
+    }
+    // Guarantee one prisoner on the cell floor, and a second when there is room for both.
+    if (spots.length) {
+      const want = Math.min(2, spots.length);
+      for (let i = prisoners; i < want; i++) {
+        const s = spots[i % spots.length];
+        Gen.zombieSpawns.push([s[0] + 0.5, s[1] + 0.5, 'prisoner']);
+      }
+    }
   }
 })();

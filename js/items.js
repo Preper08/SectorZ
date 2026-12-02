@@ -149,6 +149,11 @@
   // Police trousers match the protection ceiling of cargo pants but carry more duty pockets,
   // at the cost of a taller 2x3 footprint in the bag.
   it('policepants', 'Police Pants', 'clothes', { w: 2, h: 3, slot: 'legs', def: 6, cols: 4, rows: 2, col: '#1c2a4a', desc: 'Navy duty trousers. Reinforced knees and eight pockets.' });
+  // Prisoner uniform: a thin orange cotton jumpsuit issued to the station's holding cells.
+  // Almost no protection and only modest warmth, but it covers the whole body and is the only
+  // clothing in the game that marks the wearer as an inmate.
+  it('prisonertop', 'Prisoner Top', 'clothes', { w: 2, h: 2, slot: 'body', def: 3, warm: 7, cols: 2, rows: 1, col: '#e4641c', desc: 'Orange prison jumpsuit top. Stencilled with an inmate number.' });
+  it('prisonerpants', 'Prisoner Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 2, warm: 5, cols: 3, rows: 1, col: '#d4551a', desc: 'Orange prison trousers. Thin cotton, no belt.' });
   it('scrubpants', 'Scrub Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 3, cols: 3, rows: 1, col: '#3aaf9c', desc: 'Loose surgical green scrub trousers. Light and easy to move in.' });
   // feet (FEET slot): sneakers are quieter than boots; running shoes add a small speed bonus
   it('sneakers', 'Sneakers', 'clothes', { w: 1, h: 1, slot: 'feet', def: 1, warm: 2, quiet: 2.5, col: '#8a8a8a', desc: 'Quiet steps.' });
@@ -223,7 +228,9 @@
     // The military compound is the natural source of the camo kit. God mode still gives it for
     // free, but outside admin play these are the items that make the plate carrier worth finding.
     military: { n: [2, 4], t: [['milhelmet', 2.4], ['miltop', 2.2], ['milpants', 2.2], ['milboots', 2.2], ['milvest', 1.6], ['milpack', 1.2], ['ammo762', 5], ['ammo9', 3], ['shell', 2], ['rifle', 1.4], ['smg', 1], ['arifle', 0.45], ['ammo556', 3], ['medkit', 1.5], ['mre', 2.5], ['bandage', 2], ['tape', 2], ['flashlight', 1.5]] },
-    cell: { n: [0, 1], t: [['rags', 4], ['cloth', 3], ['candy', 2]] },
+    // A holding cell's cot: the prison-issue orange jumpsuit is the one piece of clothing a
+    // player is guaranteed to be able to find inside the cell itself, not only on its dead.
+    cell: { n: [1, 2], t: [['rags', 4], ['cloth', 3], ['candy', 2], ['prisonertop', 2.5], ['prisonerpants', 2.5]] },
     locker: { n: [0, 2], t: [['jacket', 3], ['flannel', 3], ['leather', 1.5], ['boots', 2], ['flashlight', 3], ['cap', 3], ['buckethat', 2], ['battery', 3], ['bandage', 2], ['crowbar', 2], ['mre', 0.8], ['water', 3], ['policepack', 0.2]] },
     office: { n: [0, 2], t: [['tape', 3], ['battery', 3], ['candy', 3], ['soda', 3], ['painkillers', 2], ['keys', 1.2], ['map', 1.5], ['water', 2]] },
     industrial: { n: [1, 3], t: [['scrap', 8], ['metalplate', 3], ['wire', 4], ['nails', 4], ['gascan', 3], ['pipe', 3], ['tape', 3], ['wood', 4], ['sheetmetal', 3], ['chemicals', 2], ['cement', 2], ['tire', 2]] },
@@ -254,6 +261,9 @@
     zombieMilitary: { n: [1, 2], t: [['milhelmet', 2], ['miltop', 2], ['milpants', 2], ['milboots', 2], ['milvest', 1.4], ['milpack', 1], ['ammo762', 5], ['ammo9', 3], ['shell', 2], ['rifle', 1], ['arifle', 0.4], ['ammo556', 2], ['medkit', 1.2], ['mre', 2], ['bandage', 2]] },
     // The station's dead kept their sidearm and duty gear: a proper uniform drop, not just ammo.
     zombiePolice: { n: [1, 2], t: [['policeshirt', 2.2], ['policepants', 2.2], ['policeboots', 2], ['vest', 1.6], ['helmet', 1.6], ['policepack', 1.1], ['pistol', 1.5], ['smg', 0.7], ['ammo9', 6], ['keys', 2], ['radio', 2], ['flashlight', 2], ['bandage', 2]] },
+    // A prisoner who turned in the holding cell: the orange jumpsuit is the whole drop, plus
+    // whatever was smuggled into the cell. No weapons or armour, they were searched on arrival.
+    zombiePrisoner: { n: [1, 2], t: [['prisonertop', 3], ['prisonerpants', 3], ['rags', 4], ['cloth', 3], ['bandage', 1.5], ['candy', 1.5], ['keys', 0.6]] },
     // Infected staff still clutching what they took from the ward: the best medical drops in the
     // game outside the hospital shelves themselves.
     zombieDoctor: { n: [1, 2], t: [['bandage', 8], ['painkillers', 7], ['antibiotics', 4.5], ['medkit', 3], ['splint', 2.5], ['rags', 3], ['water', 2], ['flashlight', 1.2], ['surgicalcoat', 1.4], ['scrubpants', 1.8], ['surgicalcap', 1.2]] },
@@ -261,7 +271,7 @@
     cartrunk: { n: [0, 3], t: [['scrap', 3], ['tire', 2], ['gascan', 2.5], ['wire', 2], ['rags', 3], ['tape', 2], ['water', 2], ['beans', 2], ['backpack', 0.8], ['crowbar', 1.5], ['policeboots', 0.4], ['policepack', 0.35]] }
   };
   // Which corpse table a zombie type rolls. game.js uses this when a body is searched.
-  DSZ.ZOMBIE_LOOT = { walker: 'zombie', runner: 'zombieRunner', brute: 'zombieBrute', crawler: 'zombieCrawler', military: 'zombieMilitary', police: 'zombiePolice', doctor: 'zombieDoctor' };
+  DSZ.ZOMBIE_LOOT = { walker: 'zombie', runner: 'zombieRunner', brute: 'zombieBrute', crawler: 'zombieCrawler', military: 'zombieMilitary', police: 'zombiePolice', doctor: 'zombieDoctor', prisoner: 'zombiePrisoner' };
   // One roll of a stackable item. Ammo and nails come by the handful, everything else that
   // stacks by the one-to-three. The item's own stack limit caps it, so a roll can never ask
   // for more than one legal stack no matter what a table lists.
