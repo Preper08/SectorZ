@@ -1162,73 +1162,62 @@
 // House Expansion System
 // ============================
 
-// Ground types that are traversable (player can walk on)
-const TRAVERSABLE_GROUND = new Set([1, 2, 4, 5, 7, 8, 9]); // DIRT, ASPHALT, CONCRETE, GRAVEL, TILE, CARPET, LINO
+// Ground types a house may grow over. Grass, dirt, concrete paths and gravel are
+// ordinary outdoor footing; roads, sidewalks, parking and indoor floors are not.
+const EXPAND_GROUND = new Set([G.GRASS, G.DIRT, G.CONCRETE, G.GRAVEL]);
 
-// Check if a wall tile borders traversable ground
-function isExpandableWall(W, bld, x, y) {
-  // Must be a wall tile on the building perimeter
-  if (x <= bld.x || x >= bld.x + bld.w || y <= bld.y || y >= bld.y + bld.h) return false;
-  const obj = W.getObj(x, y);
-  if (!obj || obj.t !== 1) return false;
-  // Check the 4 outside adjacent tiles
-  const outside = [
-    { x: x - 1, y: y, dir: "left" },
-    { x: x + 1, y: y, dir: "right" },
-    { x: x, y: y - 1, dir: "up" },
-    { x: x, y: y + 1, dir: "down" }
-  ];
-  for (const check of outside) {
-    if (!W.inb(check.x, check.y)) continue;
-    const outsideObj = W.getObj(check.x, check.y);
-    if (outsideObj && TRAVERSABLE_GROUND.has(outsideObj.t)) {
-      return { expandable: true, dir: check.dir };
+// A house may grow by `tiles` only when the whole strip just outside the chosen
+// edge is free: no object, no other building's tile, and outdoor ground. Checking
+// the whole strip at once is what keeps a new wall from cutting through a fence,
+// a neighbour's wall, a road or a sidewalk.
+function expansionStrip(W, bld, dir, tiles) {
+  const out = [];
+  for (let step = 1; step <= tiles; step++) {
+    if (dir === 'up' || dir === 'down') {
+      const y = dir === 'up' ? bld.y - step : bld.y + bld.h - 1 + step;
+      for (let x = bld.x; x < bld.x + bld.w; x++) out.push([x, y]);
+    } else {
+      const x = dir === 'left' ? bld.x - step : bld.x + bld.w - 1 + step;
+      for (let y = bld.y; y < bld.y + bld.h; y++) out.push([x, y]);
     }
   }
-  return { expandable: false };
+  for (const [x, y] of out) {
+    if (!W.inb(x, y)) return null;
+    if (W.getObj(x, y)) return null;
+    if (W.room[W.idx(x, y)] !== 0) return null;
+    if (!EXPAND_GROUND.has(W.groundAt(x, y))) return null;
+  }
+  return out;
 }
 
-// Find all expandable walls for a house
-function findExpandableWalls(W, bld) {
-  const expandable = [];
-  const checked = new Set();
-  // Check all perimeter tiles
-  for (let x = bld.x; x < bld.x + bld.w; x++) {
-    for (let y of [bld.y, bld.y + bld.h - 1]) {
-      if (checked.has(`${x},${y}`)) continue;
-      checked.add(`${x},${y}`);
-      const result = isExpandableWall(W, bld, x, y);
-      if (result.expandable) expandable.push({ x, y, dir: result.dir });
-    }
-  }
-  for (let y = bld.y; y < bld.y + bld.h; y++) {
-    for (let x of [bld.x, bld.x + bld.w - 1]) {
-      if (checked.has(`${x},${y}`)) continue;
-      checked.add(`${x},${y}`);
-      const result = isExpandableWall(W, bld, x, y);
-      if (result.expandable) expandable.push({ x, y, dir: result.dir });
-    }
-  }
-  return expandable;
-}
-
-// Expand a house by 1-2 tiles in the given direction, or by tiles when given.
-// Rebuilds the perimeter wall on the new edge and opens the old one so the
-// expanded space stays usable (no sealed-off rooms, no furniture in walls).
+// Expand a house by `tiles` in the given direction. Only the new perimeter row/column
+// is walled; the old perimeter becomes interior floor. Rooms touching the expanded edge
+// grow with it, and the front door moves onto the new edge when the house grows on the
+// side the door sits on, so the entrance never ends up sealed inside.
 function expandHouse(b, W, dir, tiles) {
-  let expandBy = (tiles === undefined) ? (1 + (W.rng() * 2) | 0) : tiles;
-  const oldRooms = b.rooms.map(r => ({ y0: r.y0, y1: r.y1, x0: r.x0, x1: r.x1 }));
+  const n = Math.max(1, tiles === undefined ? 1 : tiles | 0);
+  if (!expansionStrip(W, b, dir, n)) return { success: false, direction: dir, expansion: 0 };
   const ox0 = b.x, oy0 = b.y, ox1 = b.x + b.w - 1, oy1 = b.y + b.h - 1;
+  const claim = (x, y) => { if (W.inb(x, y)) W.room[W.idx(x, y)] = b.id; };
+  const setFloor = (x, y, floor) => {
+    if (!W.inb(x, y)) return;
+    W.room[W.idx(x, y)] = b.id;
+    W.ground[W.idx(x, y)] = floor;
+  };
   const buildWall = (x, y) => {
     if (!W.inb(x, y)) return;
     if (W.getObj(x, y)) return;
+    W.room[W.idx(x, y)] = b.id;
     W.setObj(x, y, { t: O.WALL, mat: b.mat, imat: b.imat, v: 0, b: b.id });
     W.ground[W.idx(x, y)] = G.WOOD;
   };
-  const removeWall = (x, y) => {
+  // The old perimeter wall row becomes interior floor. Remove its wall/window pieces;
+  // the front door is moved first, so it is no longer on this edge by the time this runs.
+  const removeEdge = (x, y) => {
     if (!W.inb(x, y)) return;
     const o = W.getObj(x, y);
-    if (o && o.t === O.WALL && o.b === b.id) W.setObj(x, y, null);
+    if (!o || o.b !== b.id) return;
+    if (o.t === O.WALL || o.t === O.WINDOW || o.t === O.STORE || o.t === O.GARAGE) W.setObj(x, y, null);
   };
   // When a house grows on the same edge its front door sits on, the old door would
   // end up one tile inside the new perimeter wall and be sealed off. Move the door
@@ -1246,61 +1235,54 @@ function expandHouse(b, W, dir, tiles) {
     const ny = axis === 'y' ? newEdge : dy;
     W.setObj(dx, dy, null);
     W.setObj(nx, ny, Object.assign({}, d));
+    claim(nx, ny);
+    W.ground[W.idx(nx, ny)] = G.WOOD;
     for (const dd of b.doors) { if (dd[0] === dx && dd[1] === dy) { dd[0] = nx; dd[1] = ny; } }
     fd[0] = nx; fd[1] = ny;
   };
-  if (dir === "up") {
-    let n = 0;
-    for (let i = 1; i <= expandBy; i++) { let blocked = false; for (let x = ox0; x <= ox1; x++) { const ry = oy0 - i; if (!W.inb(x, ry) || W.getObj(x, ry)) { blocked = true; break; } } if (blocked) break; n++; }
-    if (n > 0) {
-      b.y = oy0 - n; b.h += n;
-      for (const r of b.rooms) { if (r.y0 === oy0) { r.y0 = Math.max(r.y0 - n, b.y); if (r.y0 < b.y) r.y0 = b.y; } }
-      moveFrontDoorOnEdge('y', oy0, b.y);
-      for (let x = ox0; x <= ox1; x++) removeWall(x, oy0);
-      for (let x = b.x; x < b.x + b.w; x++) for (let i = 0; i < n; i++) buildWall(x, b.y + i);
-      for (let y = b.y; y < b.y + b.h; y++) { buildWall(b.x, y); buildWall(b.x + b.w - 1, y); }
-    }
-  } else if (dir === "down") {
-    let n = 0;
-    for (let i = 1; i <= expandBy; i++) { let blocked = false; for (let x = ox0; x <= ox1; x++) { const ry = oy1 + i; if (!W.inb(x, ry) || W.getObj(x, ry)) { blocked = true; break; } } if (blocked) break; n++; }
-    if (n > 0) {
-      b.h += n;
-      for (const r of b.rooms) { if (r.y1 === oy1) r.y1 = Math.min(r.y1 + n, b.y + b.h - 1); }
-      moveFrontDoorOnEdge('y', oy1, b.y + b.h - 1);
-      for (let x = ox0; x <= ox1; x++) removeWall(x, oy1);
-      for (let x = b.x; x < b.x + b.w; x++) for (let i = 0; i < n; i++) buildWall(x, b.y + b.h - 1 - i);
-      for (let y = b.y; y < b.y + b.h; y++) { buildWall(b.x, y); buildWall(b.x + b.w - 1, y); }
-    }
-  } else if (dir === "left") {
-    let n = 0;
-    for (let i = 1; i <= expandBy; i++) { let blocked = false; for (let y = oy0; y <= oy1; y++) { const cx = ox0 - i; if (!W.inb(cx, y) || W.getObj(cx, y)) { blocked = true; break; } } if (blocked) break; n++; }
-    if (n > 0) {
-      b.x = ox0 - n; b.w += n;
-      for (const r of b.rooms) { if (r.x0 === ox0) { r.x0 = Math.max(r.x0 - n, b.x); if (r.x0 < b.x) r.x0 = b.x; } }
-      moveFrontDoorOnEdge('x', ox0, b.x);
-      for (let y = oy0; y <= oy1; y++) removeWall(ox0, y);
-      for (let y = b.y; y < b.y + b.h; y++) for (let i = 0; i < n; i++) buildWall(b.x + i, y);
-      for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
-    }
-  } else if (dir === "right") {
-    let n = 0;
-    for (let i = 1; i <= expandBy; i++) { let blocked = false; for (let y = oy0; y <= oy1; y++) { const cx = ox1 + i; if (!W.inb(cx, y) || W.getObj(cx, y)) { blocked = true; break; } } if (blocked) break; n++; }
-    if (n > 0) {
-      b.w += n;
-      for (const r of b.rooms) { if (r.x1 === ox1) r.x1 = Math.min(r.x1 + n, b.x + b.w - 1); }
-      moveFrontDoorOnEdge('x', ox1, b.x + b.w - 1);
-      for (let y = oy0; y <= oy1; y++) removeWall(ox1, y);
-      for (let y = b.y; y < b.y + b.h; y++) for (let i = 0; i < n; i++) buildWall(b.x + b.w - 1 - i, y);
-      for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
-    }
+  if (dir === 'up') {
+    const newTop = oy0 - n;
+    // The old top wall row and every row between it and the new wall become interior.
+    for (let y = newTop + 1; y <= oy0; y++)
+      for (let x = ox0 + 1; x <= ox1 - 1; x++) setFloor(x, y, W.groundAt(x, oy0 + 1));
+    b.y = newTop; b.h += n;
+    for (const r of b.rooms) if (r.y0 === oy0 + 1) r.y0 = newTop + 1;
+    moveFrontDoorOnEdge('y', oy0, newTop);
+    for (let x = ox0; x <= ox1; x++) removeEdge(x, oy0);
+    for (let x = b.x; x < b.x + b.w; x++) buildWall(x, newTop);
+    for (let y = newTop; y < b.y + b.h; y++) { buildWall(b.x, y); buildWall(b.x + b.w - 1, y); }
+  } else if (dir === 'down') {
+    const newBottom = oy1 + n;
+    for (let y = oy1; y < newBottom; y++)
+      for (let x = ox0 + 1; x <= ox1 - 1; x++) setFloor(x, y, W.groundAt(x, oy1 - 1));
+    b.h += n;
+    for (const r of b.rooms) if (r.y1 === oy1 - 1) r.y1 = newBottom - 1;
+    moveFrontDoorOnEdge('y', oy1, newBottom);
+    for (let x = ox0; x <= ox1; x++) removeEdge(x, oy1);
+    for (let x = b.x; x < b.x + b.w; x++) buildWall(x, newBottom);
+    for (let y = b.y; y < b.y + b.h; y++) { buildWall(b.x, y); buildWall(b.x + b.w - 1, y); }
+  } else if (dir === 'left') {
+    const newLeft = ox0 - n;
+    for (let x = newLeft + 1; x <= ox0; x++)
+      for (let y = oy0 + 1; y <= oy1 - 1; y++) setFloor(x, y, W.groundAt(ox0 + 1, y));
+    b.x = newLeft; b.w += n;
+    for (const r of b.rooms) if (r.x0 === ox0 + 1) r.x0 = newLeft + 1;
+    moveFrontDoorOnEdge('x', ox0, newLeft);
+    for (let y = oy0; y <= oy1; y++) removeEdge(ox0, y);
+    for (let y = b.y; y < b.y + b.h; y++) buildWall(newLeft, y);
+    for (let x = newLeft; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
+  } else if (dir === 'right') {
+    const newRight = ox1 + n;
+    for (let x = ox1; x < newRight; x++)
+      for (let y = oy0 + 1; y <= oy1 - 1; y++) setFloor(x, y, W.groundAt(ox1 - 1, y));
+    b.w += n;
+    for (const r of b.rooms) if (r.x1 === ox1 - 1) r.x1 = newRight - 1;
+    moveFrontDoorOnEdge('x', ox1, newRight);
+    for (let y = oy0; y <= oy1; y++) removeEdge(ox1, y);
+    for (let y = b.y; y < b.y + b.h; y++) buildWall(newRight, y);
+    for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
   }
-  return {
-    success: true,
-    direction: dir,
-    expansion: expandBy,
-    oldY: b.y + (dir === "up" ? expandBy : 0) - (dir === "down" ? expandBy : 0),
-    oldX: b.x + (dir === "left" ? expandBy : 0) - (dir === "right" ? expandBy : 0)
-  };
+  return { success: true, direction: dir, expansion: n };
 }
 
 // Expand rooms into new space, avoid overlap
@@ -1322,27 +1304,28 @@ function expandRooms(b) {
   }
 }
 
-// Minimal expansion: expand houses with traversable ground outside.
-// opts: { dir, tiles, prob } - dir pins the expansion side ('up'|'down'|'left'|'right'),
-// tiles is the expansion size (defaults to 1-2 random), prob is the chance per eligible house.
+// Minimal expansion: grow houses into a clear outdoor strip on the chosen side.
+// opts: { dir, dirs, maxTiles, prob, rng } - dir pins one side ('up'|'down'|'left'|'right'),
+// dirs overrides it with a list, maxTiles is how many single-tile steps to try, prob is
+// the chance per eligible house, and rng is the seeded stream used for that chance.
 function minimalExpansion(DSZ, opts) {
   opts = opts || {};
   const W = DSZ.World;
   const maxTiles = opts.maxTiles || 4;
   const prob = (opts.prob === undefined) ? 100 : opts.prob;
   const onlyDir = opts.dir || null;
+  const rand = opts.rng || Math.random;
   let expanded = 0;
   for (const b of W.blds) {
-    if (!b || b.kind !== "house") continue;
-    const dirs = opts.dirs ? opts.dirs : (onlyDir ? [onlyDir] : ["right"]);
+    if (!b || b.kind !== 'house') continue;
+    const dirs = opts.dirs ? opts.dirs : (onlyDir ? [onlyDir] : ['right']);
     for (const dir of dirs) {
-      if (Math.random() * 100 >= prob) continue;
-      // Expand in this direction until no more expandable walls or max reached.
+      if (!expansionStrip(W, b, dir, 1)) continue;
+      if (prob < 100 && rand() * 100 >= prob) continue;
+      // The strip is re-checked after every step, so a later wall, path or prop stops the run.
       for (let step = 0; step < maxTiles; step++) {
-        const expandable = findExpandableWalls(W, b);
-        const target = expandable.find(e => e.dir === dir);
-        if (!target) break;
-        expandHouse(b, W, dir, 1);
+        if (!expansionStrip(W, b, dir, 1)) break;
+        if (!expandHouse(b, W, dir, 1).success) break;
         repairDoors(b);
         expanded++;
       }

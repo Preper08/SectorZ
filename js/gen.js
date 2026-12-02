@@ -395,9 +395,10 @@
     for (const b of W.blds) if (b && b.kind === 'diner') landmark(b, 'Diner');
     streets();
     forest();
-    // House expansion: on newly generated towns, houses whose exterior walls border traversable
-    // ground grow into it. For now every eligible house expands 1 tile into the grass to the east.
-    Bld.minimalExpansion(DSZ, { dir: 'up', maxTiles: 1, prob: 100 });
+    // House expansion: grow each eligible house north into a clear outdoor strip. The strip
+    // must be free of props and other buildings and on ordinary outdoor ground, so a house
+    // never grows over a road, sidewalk, fence or neighbour.
+    Bld.minimalExpansion(DSZ, { dir: 'up', maxTiles: 1, prob: 100, rng });
     // The compound uses its own RNG stream, so adding it cannot reshuffle the existing town's
     // props, zombies or cars - a given seed still produces the same world it did before.
     {
