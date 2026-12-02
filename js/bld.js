@@ -1167,6 +1167,14 @@
 // ordinary outdoor footing; roads, sidewalks, parking and indoor floors are not.
 const EXPAND_GROUND = new Set([G.GRASS, G.DIRT, G.CONCRETE, G.GRAVEL]);
 
+// Pieces that are placed against a wall. After a house grows, a piece that stood on the
+// old wall row would be left one tile short of the new wall; these are the pieces that
+// should follow the wall outward. Tables, chairs and benches are free-standing and stay.
+const WALL_BACKED = new Set([
+  O.TV, O.BOOKSHELF, O.KCAB, O.COUNTER, O.SINK, O.TOILET, O.MEDCAB,
+  O.WARDROBE, O.FRIDGE, O.BED, O.COUCH, O.DESK, O.COMPUTERDESK, O.LOCKER
+]);
+
 // A house may grow by `tiles` only when the whole strip just outside the chosen
 // edge is free: no object, no other building's tile, and outdoor ground. Checking
 // the whole strip at once is what keeps a new wall from cutting through a fence,
@@ -1284,7 +1292,30 @@ function expandHouse(b, W, dir, tiles) {
     for (let x = b.x; x < b.x + b.w; x++) { buildWall(x, b.y); buildWall(x, b.y + b.h - 1); }
   }
   b.expanded = (b.expanded || 0) + n;
+  realignWallProps(b, W, dir, n);
   return { success: true, direction: dir, expansion: n };
+}
+
+// Move wall-backed pieces from the old interior row/column onto the new one so they stay
+// flush with the wall after the house grows. Only free tiles are used, and nothing is moved
+// into the clearance of a door; free-standing tables/chairs are deliberately left alone.
+function realignWallProps(b, W, dir, n) {
+  const side = dir === 'up' ? 1 : dir === 'down' ? 3 : dir === 'left' ? 0 : 2;
+  const dx = dir === 'left' ? -n : dir === 'right' ? n : 0;
+  const dy = dir === 'up' ? -n : dir === 'down' ? n : 0;
+  const oldRow = dir === 'up' ? b.y + n + 1 : dir === 'down' ? b.y + b.h - n - 2 : null;
+  const oldCol = dir === 'left' ? b.x + n + 1 : dir === 'right' ? b.x + b.w - n - 2 : null;
+  for (const p of b.props) {
+    if (!p || p.light || !WALL_BACKED.has(p.t)) continue;
+    if (((p.f | 0) & 3) !== side) continue;
+    if (oldRow !== null && p.y !== oldRow) continue;
+    if (oldCol !== null && p.x !== oldCol) continue;
+    const nx = p.x + dx, ny = p.y + dy;
+    if (!W.inb(nx, ny) || W.room[W.idx(nx, ny)] !== b.id) continue;
+    if (W.getObj(nx, ny) || nearDoor(b, nx, ny)) continue;
+    W.setObj(p.x, p.y, null);
+    W.setObj(nx, ny, p);
+  }
 }
 
 // Expand rooms into new space, avoid overlap
