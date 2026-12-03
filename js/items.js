@@ -141,20 +141,25 @@
   //   trousers   3  woven cloth, full length
   //   jeans      5  heavy denim; the densest cloth in the game that is still ordinary clothing
   //   cargopants 6  heavy canvas plus reinforced panels
+  //
+  // Warmth follows coverage first and cloth weight second, so the legs finally matter at night.
+  //   shorts 0 | tracksuit 3 | scrubpants 3 | prisonerpants 4 | trousers 5
+  //   cargopants 6 | policepants 6 | jeans 7 | milpants 8
+  // Denim insulates more than canvas, which is why jeans edge out the heavier cargo pants.
   it('shorts', 'Shorts', 'clothes', { w: 1, h: 2, slot: 'legs', def: 0, cols: 2, rows: 1, col: '#c8b48a', desc: 'Two shallow front pockets.' });
-  it('tracksuit', 'Tracksuit Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 2, cols: 3, rows: 1, col: '#3c5a48', desc: 'Track pants. Thin, but they cover the whole leg.' });
-  it('trousers', 'Trousers', 'clothes', { w: 2, h: 2, slot: 'legs', def: 3, cols: 4, rows: 1, col: '#8a8f96', desc: 'Four pockets. Woven cloth, full length.' });
-  it('jeans', 'Jeans', 'clothes', { w: 2, h: 2, slot: 'legs', def: 5, cols: 5, rows: 1, col: '#3a5a8c', desc: 'Sturdy denim. The classic five pockets.' });
-  it('cargopants', 'Cargo Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 6, cols: 3, rows: 2, col: '#5a6248', desc: 'Six pockets, four of them cargo. Heavy canvas.' });
+  it('tracksuit', 'Tracksuit Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 2, warm: 3, cols: 3, rows: 1, col: '#3c5a48', desc: 'Track pants. Thin, but they cover the whole leg.' });
+  it('trousers', 'Trousers', 'clothes', { w: 2, h: 2, slot: 'legs', def: 3, warm: 5, cols: 4, rows: 1, col: '#8a8f96', desc: 'Four pockets. Woven cloth, full length.' });
+  it('jeans', 'Jeans', 'clothes', { w: 2, h: 2, slot: 'legs', def: 5, warm: 7, cols: 5, rows: 1, col: '#3a5a8c', desc: 'Sturdy denim. The classic five pockets.' });
+  it('cargopants', 'Cargo Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 6, warm: 6, cols: 3, rows: 2, col: '#5a6248', desc: 'Six pockets, four of them cargo. Heavy canvas.' });
   // Police trousers match the protection ceiling of cargo pants but carry more duty pockets,
   // at the cost of a taller 2x3 footprint in the bag.
-  it('policepants', 'Police Pants', 'clothes', { w: 2, h: 3, slot: 'legs', def: 6, cols: 4, rows: 2, col: '#1c2a4a', desc: 'Navy duty trousers. Reinforced knees and eight pockets.' });
+  it('policepants', 'Police Pants', 'clothes', { w: 2, h: 3, slot: 'legs', def: 6, warm: 6, cols: 4, rows: 2, col: '#1c2a4a', desc: 'Navy duty trousers. Reinforced knees and eight pockets.' });
   // Prisoner uniform: a thin orange cotton jumpsuit issued to the station's holding cells.
   // Almost no protection and only modest warmth, but it covers the whole body and is the only
   // clothing in the game that marks the wearer as an inmate.
   it('prisonertop', 'Prisoner Top', 'clothes', { w: 2, h: 2, slot: 'body', def: 3, warm: 7, cols: 2, rows: 1, col: '#e4641c', desc: 'Orange prison jumpsuit top. Stencilled with an inmate number.' });
-  it('prisonerpants', 'Prisoner Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 2, warm: 5, cols: 3, rows: 1, col: '#d4551a', desc: 'Orange prison trousers. Thin cotton, no belt.' });
-  it('scrubpants', 'Scrub Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 3, cols: 3, rows: 1, col: '#3aaf9c', desc: 'Loose surgical green scrub trousers. Light and easy to move in.' });
+  it('prisonerpants', 'Prisoner Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 2, warm: 4, cols: 3, rows: 1, col: '#d4551a', desc: 'Orange prison trousers. Thin cotton, no belt.' });
+  it('scrubpants', 'Scrub Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 3, warm: 3, cols: 3, rows: 1, col: '#3aaf9c', desc: 'Loose surgical green scrub trousers. Light and easy to move in.' });
   // feet (FEET slot): sneakers are quieter than boots; running shoes add a small speed bonus
   it('sneakers', 'Sneakers', 'clothes', { w: 1, h: 1, slot: 'feet', def: 1, warm: 2, quiet: 2.5, col: '#8a8a8a', desc: 'Quiet steps.' });
   // Everyday leather lace-ups: quieter than boots, a little tougher than trainers. Spawns in
@@ -171,7 +176,7 @@
   // the police set (79) and the old maximum (86), but still under the 80% bite reduction cap.
   it('milhelmet', 'Military Combat Helmet', 'clothes', { w: 2, h: 2, slot: 'head', def: 22, warm: 4, col: '#4a5036', desc: 'High-cut helmet with side rails and an NVG mount.' });
   it('miltop', 'Military Combat Top', 'clothes', { w: 2, h: 2, slot: 'body', def: 12, warm: 10, cols: 3, rows: 2, col: '#6b7048', desc: 'Camouflage uniform with reinforced panels and six pockets.' });
-  it('milpants', 'Military Combat Pants', 'clothes', { w: 2, h: 3, slot: 'legs', def: 8, cols: 4, rows: 2, col: '#6b7048', desc: 'Matching camo trousers. Reinforced knees, eight pockets.' });
+  it('milpants', 'Military Combat Pants', 'clothes', { w: 2, h: 3, slot: 'legs', def: 8, warm: 8, cols: 4, rows: 2, col: '#6b7048', desc: 'Matching camo trousers. Reinforced knees, eight pockets.' });
   it('milboots', 'Military Combat Boots', 'clothes', { w: 2, h: 2, slot: 'feet', def: 7, warm: 6, quiet: 4.5, col: '#7a6246', desc: 'Coyote-brown duty boots. Tougher than police boots, but louder.' });
   it('milvest', 'Military Plate Carrier', 'clothes', { w: 2, h: 2, slot: 'vest', def: 42, warm: 3, cols: 4, rows: 3, col: '#4b5136', desc: 'Military ballistic carrier. More protection than a police vest.' });
   // God-mode-only military pack: its own 9x6 pocket grid sits between the police pack (45) and
