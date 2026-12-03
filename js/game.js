@@ -813,8 +813,10 @@
   };
 
   // ---------------------------------------------------------------- survival stats, world systems
-  // Thermal comfort is derived only: existing daylight, weather and clothing `warm` stats.
-  // Purely informational — no damage, needs, illness or stamina changes, and never saved.
+  // Thermal comfort is derived from daylight, weather, clothing `warm` stats, nearby lit fires
+  // and whether the player is under a roof. Clothing slowly soaks in rain and loses part of its
+  // warmth until it dries by a fire or indoors. Cold below `need - 4` drains health in
+  // updateSurvival, so a warmth deficit costs something instead of only changing the HUD label.
   function clothingWarmth(P) {
     let w = 0;
     for (const slot of ['head', 'body', 'vest', 'legs', 'feet']) {
@@ -823,20 +825,55 @@
     }
     return w;
   }
-  function updateThermal(S) {
+  // Strongest lit fire within reach. Fires are warmth sources, not just light: a campfire can
+  // hold off an ordinary night on its own, a furnace more so. `lit === false` means a base fire
+  // that ran out of fuel; world barrels have no fuel state and always burn.
+  function fireWarmth(S) {
+    const p = S.player, tx = Math.floor(p.x), ty = Math.floor(p.y);
+    let best = 0;
+    for (let y = ty - 5; y <= ty + 5; y++) for (let x = tx - 5; x <= tx + 5; x++) {
+      const o = W.getObj(x, y); if (!o) continue;
+      const d = D[o.t];
+      if (!d || !d.fire || o.lit === false) continue;
+      const dist = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y);
+      const r = d.heatR || 4.5;
+      // Full warmth while standing at the fire, fading to nothing at the edge of its reach.
+      const fall = dist <= 1.5 ? 1 : Math.max(0, 1 - (dist - 1.5) / Math.max(0.5, r - 1.5));
+      const h = (d.heat || 0) * fall;
+      if (h > best) best = h;
+    }
+    return best;
+  }
+  function updateThermal(S, dt) {
     const p = S.player;
-    if (DSZ.settings.godmode) { p.thermal = ''; p.warmth = 0; p.warmNeed = 0; return; }
-    const need = 20 * (1 - DSZ.Render.daylight(S.hour) + S.weather.rain);
-    const w = clothingWarmth(p.inv);
-    p.warmth = w; p.warmNeed = need;
-    p.thermal = w < need - 4 ? 'cold' : '';
+    if (DSZ.settings.godmode) { p.thermal = ''; p.warmth = 0; p.warmNeed = 0; p.wet = 0; p.fireHeat = 0; p.shelter = false; return; }
+    const rain = S.weather.rain;
+    const sheltered = W.insideBuilding(p.x, p.y) || !!p.driving; // a roof or a car keeps the rain off
+    const fire = fireWarmth(S);
+
+    // Soak and dry the clothing. A rain coat blocks most of the rain, a fire dries quickly,
+    // any roof dries slowly, and clear weather dries on its own.
+    const body = p.inv.equip.body, bd = body && I[body.id];
+    const rainproof = (bd && bd.rain) || 0;
+    let wet = p.wet || 0;
+    if (fire > 0) wet -= dt * 0.08;
+    else if (sheltered) wet -= dt * 0.03;
+    else if (rain > 0.05) wet += dt * 0.025 * rain * (1 - rainproof);
+    else wet -= dt * 0.015;
+    p.wet = U.clamp(wet, 0, 1);
+
+    const need = 20 * (1 - DSZ.Render.daylight(S.hour) + (sheltered ? 0 : rain)); // rain only chills you while exposed
+    const cloth = clothingWarmth(p.inv) * (1 - 0.5 * p.wet); // soaked cloth insulates about half as well
+    p.warmth = cloth + fire + (sheltered ? 4 : 0);
+    p.warmNeed = need; p.fireHeat = fire; p.shelter = sheltered;
+    p.thermal = p.warmth < need - 4 ? 'cold' : '';
   }
   function updateSurvival(S, dt) {
     const p = S.player, P = p.inv; if (p.dead) return;
     // god mode: no needs, no bleed/infection, full stamina (settings > God mode)
     const god = DSZ.settings.godmode;
     if (god) { p.bleed = 0; p.infection = 0; p.stamina = 100; }
-    updateThermal(S);
+    updateThermal(S, dt);
     const sleepMul = S.sleeping ? 0.4 : 1;
     const needs = DSZ.DIFFCUR ? DSZ.DIFFCUR.needs : 1, inf = DSZ.DIFFCUR ? DSZ.DIFFCUR.infect : 1;
     if (!god) {
@@ -1100,7 +1137,7 @@
     return {
       horde: { active: S.horde.active, night: S.horde.night, announced: S.horde.announced, surgeT: S.horde.surgeT, spawned: S.horde.spawned, left: S.horde.left, nights: S.horde.nights, killed: S.horde.killed || 0 },
       v: 1, seed: S.seed, hour: S.hour, day: S.day, difficulty: S.difficulty || 'normal', stats: S.stats, weather: { rain: S.weather.rain, target: S.weather.target },
-      player: { x: p.x, y: p.y, hp: p.hp, food: p.food, water: p.water, stamina: p.stamina, energy: p.energy, infection: p.infection, bleed: p.bleed, broken: p.broken, inv: p.inv, lightOn: p.lightOn, appearance: p.appearance },
+      player: { x: p.x, y: p.y, hp: p.hp, food: p.food, water: p.water, stamina: p.stamina, energy: p.energy, infection: p.infection, bleed: p.bleed, broken: p.broken, inv: p.inv, lightOn: p.lightOn, appearance: p.appearance, wet: p.wet || 0 },
       dog: S.dog ? { x: S.dog.x, y: S.dog.y, ang: S.dog.ang, name: S.dog.name, bond: S.dog.bond, unfed: S.dog.unfed, stay: !!S.dog.stay } : null,
       mods, base, removed: W.removed, drops: S.drops, cars: S.cars.map(c => ({ x: c.x, y: c.y, ang: c.ang, state: c.state, hp: c.hp, fuel: c.fuel, drivable: c.drivable, dead: c.dead, grid: c.grid, kind: c.kind, color: c.color, lightsOn: c.lightsOn, sirenOn: c.sirenOn }))
     };

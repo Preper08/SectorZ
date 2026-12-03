@@ -66,7 +66,8 @@
   def(O.CONTAINER, 'Shipping container', { h: 64, opaque: true, hp: 999 });
   def(O.GRAVE, 'Grave', { h: 18, solid: false });
   def(O.TENT, 'Tent', { h: 44 });
-  def(O.WRECKFIRE, 'Burning barrel', { h: 34, light: true, fire: true });
+  // `heat` is warmth at zero distance, `heatR` the radius in tiles where it fades to nothing.
+  def(O.WRECKFIRE, 'Burning barrel', { h: 34, light: true, fire: true, heat: 12, heatR: 3.5 });
   // base building
   def(O.BWALL_W, 'Wood wall', { opaque: true, wall: true, base: true, h: 92, hp: 300 });
   def(O.BWALL_M, 'Metal wall', { opaque: true, wall: true, base: true, h: 92, hp: 800 });
@@ -74,14 +75,14 @@
   def(O.BWINDOW, 'Barricaded window', { wall: true, base: true, window: true, h: 92, hp: 220 });
   def(O.BSTORAGE, 'Storage chest', { base: true, h: 30, hp: 200, cont: { w: 8, h: 6, loot: null, name: 'Storage chest' } });
   def(O.BWORKBENCH, 'Workbench', { base: true, h: 34, hp: 200, station: 'bench' });
-  def(O.BFIRE, 'Campfire', { base: true, h: 18, hp: 80, solid: false, light: true, fire: true, station: 'fire' });
+  def(O.BFIRE, 'Campfire', { base: true, h: 18, hp: 80, solid: false, light: true, fire: true, station: 'fire', heat: 20, heatR: 4.5 });
   def(O.BBED, 'Bed', { base: true, h: 22, hp: 100, bed: true, solid: false });
   def(O.BLAMP, 'Lamp post', { base: true, h: 70, hp: 80, light: true, thin: true });
   def(O.BFENCE, 'Wood fence', { base: true, h: 38, hp: 180, low: true, fence: true });
   def(O.BGATE, 'Gate', { base: true, h: 38, hp: 220, low: true, fence: true, door: true });
   def(O.BBARR, 'Spike barricade', { base: true, h: 24, hp: 160, low: true, spikes: true });
   def(O.BRAIN, 'Rain collector', { base: true, h: 34, hp: 80, station: 'rain', cont: { w: 3, h: 2, loot: null, name: 'Rain collector' } });
-  def(O.BFURNACE, 'Furnace', { base: true, h: 40, hp: 240, light: true, fire: true, station: 'furnace' });
+  def(O.BFURNACE, 'Furnace', { base: true, h: 40, hp: 240, light: true, fire: true, station: 'furnace', heat: 24, heatR: 5 });
 
   const W = DSZ.World = {
     w: C.W, h: C.H, ground: null, obj: null, solid: null, opaque: null, vaultable: null, room: null, blds: [], lights: [], cars: [], drops: [],

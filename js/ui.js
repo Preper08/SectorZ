@@ -319,6 +319,7 @@
     if (d.food) add('Food', '+' + d.food); if (d.water) add('Water', (d.water > 0 ? '+' : '') + d.water); if (d.heal) add('Health', '+' + d.heal);
     if (d.def) add('Protection', d.def);
     if (d.warm) add('Warmth', d.warm);
+    if (d.rain) add('Rain cover', Math.round(d.rain * 100) + '%');
     if (d.type === 'light' && it.bat !== undefined) add('Battery', Math.round(it.bat) + '%'); if (it.burn !== undefined) add('Burn time', Math.round(it.burn) + 's');
     if (it.fuel !== undefined && d.type === 'fuel') add('Fuel', Math.round(it.fuel) + ' / ' + d.maxfuel);
     if (d.sick) add('Risk', 'Sickness');
@@ -458,7 +459,7 @@
   }
   function renderCondition() {
     const p = S.player, hrs = ((S.day - 1) * 24 + S.hour - C.START_HOUR);
-    const rows = [['Health', Math.round(p.hp) + ' / 100'], ['Hunger', Math.round(p.food) + '%'], ['Thirst', Math.round(p.water) + '%'], ['Energy', Math.round(p.energy) + '%'], ['Protection', Inv.armor(p.inv)], ['Warmth', Math.round(p.warmth || 0) + ' / ' + Math.round(p.warmNeed || 0)], ['Carry weight', Inv.weight(p.inv).toFixed(1) + ' kg'], ['Infection', p.infection > 0 ? (p.infection > 30 ? Math.round(p.infection) + '%' : 'Unknown') : 'None'], ['Survived', Math.floor(hrs / 24) + 'd ' + Math.floor(hrs % 24) + 'h'], ['Zombies killed', S.stats.kills]];
+    const rows = [['Health', Math.round(p.hp) + ' / 100'], ['Hunger', Math.round(p.food) + '%'], ['Thirst', Math.round(p.water) + '%'], ['Energy', Math.round(p.energy) + '%'], ['Protection', Inv.armor(p.inv)], ['Warmth', Math.round(p.warmth || 0) + ' / ' + Math.round(p.warmNeed || 0)], ['Wet', Math.round((p.wet || 0) * 100) + '%'], ['Carry weight', Inv.weight(p.inv).toFixed(1) + ' kg'], ['Infection', p.infection > 0 ? (p.infection > 30 ? Math.round(p.infection) + '%' : 'Unknown') : 'None'], ['Survived', Math.floor(hrs / 24) + 'd ' + Math.floor(hrs % 24) + 'h'], ['Zombies killed', S.stats.kills]];
     els.condition.innerHTML = '<div class="cond">' + rows.map(r => '<span>' + r[0] + '</span><span>' + r[1] + '</span>').join('') + '</div>';
   }
   function renderInv() {
@@ -1020,7 +1021,7 @@
     renderCarHud(S);
     renderHot(false);
     if (slow) {
-      let st = ''; if (DSZ.settings.godmode) st += '<span class="warn">GOD MODE</span>'; if (p.thermal === 'cold') st += '<span class="warn">Cold</span> (warm ' + Math.round(p.warmth) + '/' + Math.round(p.warmNeed) + ')'; if (p.sneak) st += '<span class="quiet">Sneaking</span>'; if (p.bleed > 0) st += '<span>Bleeding</span>'; if (p.infection > 30) st += '<span>Infected</span>'; else if (p.infection > 0) st += '<span class="warn">Feverish</span>'; if (p.broken) st += '<span>Broken leg</span>'; if (p.food < 25) st += '<span class="warn">Hungry</span>'; if (p.water < 25) st += '<span class="warn">Thirsty</span>'; if (p.energy < 20) st += '<span class="warn">Tired</span>'; if (p.reload > 0) st += '<span class="warn">Reloading</span>';
+      let st = ''; if (DSZ.settings.godmode) st += '<span class="warn">GOD MODE</span>'; if (p.thermal === 'cold') st += '<span class="warn">Cold</span> (warm ' + Math.round(p.warmth) + '/' + Math.round(p.warmNeed) + ')'; if (p.wet > 0.1) st += '<span class="warn">Wet ' + Math.round(p.wet * 100) + '%</span>'; if (p.sneak) st += '<span class="quiet">Sneaking</span>'; if (p.bleed > 0) st += '<span>Bleeding</span>'; if (p.infection > 30) st += '<span>Infected</span>'; else if (p.infection > 0) st += '<span class="warn">Feverish</span>'; if (p.broken) st += '<span>Broken leg</span>'; if (p.food < 25) st += '<span class="warn">Hungry</span>'; if (p.water < 25) st += '<span class="warn">Thirsty</span>'; if (p.energy < 20) st += '<span class="warn">Tired</span>'; if (p.reload > 0) st += '<span class="warn">Reloading</span>';
       if (els.status.innerHTML !== st) { els.status.innerHTML = st; if (S.dog) fitHud(); }
       const h = Math.floor(S.hour), m = Math.floor((S.hour - h) * 60); els.clk.textContent = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); els.dayl.textContent = 'Day ' + S.day;
       const dname = (DSZ.DIFF[S.difficulty] || DSZ.DIFF.normal).name;
