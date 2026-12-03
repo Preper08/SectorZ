@@ -318,6 +318,7 @@
     if (it.dur !== undefined && d.dur) add('Condition', Math.max(0, Math.round(it.dur / d.dur * 100)) + '%');
     if (d.food) add('Food', '+' + d.food); if (d.water) add('Water', (d.water > 0 ? '+' : '') + d.water); if (d.heal) add('Health', '+' + d.heal);
     if (d.def) add('Protection', d.def);
+    if (d.warm) add('Warmth', d.warm);
     if (d.type === 'light' && it.bat !== undefined) add('Battery', Math.round(it.bat) + '%'); if (it.burn !== undefined) add('Burn time', Math.round(it.burn) + 's');
     if (it.fuel !== undefined && d.type === 'fuel') add('Fuel', Math.round(it.fuel) + ' / ' + d.maxfuel);
     if (d.sick) add('Risk', 'Sickness');
@@ -457,7 +458,7 @@
   }
   function renderCondition() {
     const p = S.player, hrs = ((S.day - 1) * 24 + S.hour - C.START_HOUR);
-    const rows = [['Health', Math.round(p.hp) + ' / 100'], ['Hunger', Math.round(p.food) + '%'], ['Thirst', Math.round(p.water) + '%'], ['Energy', Math.round(p.energy) + '%'], ['Protection', Inv.armor(p.inv)], ['Carry weight', Inv.weight(p.inv).toFixed(1) + ' kg'], ['Infection', p.infection > 0 ? (p.infection > 30 ? Math.round(p.infection) + '%' : 'Unknown') : 'None'], ['Survived', Math.floor(hrs / 24) + 'd ' + Math.floor(hrs % 24) + 'h'], ['Zombies killed', S.stats.kills]];
+    const rows = [['Health', Math.round(p.hp) + ' / 100'], ['Hunger', Math.round(p.food) + '%'], ['Thirst', Math.round(p.water) + '%'], ['Energy', Math.round(p.energy) + '%'], ['Protection', Inv.armor(p.inv)], ['Warmth', Math.round(p.warmth || 0) + ' / ' + Math.round(p.warmNeed || 0)], ['Carry weight', Inv.weight(p.inv).toFixed(1) + ' kg'], ['Infection', p.infection > 0 ? (p.infection > 30 ? Math.round(p.infection) + '%' : 'Unknown') : 'None'], ['Survived', Math.floor(hrs / 24) + 'd ' + Math.floor(hrs % 24) + 'h'], ['Zombies killed', S.stats.kills]];
     els.condition.innerHTML = '<div class="cond">' + rows.map(r => '<span>' + r[0] + '</span><span>' + r[1] + '</span>').join('') + '</div>';
   }
   function renderInv() {

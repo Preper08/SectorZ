@@ -160,15 +160,18 @@
   it('prisonertop', 'Prisoner Top', 'clothes', { w: 2, h: 2, slot: 'body', def: 3, warm: 7, cols: 2, rows: 1, col: '#e4641c', desc: 'Orange prison jumpsuit top. Stencilled with an inmate number.' });
   it('prisonerpants', 'Prisoner Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 2, warm: 4, cols: 3, rows: 1, col: '#d4551a', desc: 'Orange prison trousers. Thin cotton, no belt.' });
   it('scrubpants', 'Scrub Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 3, warm: 3, cols: 3, rows: 1, col: '#3aaf9c', desc: 'Loose surgical green scrub trousers. Light and easy to move in.' });
-  // feet (FEET slot): sneakers are quieter than boots; running shoes add a small speed bonus
+  // feet (FEET slot): sneakers are quieter than boots; running shoes add a small speed bonus.
+  // Warmth is a real ladder here too, ordered by how much of the foot is covered and lined:
+  //   runners 1 (mesh) < sneakers 2 (canvas) < casual shoes 3 (leather)
+  //   < police boots 6 (duty leather) < boots 7 (insulated work boot) < military boots 8
   it('sneakers', 'Sneakers', 'clothes', { w: 1, h: 1, slot: 'feet', def: 1, warm: 2, quiet: 2.5, col: '#8a8a8a', desc: 'Quiet steps.' });
   // Everyday leather lace-ups: quieter than boots, a little tougher than trainers. Spawns in
   // black or brown via CLOTH_TINTS, which is the same colour-way system the civilian clothes use.
-  it('casualshoes', 'Casual Shoes', 'clothes', { w: 1, h: 1, slot: 'feet', def: 2, warm: 2, quiet: 2.5, col: '#2a2a2e', desc: 'Plain lace-up shoes. Black or brown.' });
+  it('casualshoes', 'Casual Shoes', 'clothes', { w: 1, h: 1, slot: 'feet', def: 2, warm: 3, quiet: 2.5, col: '#2a2a2e', desc: 'Plain lace-up shoes. Black or brown.' });
   it('runners', 'Running Shoes', 'clothes', { w: 1, h: 1, slot: 'feet', def: 0, warm: 1, quiet: 3, speed: 0.08, col: '#c8c8d0', desc: 'Light. Faster running.' });
-  it('boots', 'Boots', 'clothes', { w: 2, h: 2, slot: 'feet', def: 6, warm: 6, col: '#5a4028' });
-  // Police duty boots match ordinary boots in footprint and protection; the only mechanical edge
-  // is slightly quieter steps. The black/navy colour and taller shaft match the rest of the kit.
+  it('boots', 'Boots', 'clothes', { w: 2, h: 2, slot: 'feet', def: 6, warm: 7, col: '#5a4028' });
+  // Police duty boots match ordinary boots in footprint and protection, and are slightly quieter,
+  // but their thinner sole and shaft make them a little colder - that is the trade for the step.
   it('policeboots', 'Police Boots', 'clothes', { w: 2, h: 2, slot: 'feet', def: 6, warm: 6, quiet: 3.5, col: '#141a2b', desc: 'Black duty boots. Tough, but not as quiet as trainers.' });
   // Military set - god mode only. These ids are deliberately absent from every table in LOOT:
   // they can be spawned from the admin backpack, and a future Military Area only needs to add
@@ -177,7 +180,7 @@
   it('milhelmet', 'Military Combat Helmet', 'clothes', { w: 2, h: 2, slot: 'head', def: 22, warm: 4, col: '#4a5036', desc: 'High-cut helmet with side rails and an NVG mount.' });
   it('miltop', 'Military Combat Top', 'clothes', { w: 2, h: 2, slot: 'body', def: 12, warm: 10, cols: 3, rows: 2, col: '#6b7048', desc: 'Camouflage uniform with reinforced panels and six pockets.' });
   it('milpants', 'Military Combat Pants', 'clothes', { w: 2, h: 3, slot: 'legs', def: 8, warm: 8, cols: 4, rows: 2, col: '#6b7048', desc: 'Matching camo trousers. Reinforced knees, eight pockets.' });
-  it('milboots', 'Military Combat Boots', 'clothes', { w: 2, h: 2, slot: 'feet', def: 7, warm: 6, quiet: 4.5, col: '#7a6246', desc: 'Coyote-brown duty boots. Tougher than police boots, but louder.' });
+  it('milboots', 'Military Combat Boots', 'clothes', { w: 2, h: 2, slot: 'feet', def: 7, warm: 8, quiet: 4.5, col: '#7a6246', desc: 'Coyote-brown duty boots. Tougher than police boots, but louder.' });
   it('milvest', 'Military Plate Carrier', 'clothes', { w: 2, h: 2, slot: 'vest', def: 42, warm: 3, cols: 4, rows: 3, col: '#4b5136', desc: 'Military ballistic carrier. More protection than a police vest.' });
   // God-mode-only military pack: its own 9x6 pocket grid sits between the police pack (45) and
   // the hiking pack (70), without changing either. Absent from LOOT like the rest of the set.
