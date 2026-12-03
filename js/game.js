@@ -16,7 +16,7 @@
     const Gn = DSZ.Gen;
     const S = Game.S = {
       seed, time: 0, hour: C.START_HOUR, day: 1, difficulty: difficulty, cam: { x: 0, y: 0, zoom: 1, tz: 1, shake: 0 }, player: null, zombies: [], cars: [], drops: [], particles: [], decals: [], tracks: [], snowCover: 0, bullets: [], glowLights: [], noiseEvents: [],
-      weather: { rain: 0, target: 0, snow: 0, targetSnow: 0, t: 60 + Math.random() * 60, flash: 0, thunder: 0, lt: 30 }, stats: { kills: 0, distance: 0, looted: 0, built: 0 }, muzzle: 0, focus: null, build: { active: false, def: null, tile: null, ok: false, rot: 0, tab: 'Walls', itemId: null },
+      weather: { rain: 0, target: 0, snow: 0, targetSnow: 0, temp: 12, anom: -6 + Math.random() * 10, front: 'clear', phase: 'hold', dur: 90, pt: 90, peak: 0, flash: 0, thunder: 0, lt: 30 }, stats: { kills: 0, distance: 0, looted: 0, built: 0 }, muzzle: 0, focus: null, build: { active: false, def: null, tile: null, ok: false, rot: 0, tab: 'Walls', itemId: null },
       carInput: { thr: 0, str: 0, hand: false }, toasts: [], state: 'play', search: null, prying: null, sleeping: null, spawnT: 20, saveT: 60, cinema: 0, paused: false, mouse: { wx: 0, wy: 0 },
       horde: { night: 0, active: false, announced: false, surgeT: 0, spawned: 0, left: 0, nights: 0 }
     };
@@ -869,8 +869,11 @@
     p.wet = U.clamp(wet, 0, 1);
 
     // Snow chills less than rain when both are exposed, but unlike rain it keeps biting after
-    // dark without needing a storm. Only the exposed part counts: a roof or a car blocks it.
-    const need = 20 * (1 - DSZ.Render.daylight(S.hour)) + (sheltered ? 0 : rain * 20 + snow * 12);
+    // dark without needing a storm. The air temperature adds a small term of its own, so a clear
+    // freezing night is colder than a mild one even when nothing is falling. Only the exposed
+    // part counts: a roof or a car blocks it.
+    const chill = Math.max(0, 4 - (S.weather.temp || 4)) * 0.9;
+    const need = 20 * (1 - DSZ.Render.daylight(S.hour)) + (sheltered ? 0 : rain * 20 + snow * 12 + chill);
     const cloth = clothingWarmth(p.inv) * (1 - 0.5 * p.wet); // soaked cloth insulates about half as well
     p.warmth = cloth + fire + (sheltered ? 4 : 0);
     p.warmNeed = need; p.fireHeat = fire; p.shelter = sheltered;
@@ -1035,33 +1038,86 @@
     }
   }
 
-  // Weather is one front at a time, not independent dials: a roll picks clear, rain, a storm
-  // or a snow squall. Snow is a cold front rather than a whole season, so it can arrive on any
-  // day; it is more likely after dark, when the temperature drops. This keeps rain and snow
-  // from fighting over the same sky while still letting either one surprise a run.
-  function rollWeather(S) {
-    const night = 1 - DSZ.Render.daylight(S.hour);
-    const snowChance = 0.10 + night * 0.14;
+  // Weather is a small front machine, not a set of independent dials. A front is born, builds,
+  // holds and fades, and only plausible neighbours can follow it: clear -> overcast -> rain ->
+  // storm and back, with snow replacing rain whenever the air is cold enough. The type is decided
+  // by an actual temperature (daily curve + a per-day anomaly + evaporative cooling), so rain
+  // turns to snow as the night cools and back to rain when morning warms the air. Nothing jumps
+  // from clear straight to a blizzard, and storms never appear in freezing weather.
+  function startFront(S, kind, mid) {
+    const w = S.weather;
+    // The air decides what falls. A cold rain is snow, a warm snow is rain, and a storm needs
+    // enough warmth to exist at all.
+    if (kind === 'snow' && (w.temp || 0) > 2.2) kind = 'rain';
+    if (kind === 'rain' && (w.temp || 0) <= 1.2) kind = 'snow';
+    if (kind === 'storm' && (w.temp || 0) < 3) kind = (w.temp || 0) <= 1.2 ? 'snow' : 'rain';
+    w.front = kind;
+    w.peak = kind === 'rain' ? 0.4 + Math.random() * 0.35
+      : kind === 'storm' ? 0.8 + Math.random() * 0.2
+      : kind === 'snow' ? 0.6 + Math.random() * 0.4 : 0;
+    if (mid) { w.phase = 'hold'; w.dur = 50 + Math.random() * 70; }
+    else { w.phase = 'build'; w.dur = 18 + Math.random() * 17; }
+    w.pt = w.dur;
+    if (kind === 'storm' && !mid) Game.toast(S, 'A storm rolls in.');
+  }
+  function chooseNextFront(S) {
     const w = S.weather, r = Math.random();
-    if (r < snowChance) {
-      w.target = 0; w.targetSnow = 0.55 + Math.random() * 0.45; w.t = 120 + Math.random() * 150;
-    } else if (r < snowChance + 0.18) {
-      w.target = 1; w.targetSnow = 0; w.t = 90 + Math.random() * 150;
-    } else if (r < snowChance + 0.34) {
-      w.target = 0.45; w.targetSnow = 0; w.t = 90 + Math.random() * 180;
-    } else {
-      w.target = 0; w.targetSnow = 0; w.t = 90 + Math.random() * 180;
+    switch (w.front) {
+      case 'clear': startFront(S, r < 0.6 ? 'overcast' : 'clear'); break;
+      case 'overcast':
+        if (r < 0.5) startFront(S, (w.temp || 0) <= 1.2 ? 'snow' : 'rain');
+        else if (r < 0.78) startFront(S, 'clear');
+        else startFront(S, 'overcast');
+        break;
+      case 'rain':
+        if (r < 0.16 && (w.temp || 0) > 4) startFront(S, 'storm');
+        else if (r < 0.55) startFront(S, (w.temp || 0) <= 1.2 ? 'snow' : 'overcast');
+        else startFront(S, 'overcast');
+        break;
+      case 'storm': startFront(S, r < 0.55 ? 'rain' : 'overcast'); break;
+      case 'snow': startFront(S, r < 0.45 ? 'snow' : (r < 0.8 ? 'overcast' : 'clear')); break;
+      default: startFront(S, 'clear');
     }
+  }
+  // The daily curve peaks at 15:00 and bottoms out at 03:00. The per-day anomaly is what makes
+  // one night mild rain and another a proper snow squall. Rain and snow cool the air they fall
+  // through, so a heavy front also drags the temperature down a little.
+  function updateWeather(S, dt, quiet) {
+    const w = S.weather;
+    const base = 8.5 + 6.5 * Math.cos((S.hour - 15) / 24 * Math.PI * 2) + (w.anom || 0);
+    w.temp = base - w.rain * 1.1 - w.snow * 2.2 - (w.front === 'storm' ? 0.8 : 0);
+    // precipitation flips phase with the temperature, but only while the front is still active
+    if (w.front === 'rain' && w.temp <= 0.8 && w.rain > 0.08 && w.phase !== 'fade') {
+      w.front = 'snow'; w.peak = Math.min(0.95, Math.max(0.55, w.peak));
+      if (!quiet) Game.toast(S, 'Rain turns to snow.');
+    } else if (w.front === 'snow' && w.temp >= 2.4 && w.snow > 0.08 && w.phase !== 'fade') {
+      w.front = 'rain'; w.peak = Math.min(0.8, Math.max(0.35, w.peak));
+      if (!quiet) Game.toast(S, 'The snow turns to rain.');
+    }
+    w.pt -= dt;
+    if (w.pt <= 0) {
+      if (w.phase === 'build') { w.phase = 'hold'; w.dur = 55 + Math.random() * 85; w.pt = w.dur; }
+      else if (w.phase === 'hold') { w.phase = 'fade'; w.dur = 22 + Math.random() * 18; w.pt = w.dur; }
+      else chooseNextFront(S);
+    }
+    const ramp = w.dur > 0 ? U.clamp(1 - w.pt / w.dur, 0, 1) : 1;
+    const amp = w.peak * (w.phase === 'build' ? ramp : (w.phase === 'fade' ? 1 - ramp : 1));
+    if (w.front === 'rain' || w.front === 'storm') { w.target = amp; w.targetSnow = 0; }
+    else if (w.front === 'snow') { w.targetSnow = amp; w.target = 0; }
+    else { w.target = 0; w.targetSnow = 0; }
   }
   // Snow settles everywhere outdoors. Building floors are skipped by the renderer, so the
   // cover can be a single global number instead of per-tile bookkeeping. Rain melts it quickly;
-  // a clear day melts it slowly, and a clear night barely at all.
+  // a clear, warm day melts it steadily, while a freezing night keeps it on the ground.
   function updateSnowCover(S, dt) {
     const w = S.weather;
     let cover = S.snowCover || 0;
     if (w.snow > 0.06) cover += dt * 0.022 * w.snow;
     else if (w.rain > 0.1) cover -= dt * 0.012 * w.rain;
-    else cover -= dt * (0.0015 + 0.0025 * DSZ.Render.daylight(S.hour));
+    else {
+      const melt = 0.0004 + 0.0016 * Math.max(0, (w.temp || 0) - 0.5);
+      cover -= dt * melt * (0.5 + 0.5 * DSZ.Render.daylight(S.hour));
+    }
     S.snowCover = U.clamp(cover, 0, 1);
   }
   // Footprints are only worth leaving when there is snow on the ground. Each step drops one
@@ -1090,12 +1146,17 @@
     }
   }
   function updateWorld(S, dt) {
-    const w = S.weather;    S.time += dt; S.hour += dt * 24 / C.DAY_LEN * (S.sleeping ? 1 : 1); if (S.hour >= 24) { S.hour -= 24; S.day++; Game.toast(S, 'Day ' + S.day); }
-    w.t -= dt; if (w.t <= 0) rollWeather(S);
+    const w = S.weather;    S.time += dt; S.hour += dt * 24 / C.DAY_LEN * (S.sleeping ? 1 : 1); if (S.hour >= 24) {
+      S.hour -= 24; S.day++; Game.toast(S, 'Day ' + S.day);
+      // Each day drifts a few degrees from the last: a run of mild days followed by a cold snap
+      // reads better than a brand-new climate every midnight.
+      w.anom = U.clamp((w.anom || 0) + (Math.random() - 0.5) * 3.2, -7, 5);
+    }
+    updateWeather(S, dt);
     w.rain += (w.target - w.rain) * Math.min(1, dt * 0.2);
     w.snow += (w.targetSnow - w.snow) * Math.min(1, dt * 0.2);
     w.flash = Math.max(0, w.flash - dt * 2.2);
-    if (w.rain > 0.7) { w.lt -= dt; if (w.lt <= 0) { w.lt = 12 + Math.random() * 30; w.flash = 1; w.thunder = 0.4 + Math.random() * 1.5; } }
+    if (w.front === 'storm' && w.rain > 0.55) { w.lt -= dt; if (w.lt <= 0) { w.lt = 12 + Math.random() * 30; w.flash = 1; w.thunder = 0.4 + Math.random() * 1.5; } }
     if (w.thunder > 0) { w.thunder -= dt; if (w.thunder <= 0) { A.play('explosion', S.player.x, S.player.y, 0.5, 400); } }
     if (w.snow > 0.15 && !(w.snowWas > 0.15)) Game.toast(S, 'Snow begins to fall.');
     w.snowWas = w.snow;
@@ -1131,9 +1192,12 @@
     s.t += dt; S.hour += (dt * 60) * (24 / C.DAY_LEN); if (S.hour >= 24) { S.hour -= 24; S.day++; }
     p.energy = Math.min(100, p.energy + 14 * dt); p.hp = Math.min(100, p.hp + 3 * dt * (p.food > 20 && p.water > 20 ? 1 : 0));
     p.crouch = false; p.sneak = false; p.pose.crouch = false; // standing up resets the crouch and sneak toggles
+    // fast-forward the same weather machine: sleeping through a front should wake you in
+    // whatever it left behind, not in a frozen snapshot of bedtime
+    updateWeather(S, dt * 60, true);
     S.weather.rain += (S.weather.target - S.weather.rain) * Math.min(1, dt * 2);
     S.weather.snow += (S.weather.targetSnow - S.weather.snow) * Math.min(1, dt * 2);
-    updateSnowCover(S, dt); updateTracks(S, dt);
+    updateSnowCover(S, dt * 60); updateTracks(S, dt * 60);
     for (const z of S.zombies) if (!z.dead && z.state === 'chase' && Math.hypot(z.x - p.x, z.y - p.y) < 14) { S.sleeping = null; Game.toast(S, 'Something woke you up!', 'bad'); return; }
     if (p.energy >= 100 || s.t > 8) { S.sleeping = null; Game.toast(S, 'You wake up refreshed.'); }
   }
@@ -1204,7 +1268,8 @@
     const p = S.player;
     return {
       horde: { active: S.horde.active, night: S.horde.night, announced: S.horde.announced, surgeT: S.horde.surgeT, spawned: S.horde.spawned, left: S.horde.left, nights: S.horde.nights, killed: S.horde.killed || 0 },
-      v: 1, seed: S.seed, hour: S.hour, day: S.day, difficulty: S.difficulty || 'normal', stats: S.stats, weather: { rain: S.weather.rain, target: S.weather.target, snow: S.weather.snow || 0, targetSnow: S.weather.targetSnow || 0 }, snowCover: S.snowCover || 0,
+      v: 1, seed: S.seed, hour: S.hour, day: S.day, difficulty: S.difficulty || 'normal', stats: S.stats,
+      weather: { rain: S.weather.rain, target: S.weather.target, snow: S.weather.snow || 0, targetSnow: S.weather.targetSnow || 0, front: S.weather.front, phase: S.weather.phase, dur: S.weather.dur, pt: S.weather.pt, peak: S.weather.peak, anom: S.weather.anom || 0 }, snowCover: S.snowCover || 0,
       player: { x: p.x, y: p.y, hp: p.hp, food: p.food, water: p.water, stamina: p.stamina, energy: p.energy, infection: p.infection, bleed: p.bleed, broken: p.broken, inv: p.inv, lightOn: p.lightOn, appearance: p.appearance, wet: p.wet || 0 },
       dog: S.dog ? { x: S.dog.x, y: S.dog.y, ang: S.dog.ang, name: S.dog.name, bond: S.dog.bond, unfed: S.dog.unfed, stay: !!S.dog.stay } : null,
       mods, base, removed: W.removed, drops: S.drops, cars: S.cars.map(c => ({ x: c.x, y: c.y, ang: c.ang, state: c.state, hp: c.hp, fuel: c.fuel, drivable: c.drivable, dead: c.dead, grid: c.grid, kind: c.kind, color: c.color, lightsOn: c.lightsOn, sirenOn: c.sirenOn }))
@@ -1243,8 +1308,21 @@
   Game.deleteSave = () => { try { localStorage.removeItem('dsz_save'); } catch (e) { /* */ } };
   Game.applySave = function (S, d) {
     const p = S.player; S.hour = d.hour; S.day = d.day; Object.assign(S.stats, d.stats);
-    S.weather.rain = d.weather.rain; S.weather.target = d.weather.target;
-    S.weather.snow = d.weather.snow || 0; S.weather.targetSnow = d.weather.targetSnow || 0;
+    const sw = d.weather || {};
+    S.weather.rain = sw.rain || 0; S.weather.target = sw.target || 0;
+    S.weather.snow = sw.snow || 0; S.weather.targetSnow = sw.targetSnow || 0;
+    S.weather.anom = typeof sw.anom === 'number' ? sw.anom : 0;
+    if (sw.front) {
+      S.weather.front = sw.front; S.weather.phase = sw.phase || 'hold';
+      S.weather.dur = sw.dur || 90; S.weather.pt = sw.pt || 45; S.weather.peak = sw.peak || 0;
+    } else {
+      // saves from before the front machine: infer the closest front from the old dials
+      const r = S.weather.rain, sn = S.weather.snow;
+      S.weather.front = sn > 0.05 ? 'snow' : (r > 0.6 ? 'storm' : (r > 0.05 ? 'rain' : 'clear'));
+      S.weather.phase = 'hold'; S.weather.dur = 90; S.weather.pt = 45;
+      S.weather.peak = Math.max(r, sn);
+    }
+    S.weather.temp = 12; // recomputed on the next update from the restored hour and anomaly
     S.snowCover = d.snowCover || 0;
     // keep the running difficulty in sync with the save (a save always wins over the menu)
     const dk = DSZ.DIFF_KEYS.indexOf(d.difficulty) >= 0 ? d.difficulty : 'normal';

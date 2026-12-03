@@ -1031,8 +1031,11 @@
         const alive = S.zombies.reduce((a, z) => a + (!z.dead && z.horde ? 1 : 0), 0);
         els.nightw.classList.remove('hidden'); els.nightw.textContent = 'NIGHT \u00b7 ' + (H.left + alive) + ' LEFT';
       } else { els.nightw.classList.add('hidden'); }
-      const snow = S.weather.snow || 0;
-      els.wx.textContent = snow > 0.65 ? 'Blizzard' : (snow > 0.15 ? 'Snow' : (S.weather.rain > 0.7 ? 'Storm' : (S.weather.rain > 0.15 ? 'Rain' : (DSZ.Render.daylight(S.hour) < 0.3 ? 'Night' : 'Clear'))));
+      const snow = S.weather.snow || 0, rain = S.weather.rain || 0;
+      const wx = snow > 0.65 ? 'Blizzard' : (snow > 0.15 ? 'Snow' : (rain > 0.7 ? 'Storm' : (rain > 0.15 ? 'Rain' : (S.weather.front === 'overcast' ? 'Overcast' : (DSZ.Render.daylight(S.hour) < 0.3 ? 'Night' : 'Clear')))));
+      // the temperature is what makes the front machine legible: rain turns to snow when it
+      // crosses freezing, and the number explains why
+      els.wx.textContent = wx + ' \u00b7 ' + Math.round(S.weather.temp || 0) + '\u00b0C';
       drawMini();
       renderDogHud(S);
       const sig = S.toasts.map(t => t.text + t.kind).join('|'); if (sig !== toastSig) { toastSig = sig; els.toasts.innerHTML = S.toasts.map(t => '<div class="toast ' + t.kind + '">' + t.text + '</div>').join(''); }

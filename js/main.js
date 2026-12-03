@@ -42,7 +42,9 @@
   function startTitleWorld(seed) {
     S = Game.newGame(seed || ((Math.random() * 1e9) | 0));
     S.paused = true; S.cinema = 1; S.title = true; S.toasts.length = 0;
-    S.hour = 18.6; S.weather.rain = 0.0; S.weather.target = 0; S.weather.snow = 0; S.weather.targetSnow = 0; S.snowCover = 0;
+    S.hour = 18.6; S.weather.rain = 0.0; S.weather.target = 0; S.weather.snow = 0; S.weather.targetSnow = 0;
+    S.weather.front = 'clear'; S.weather.phase = 'hold'; S.weather.dur = 90; S.weather.pt = 90; S.weather.peak = 0; S.weather.anom = 0; S.weather.temp = 12;
+    S.snowCover = 0;
     UI.setState(S); orbit = Math.random() * 6.28;
     S.player.lightOn = true;
     R.dirtyAll();
