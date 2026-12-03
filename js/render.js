@@ -1417,8 +1417,8 @@
       const dx = Math.cos(t.ang), dy = Math.sin(t.ang);
       const sa = Math.atan2((dx + dy) * 16, (dx - dy) * 32);
       ctx.save(); ctx.translate(i[0], i[1]); ctx.rotate(sa);
-      ctx.fillStyle = 'rgba(78,94,118,' + (0.42 * Math.min(1, t.ttl / 25)).toFixed(3) + ')';
-      ctx.beginPath(); ctx.ellipse(0, 0, 4.8, 2.2, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(62,78,102,' + (0.5 * Math.min(1, t.ttl / 25)).toFixed(3) + ')';
+      ctx.beginPath(); ctx.ellipse(0, 0, 5.6, 2.5, 0, 0, 7); ctx.fill();
       ctx.restore();
     }
   }
