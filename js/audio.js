@@ -4,7 +4,7 @@
   const DSZ = window.DSZ;
   let ac = null, master = null, sfxBus = null, musBus = null, tvBus = null, noiseBuf = null, tvFocused = false;
   let lx = 0, ly = 0;
-  let engine = null, siren = null, wind = null, droneNodes = null, rainNode = null, tvMus = null, tvGen = 0, tvTermS = null, tvTgen = 0, tvVoiceS = null, tvVgen = 0, tvCh1S = null, tvC1gen = 0;
+  let engine = null, siren = null, wind = null, droneNodes = null, rainNode = null, snowNode = null, tvMus = null, tvGen = 0, tvTermS = null, tvTgen = 0, tvVoiceS = null, tvVgen = 0, tvCh1S = null, tvC1gen = 0;
   // The police terminal's own bed, separate from the TV's. It lives on the sfx bus with a fixed
   // gain rather than going through the TV focus mix, because the terminal popup is not a
   // broadcast: it is a machine two feet in front of you, and it should sit under the world's
@@ -272,13 +272,22 @@
       const rf = ac.createBiquadFilter(); rf.type = 'highpass'; rf.frequency.value = 1800;
       const rg = ac.createGain(); rg.gain.value = 0; rs.connect(rf); rf.connect(rg); rg.connect(musBus); rs.start();
       rainNode = rg;
+      // snow: a soft, wide hiss that sits below the wind rather than a rain roar
+      const ss = ac.createBufferSource(); ss.buffer = noiseBuf; ss.loop = true;
+      const sf = ac.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 850; sf.Q.value = 0.35;
+      const sg = ac.createGain(); sg.gain.value = 0; ss.connect(sf); sf.connect(sg); sg.connect(musBus); ss.start();
+      snowNode = sg;
     },
-    setAmbient(night, rain) {
+    setAmbient(night, rain, snow) {
       if (!ac || !wind) return;
-      const t = ac.currentTime;
-      wind.g.gain.setTargetAtTime(0.07 + night * 0.12, t, 1);
+      const t = ac.currentTime; snow = snow || 0;
+      // falling snow muffles the world: the wind loses some of its top end and a quiet hiss
+      // fills the gap. Footsteps get their own volume cut in game.js.
+      wind.g.gain.setTargetAtTime((0.07 + night * 0.12) * (1 - snow * 0.25), t, 1);
+      wind.f.frequency.setTargetAtTime(360 - snow * 130, t, 1);
       if (droneNodes) droneNodes.forEach((n, i) => n.gain.setTargetAtTime((0.025 + night * 0.06) / (i + 1), t, 2));
       if (rainNode) rainNode.gain.setTargetAtTime(rain * 0.12, t, 1.5);
+      if (snowNode) snowNode.gain.setTargetAtTime(snow * 0.045, t, 1.8);
     },
     engine(on, rpm, vol) {
       if (!ac) return;

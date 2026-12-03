@@ -1031,7 +1031,8 @@
         const alive = S.zombies.reduce((a, z) => a + (!z.dead && z.horde ? 1 : 0), 0);
         els.nightw.classList.remove('hidden'); els.nightw.textContent = 'NIGHT \u00b7 ' + (H.left + alive) + ' LEFT';
       } else { els.nightw.classList.add('hidden'); }
-      els.wx.textContent = S.weather.rain > 0.7 ? 'Storm' : (S.weather.rain > 0.15 ? 'Rain' : (DSZ.Render.daylight(S.hour) < 0.3 ? 'Night' : 'Clear'));
+      const snow = S.weather.snow || 0;
+      els.wx.textContent = snow > 0.65 ? 'Blizzard' : (snow > 0.15 ? 'Snow' : (S.weather.rain > 0.7 ? 'Storm' : (S.weather.rain > 0.15 ? 'Rain' : (DSZ.Render.daylight(S.hour) < 0.3 ? 'Night' : 'Clear'))));
       drawMini();
       renderDogHud(S);
       const sig = S.toasts.map(t => t.text + t.kind).join('|'); if (sig !== toastSig) { toastSig = sig; els.toasts.innerHTML = S.toasts.map(t => '<div class="toast ' + t.kind + '">' + t.text + '</div>').join(''); }

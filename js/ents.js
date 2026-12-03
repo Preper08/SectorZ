@@ -287,9 +287,29 @@
         if (inCone) { playerLos = playerVisible(z, p); sees = playerLos; }
       }
       if (p.driving && dist < 9 && !p.driving.dead && !sees) { if (playerLos === undefined) playerLos = playerVisible(z, p); sees = playerLos; }
-      if (sees) { if (z.state !== 'chase') { z.state = 'chase'; A.play(Math.random() < 0.3 ? 'scream' : 'groan', z.x, z.y, 0.9); } z.lostT = 0; z.tx = p.x; z.ty = p.y; z.sleeper = false; }
+      if (sees) { if (z.state !== 'chase') { z.state = 'chase'; A.play(Math.random() < 0.3 ? 'scream' : 'groan', z.x, z.y, 0.9); } z.lostT = 0; z.tx = p.x; z.ty = p.y; z.sleeper = false; z.trackTarget = null; }
       else if (z.state === 'chase') { z.lostT += dt; if (z.lostT > (z.horde ? 600 : 7)) { z.state = 'investigate'; z.alert = 5; } }
       if (z.alert > 0) { z.alert -= dt; if (z.alert <= 0 && z.state === 'investigate') z.state = 'idle'; }
+      // --- footprints in snow
+      // Quiet steps hide you from the ears, but a fresh trail is something a wandering
+      // zombie can cross and follow. It picks one nearby print, walks to it, then can find
+      // the next one on the same trail. This only applies outdoors, where the snow lies.
+      if (!sees && z.state !== 'chase' && S.tracks && S.tracks.length && (S.snowCover || 0) > 0.12 && (!z.trackTarget || z.state === 'idle')) {
+        z.trackScan = (z.trackScan || 0) - dt;
+        if (z.trackScan <= 0) {
+          z.trackScan = 0.9 + Math.random() * 1.6;
+          let best = null, bd = 7;
+          for (const tr of S.tracks) {
+            if (tr === z.trackTarget || tr.ttl < 10) continue;
+            const d = Math.hypot(tr.x - z.x, tr.y - z.y);
+            if (d < bd) { bd = d; best = tr; }
+          }
+          if (best && W.los(z.x, z.y, best.x, best.y)) {
+            z.state = 'investigate'; z.tx = best.x; z.ty = best.y;
+            z.alert = 8; z.trackTarget = best; z.sleeper = false;
+          }
+        }
+      }
       z.groan -= dt; if (z.groan <= 0) { z.groan = (z.state === 'chase' ? 4 : 11) + Math.random() * 10; if (dist < 24) A.play('groan', z.x, z.y, z.state === 'chase' ? 0.8 : 0.45); }
       // --- decide movement
       let mx = 0, my = 0, spd = 0, bashTarget = null;

@@ -245,6 +245,9 @@
     }
     if (chunks.size > 110) { let n = chunks.size - 90; for (const k of chunks.keys()) { chunks.delete(k); if (--n <= 0) break; } }
     R.stats.chunks = drawn;
+    // ---- snow cover and the prints left on it
+    drawSnowGround(S, tx0, ty0, tx1, ty1);
+    drawTracks(S, tx0, ty0, tx1, ty1);
     // ---- decals (blood, scorch, skid)
     for (const d of S.decals) {
       if (d.x < tx0 - 2 || d.x > tx1 + 2 || d.y < ty0 - 2 || d.y > ty1 + 2) continue;
@@ -1279,10 +1282,12 @@
   }
   function drawLighting(S, amb, dl, pb, tx0, ty0, tx1, ty1) {
     R.stats.lights = 0;
-    const p = S.player, rain = S.weather.rain, flash = S.weather.flash || 0;
+    const p = S.player, rain = S.weather.rain, snow = S.weather.snow || 0, flash = S.weather.flash || 0;
     lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalCompositeOperation = 'source-over'; lctx.globalAlpha = 1;
-    const k = 1 - rain * 0.22, fl = flash * 120;
-    lctx.fillStyle = 'rgb(' + Math.min(255, amb[0] * k + fl | 0) + ',' + Math.min(255, amb[1] * k + fl | 0) + ',' + Math.min(255, amb[2] * k + fl * 1.1 | 0) + ')'; lctx.fillRect(0, 0, LW, LH);
+    // rain darkens the ambient, while snow scatters light back and makes the night read a
+    // little brighter and bluer. Lightning still owns the brightest flash.
+    const k = 1 - rain * 0.22 + snow * 0.08, fl = flash * 120;
+    lctx.fillStyle = 'rgb(' + Math.min(255, amb[0] * k + fl + snow * 8 | 0) + ',' + Math.min(255, amb[1] * k + fl + snow * 11 | 0) + ',' + Math.min(255, amb[2] * k + fl * 1.1 + snow * 15 | 0) + ')'; lctx.fillRect(0, 0, LW, LH);
     // interior ambient: buildings are darker inside than the street
     const ls = DSZ.settings.lightRes;
     const indoor = [Math.min(amb[0], 70 + amb[0] * 0.18), Math.min(amb[1], 66 + amb[1] * 0.18), Math.min(amb[2], 76 + amb[2] * 0.2)];
@@ -1348,7 +1353,7 @@
     if (S.muzzle > 0) castLight(p.x + Math.cos(p.aimAng) * 0.8, p.y + Math.sin(p.aimAng) * 0.8, 6.5, [255, 210, 130], S.muzzle * 1.6, null, null, 32, 1, true);
     // ---- vision mask (outside the player's line of sight is dark)
     const vr = 26, nR = 150, visionRays = cachedFan(p, p.x, p.y, vr, 0, Math.PI * 2, nR + 1);
-    const vis = 0.5 + night * 0.28 + (S.weather.rain * 0.04);
+    const vis = 0.5 + night * 0.28 + (S.weather.rain * 0.04) + snow * 0.075;
     lctx.globalCompositeOperation = 'source-over'; lctx.globalAlpha = 1;
     lctx.fillStyle = 'rgba(2,3,8,' + vis + ')'; lctx.beginPath(); lctx.rect(-4, -4, LW + 8, LH + 8);
     const eye = pb ? 0.0 : 0.0;
@@ -1384,6 +1389,40 @@
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 
+  // Snow is a per-frame overlay instead of being baked into ground chunks: cover changes every
+  // second, while chunks are shared by the whole town. Only outdoor tiles are painted, so a
+  // cutaway house keeps its own floor rather than looking snowed-in. Patches thin out as the
+  // cover melts, which reads better than a uniform sheet fading to nothing.
+  function drawSnowGround(S, tx0, ty0, tx1, ty1) {
+    const cover = S.snowCover || 0;
+    if (cover < 0.015) return;
+    ctx.fillStyle = 'rgba(225,235,246,' + (cover * 0.72).toFixed(3) + ')';
+    ctx.beginPath();
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const i = ty * C.W + tx;
+      if (W.room[i]) continue;                                  // building floor
+      if (cover < 0.98 && U.hash2(tx, ty, 71) > cover) continue; // patchy while melting
+      const sx = (tx - ty) * 32, sy = (tx + ty) * 16;
+      ctx.moveTo(sx, sy - 16.2); ctx.lineTo(sx + 32.2, sy); ctx.lineTo(sx, sy + 16.2); ctx.lineTo(sx - 32.2, sy);
+    }
+    ctx.fill();
+  }
+  // A footprint is one compressed ellipse in world direction, projected to the isometric
+  // ground plane. They sit on top of the snow cover and fade out when the trail gets old.
+  function drawTracks(S, tx0, ty0, tx1, ty1) {
+    if (!S.tracks || !S.tracks.length) return;
+    for (const t of S.tracks) {
+      if (t.x < tx0 - 2 || t.x > tx1 + 2 || t.y < ty0 - 2 || t.y > ty1 + 2) continue;
+      const i = iso(t.x, t.y);
+      const dx = Math.cos(t.ang), dy = Math.sin(t.ang);
+      const sa = Math.atan2((dx + dy) * 16, (dx - dy) * 32);
+      ctx.save(); ctx.translate(i[0], i[1]); ctx.rotate(sa);
+      ctx.fillStyle = 'rgba(78,94,118,' + (0.42 * Math.min(1, t.ttl / 25)).toFixed(3) + ')';
+      ctx.beginPath(); ctx.ellipse(0, 0, 4.8, 2.2, 0, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+  }
+
   // ---------------------------------------------------------------- post
   function drawPost(S, dl, insideB) {
     const VW = R.VW, VH = R.VH, p = S.player;
@@ -1401,6 +1440,26 @@
         ctx.moveTo(px, py); ctx.lineTo(px - 5, py + 14);
       }
       ctx.stroke();
+    }
+    // snow: slower, larger flakes than rain, drifting with the wind. Like rain, none of it
+    // falls inside a building or over an opaque roof.
+    const snow = S.weather.snow || 0;
+    if (snow > 0.05 && !insideB) {
+      const n = (50 + snow * 220) | 0;
+      const izx = 1 / zsx(), izy = 1 / zsy();
+      ctx.fillStyle = 'rgba(238,245,252,' + (0.35 + snow * 0.32).toFixed(3) + ')';
+      for (let i = 0; i < n; i++) {
+        const px = ((i * 83.31 + T * (20 + (i % 5) * 7) + Math.sin(T * 0.6 + i) * 14) % (VW + 100)) - 20;
+        const py = ((i * 61.73 + T * (70 + (i % 7) * 16)) % (VH + 80)) - 20;
+        const rt = roofTileAt((px - VW / 2) * izx + camIx, (py - VH / 2) * izy + camIy);
+        const b = W.inb(rt[0], rt[1]) && W.blds[W.room[rt[1] * C.W + rt[0]]];
+        if (b && b.roofA > 0.5) continue;
+        const sz = 1.1 + (i % 4) * 0.55;
+        ctx.fillRect(px, py, sz, sz);
+      }
+      // a faint cold haze, strongest in a blizzard
+      ctx.fillStyle = 'rgba(210,223,238,' + (snow * 0.045).toFixed(3) + ')';
+      ctx.fillRect(0, 0, VW, VH);
     }
     // vignette is applied inside the lightmap (see drawLighting)
     // low-health / bleeding tint

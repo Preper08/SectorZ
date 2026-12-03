@@ -15,8 +15,8 @@
     DSZ.Gen.generate(seed);
     const Gn = DSZ.Gen;
     const S = Game.S = {
-      seed, time: 0, hour: C.START_HOUR, day: 1, difficulty: difficulty, cam: { x: 0, y: 0, zoom: 1, tz: 1, shake: 0 }, player: null, zombies: [], cars: [], drops: [], particles: [], decals: [], bullets: [], glowLights: [], noiseEvents: [],
-      weather: { rain: 0, target: 0, t: 60 + Math.random() * 60, flash: 0, thunder: 0, lt: 30 }, stats: { kills: 0, distance: 0, looted: 0, built: 0 }, muzzle: 0, focus: null, build: { active: false, def: null, tile: null, ok: false, rot: 0, tab: 'Walls', itemId: null },
+      seed, time: 0, hour: C.START_HOUR, day: 1, difficulty: difficulty, cam: { x: 0, y: 0, zoom: 1, tz: 1, shake: 0 }, player: null, zombies: [], cars: [], drops: [], particles: [], decals: [], tracks: [], snowCover: 0, bullets: [], glowLights: [], noiseEvents: [],
+      weather: { rain: 0, target: 0, snow: 0, targetSnow: 0, t: 60 + Math.random() * 60, flash: 0, thunder: 0, lt: 30 }, stats: { kills: 0, distance: 0, looted: 0, built: 0 }, muzzle: 0, focus: null, build: { active: false, def: null, tile: null, ok: false, rot: 0, tab: 'Walls', itemId: null },
       carInput: { thr: 0, str: 0, hand: false }, toasts: [], state: 'play', search: null, prying: null, sleeping: null, spawnT: 20, saveT: 60, cinema: 0, paused: false, mouse: { wx: 0, wy: 0 },
       horde: { night: 0, active: false, announced: false, surgeT: 0, spawned: 0, left: 0, nights: 0 }
     };
@@ -482,6 +482,8 @@
     const p = S.player, P = p.inv, ui = DSZ.UI;
     p.flash = Math.max(0, p.flash - dt * 4); p.hurt = Math.max(0, p.hurt - dt); p.muzzle = Math.max(0, p.muzzle - dt);
     S.muzzle = Math.max(0, S.muzzle - dt);
+    // Falling snow absorbs sound, so footsteps carry less and the zombies hear less of them.
+    const snowQuiet = Math.max(S.weather.snow || 0, (S.snowCover || 0) * 0.5);
     // aim
     const mw = DSZ.Render.screenToWorld(In.mouse.x, In.mouse.y); S.mouse.wx = mw[0]; S.mouse.wy = mw[1];
     if (!p.driving) { p.aimAng = Math.atan2(mw[1] - p.y, mw[0] - p.x); const da = U.angDiff(p.ang, p.aimAng); p.ang += da * Math.min(1, dt * 18); }
@@ -569,8 +571,8 @@
         const vt = findVaultable(p.x, p.y, p.vx, p.vy);
         if (vt) {
           p.vaultT = 0.45; p.vaultCd = 0.6; p.vaultX = vt[0]; p.vaultY = vt[1];
-          A.play('step', p.x, p.y, 0.5, 12);
-          E.noise(S, p.x, p.y, 3);
+          A.play('step', p.x, p.y, 0.5 * (1 - 0.4 * snowQuiet), 12);
+          E.noise(S, p.x, p.y, 3 * (1 - 0.4 * snowQuiet));
         }
       }
       p.x = r.x; p.y = r.y; E.pushFromCars(S, p, 0.27); S.stats.distance += sp * dt / 1000;
@@ -644,7 +646,7 @@
     // infection: fever saps stamina recovery; severe cases also burn it faster while running
     if (p.running && p.moving) p.stamina = Math.max(0, p.stamina - 13 * dt * (p.infection > 60 ? 1.3 : 1));
     else { let rg = p.moving ? 6 : 14; if (p.infection > 60) rg *= 0.25; else if (p.infection > 30) rg *= 0.5; else if (p.infection > 0) rg *= 0.75; p.stamina = Math.min(100, p.stamina + rg * dt); }
-    if (p.moving) { p.stepT -= dt * sp / 2.4; if (p.stepT <= 0) { p.stepT = 1; const shoe = P.equip.feet ? I[P.equip.feet.id] : null; const base = shoe && shoe.quiet !== undefined ? shoe.quiet : 4; const nz = p.running ? 9 : (p.sneak ? 1.2 : (p.crouch ? Math.min(2.2, base * 0.55) : base)); A.play(p.running ? 'stepRun' : 'step', p.x, p.y, p.sneak ? 0.3 : (p.crouch ? 0.4 : 0.6), 20); E.noise(S, p.x, p.y, nz); } }
+    if (p.moving) { p.stepT -= dt * sp / 2.4; if (p.stepT <= 0) { p.stepT = 1; const shoe = P.equip.feet ? I[P.equip.feet.id] : null; const base = shoe && shoe.quiet !== undefined ? shoe.quiet : 4; const nz = p.running ? 9 : (p.sneak ? 1.2 : (p.crouch ? Math.min(2.2, base * 0.55) : base)); addTrack(S, p); A.play(p.running ? 'stepRun' : 'step', p.x, p.y, (p.sneak ? 0.3 : (p.crouch ? 0.4 : 0.6)) * (1 - 0.4 * snowQuiet), 20); E.noise(S, p.x, p.y, nz * (1 - 0.4 * snowQuiet)); } }
     p.ph += sp * dt * 5.3;
     // ---- pose
     const gun = p.heldDef && p.heldDef.type === 'gun', mel = p.heldDef && p.heldDef.type === 'melee';
@@ -813,10 +815,12 @@
   };
 
   // ---------------------------------------------------------------- survival stats, world systems
-  // Thermal comfort is derived from daylight, weather, clothing `warm` stats, nearby lit fires
-  // and whether the player is under a roof. Clothing slowly soaks in rain and loses part of its
-  // warmth until it dries by a fire or indoors. Cold below `need - 4` drains health in
-  // updateSurvival, so a warmth deficit costs something instead of only changing the HUD label.
+  // Thermal comfort is derived from daylight, weather (rain or snow), clothing `warm` stats,
+  // nearby lit fires and whether the player is under a roof. Clothing slowly soaks in rain or
+  // melting snow and loses part of its warmth until it dries by a fire or indoors. Cold below
+  // `need - 4` drains health in updateSurvival, so a warmth deficit costs something instead of
+  // only changing the HUD label. Snow is drier than rain, so it wets clothing more slowly, but
+  // it adds its own chill on top of the night.
   function clothingWarmth(P) {
     let w = 0;
     for (const slot of ['head', 'body', 'vest', 'legs', 'feet']) {
@@ -847,22 +851,26 @@
   function updateThermal(S, dt) {
     const p = S.player;
     if (DSZ.settings.godmode) { p.thermal = ''; p.warmth = 0; p.warmNeed = 0; p.wet = 0; p.fireHeat = 0; p.shelter = false; return; }
-    const rain = S.weather.rain;
-    const sheltered = W.insideBuilding(p.x, p.y) || !!p.driving; // a roof or a car keeps the rain off
+    const rain = S.weather.rain, snow = S.weather.snow || 0;
+    const sheltered = W.insideBuilding(p.x, p.y) || !!p.driving; // a roof or a car keeps the weather off
     const fire = fireWarmth(S);
 
-    // Soak and dry the clothing. A rain coat blocks most of the rain, a fire dries quickly,
-    // any roof dries slowly, and clear weather dries on its own.
+    // Soak and dry the clothing. A rain coat blocks most of the rain and snow, a fire dries
+    // quickly, any roof dries slowly, and clear weather dries on its own. Snow wets at roughly
+    // half the rate of rain: it does not soak through cloth the way a downpour does.
     const body = p.inv.equip.body, bd = body && I[body.id];
     const rainproof = (bd && bd.rain) || 0;
     let wet = p.wet || 0;
     if (fire > 0) wet -= dt * 0.08;
     else if (sheltered) wet -= dt * 0.03;
+    else if (snow > 0.05 && snow >= rain) wet += dt * 0.012 * snow * (1 - rainproof);
     else if (rain > 0.05) wet += dt * 0.025 * rain * (1 - rainproof);
     else wet -= dt * 0.015;
     p.wet = U.clamp(wet, 0, 1);
 
-    const need = 20 * (1 - DSZ.Render.daylight(S.hour) + (sheltered ? 0 : rain)); // rain only chills you while exposed
+    // Snow chills less than rain when both are exposed, but unlike rain it keeps biting after
+    // dark without needing a storm. Only the exposed part counts: a roof or a car blocks it.
+    const need = 20 * (1 - DSZ.Render.daylight(S.hour)) + (sheltered ? 0 : rain * 20 + snow * 12);
     const cloth = clothingWarmth(p.inv) * (1 - 0.5 * p.wet); // soaked cloth insulates about half as well
     p.warmth = cloth + fire + (sheltered ? 4 : 0);
     p.warmNeed = need; p.fireHeat = fire; p.shelter = sheltered;
@@ -880,9 +888,9 @@
       p.food = Math.max(0, p.food - 0.042 * dt * sleepMul * needs * (p.running ? 1.5 : 1)); p.water = Math.max(0, p.water - 0.066 * dt * sleepMul * needs * (p.running ? 1.6 : 1) * (p.infection > 30 ? 1.15 : 1)); p.energy = Math.max(0, p.energy - 0.012 * dt * (S.sleeping ? 0 : 1));
       let dmg = 0; if (p.food <= 0) dmg += 0.25; if (p.water <= 0) dmg += 0.4; if (p.energy <= 0) dmg += 0.1; if (p.bleed > 0) { dmg += 0.55 * p.bleed; p.bleed = Math.max(0, p.bleed - 0.012 * dt); if (Math.random() < dt * 1.2) E.blood(S, p.x, p.y, Math.random() * 6.28, 1, 0.1); }
       if (p.infection > 0) { p.infection = Math.min(100, p.infection + 0.07 * inf * dt); if (p.infection > 45) dmg += (p.infection - 45) * 0.01; if (p.infection >= 100) { Game.die(S, 'infection'); return; } }
-      // Cold (hypothermia) now costs health: low daylight/rain with insufficient warm clothing
-      // actually drains the player, instead of staying a pure HUD warning. The damage scales
-      // with the warmth deficit, so better clothing (higher warm) means less cold damage.
+      // Cold (hypothermia) now costs health: low daylight, rain or snow with insufficient warm
+      // clothing actually drains the player, instead of staying a pure HUD warning. The damage
+      // scales with the warmth deficit, so better clothing (higher warm) means less cold damage.
       const coldDef = p.thermal === 'cold' ? Math.max(0, (p.warmNeed || 0) - 4 - (p.warmth || 0)) : 0;
       if (coldDef > 0) dmg += 0.035 * (coldDef / Math.max(1, (p.warmNeed || 20) - 4));
       if (dmg > 0) { p.hp -= dmg * dt; if (p.hp <= 0) { Game.die(S, p.water <= 0 ? 'thirst' : (p.food <= 0 ? 'hunger' : (p.bleed > 0 ? 'bleeding' : 'infection'))); return; } }
@@ -1027,14 +1035,72 @@
     }
   }
 
+  // Weather is one front at a time, not independent dials: a roll picks clear, rain, a storm
+  // or a snow squall. Snow is a cold front rather than a whole season, so it can arrive on any
+  // day; it is more likely after dark, when the temperature drops. This keeps rain and snow
+  // from fighting over the same sky while still letting either one surprise a run.
+  function rollWeather(S) {
+    const night = 1 - DSZ.Render.daylight(S.hour);
+    const snowChance = 0.10 + night * 0.14;
+    const w = S.weather, r = Math.random();
+    if (r < snowChance) {
+      w.target = 0; w.targetSnow = 0.55 + Math.random() * 0.45; w.t = 120 + Math.random() * 150;
+    } else if (r < snowChance + 0.18) {
+      w.target = 1; w.targetSnow = 0; w.t = 90 + Math.random() * 150;
+    } else if (r < snowChance + 0.34) {
+      w.target = 0.45; w.targetSnow = 0; w.t = 90 + Math.random() * 180;
+    } else {
+      w.target = 0; w.targetSnow = 0; w.t = 90 + Math.random() * 180;
+    }
+  }
+  // Snow settles everywhere outdoors. Building floors are skipped by the renderer, so the
+  // cover can be a single global number instead of per-tile bookkeeping. Rain melts it quickly;
+  // a clear day melts it slowly, and a clear night barely at all.
+  function updateSnowCover(S, dt) {
+    const w = S.weather;
+    let cover = S.snowCover || 0;
+    if (w.snow > 0.06) cover += dt * 0.022 * w.snow;
+    else if (w.rain > 0.1) cover -= dt * 0.012 * w.rain;
+    else cover -= dt * (0.0015 + 0.0025 * DSZ.Render.daylight(S.hour));
+    S.snowCover = U.clamp(cover, 0, 1);
+  }
+  // Footprints are only worth leaving when there is snow on the ground. Each step drops one
+  // boot mark, alternating left/right, and the marks fade faster while it is still snowing.
+  // Zombies can smell/follow this trail (js/ents.js), which is the cost of moving quietly.
+  function addTrack(S, p) {
+    const cover = S.snowCover || 0;
+    if (cover < 0.12 || p.driving || W.insideBuilding(p.x, p.y)) return;
+    const side = (p.trackSide = -(p.trackSide || 1));
+    const a = (Math.abs(p.vx) + Math.abs(p.vy) > 0.01) ? Math.atan2(p.vy, p.vx) : p.ang;
+    const off = 0.16 * side;
+    S.tracks.push({
+      x: p.x + Math.cos(a + Math.PI / 2) * off,
+      y: p.y + Math.sin(a + Math.PI / 2) * off,
+      ang: a, ttl: 70 + cover * 35, max: 105
+    });
+    if (S.tracks.length > 220) S.tracks.shift();
+  }
+  function updateTracks(S, dt) {
+    if (!S.tracks || !S.tracks.length) return;
+    const fill = 1 + (S.weather.snow || 0) * 2;
+    for (let i = S.tracks.length - 1; i >= 0; i--) {
+      const t = S.tracks[i];
+      t.ttl -= dt * fill;
+      if (t.ttl <= 0) S.tracks.splice(i, 1);
+    }
+  }
   function updateWorld(S, dt) {
     const w = S.weather;    S.time += dt; S.hour += dt * 24 / C.DAY_LEN * (S.sleeping ? 1 : 1); if (S.hour >= 24) { S.hour -= 24; S.day++; Game.toast(S, 'Day ' + S.day); }
-    w.t -= dt; if (w.t <= 0) { w.t = 90 + Math.random() * 180; w.target = U.weighted(Math.random, [[0, 5], [0.45, 2], [1, 2]]); }
+    w.t -= dt; if (w.t <= 0) rollWeather(S);
     w.rain += (w.target - w.rain) * Math.min(1, dt * 0.2);
+    w.snow += (w.targetSnow - w.snow) * Math.min(1, dt * 0.2);
     w.flash = Math.max(0, w.flash - dt * 2.2);
     if (w.rain > 0.7) { w.lt -= dt; if (w.lt <= 0) { w.lt = 12 + Math.random() * 30; w.flash = 1; w.thunder = 0.4 + Math.random() * 1.5; } }
     if (w.thunder > 0) { w.thunder -= dt; if (w.thunder <= 0) { A.play('explosion', S.player.x, S.player.y, 0.5, 400); } }
-    const night = 1 - DSZ.Render.daylight(S.hour); A.setAmbient(night, w.rain);
+    if (w.snow > 0.15 && !(w.snowWas > 0.15)) Game.toast(S, 'Snow begins to fall.');
+    w.snowWas = w.snow;
+    updateSnowCover(S, dt); updateTracks(S, dt);
+    const night = 1 - DSZ.Render.daylight(S.hour); A.setAmbient(night, w.rain, w.snow);
     A.setListener(S.player.x, S.player.y);
     updateHorde(S, dt, night);
     arcTick(S, dt);
@@ -1066,6 +1132,8 @@
     p.energy = Math.min(100, p.energy + 14 * dt); p.hp = Math.min(100, p.hp + 3 * dt * (p.food > 20 && p.water > 20 ? 1 : 0));
     p.crouch = false; p.sneak = false; p.pose.crouch = false; // standing up resets the crouch and sneak toggles
     S.weather.rain += (S.weather.target - S.weather.rain) * Math.min(1, dt * 2);
+    S.weather.snow += (S.weather.targetSnow - S.weather.snow) * Math.min(1, dt * 2);
+    updateSnowCover(S, dt); updateTracks(S, dt);
     for (const z of S.zombies) if (!z.dead && z.state === 'chase' && Math.hypot(z.x - p.x, z.y - p.y) < 14) { S.sleeping = null; Game.toast(S, 'Something woke you up!', 'bad'); return; }
     if (p.energy >= 100 || s.t > 8) { S.sleeping = null; Game.toast(S, 'You wake up refreshed.'); }
   }
@@ -1136,7 +1204,7 @@
     const p = S.player;
     return {
       horde: { active: S.horde.active, night: S.horde.night, announced: S.horde.announced, surgeT: S.horde.surgeT, spawned: S.horde.spawned, left: S.horde.left, nights: S.horde.nights, killed: S.horde.killed || 0 },
-      v: 1, seed: S.seed, hour: S.hour, day: S.day, difficulty: S.difficulty || 'normal', stats: S.stats, weather: { rain: S.weather.rain, target: S.weather.target },
+      v: 1, seed: S.seed, hour: S.hour, day: S.day, difficulty: S.difficulty || 'normal', stats: S.stats, weather: { rain: S.weather.rain, target: S.weather.target, snow: S.weather.snow || 0, targetSnow: S.weather.targetSnow || 0 }, snowCover: S.snowCover || 0,
       player: { x: p.x, y: p.y, hp: p.hp, food: p.food, water: p.water, stamina: p.stamina, energy: p.energy, infection: p.infection, bleed: p.bleed, broken: p.broken, inv: p.inv, lightOn: p.lightOn, appearance: p.appearance, wet: p.wet || 0 },
       dog: S.dog ? { x: S.dog.x, y: S.dog.y, ang: S.dog.ang, name: S.dog.name, bond: S.dog.bond, unfed: S.dog.unfed, stay: !!S.dog.stay } : null,
       mods, base, removed: W.removed, drops: S.drops, cars: S.cars.map(c => ({ x: c.x, y: c.y, ang: c.ang, state: c.state, hp: c.hp, fuel: c.fuel, drivable: c.drivable, dead: c.dead, grid: c.grid, kind: c.kind, color: c.color, lightsOn: c.lightsOn, sirenOn: c.sirenOn }))
@@ -1174,7 +1242,10 @@
   Game.readSave = () => { try { return JSON.parse(localStorage.getItem('dsz_save')); } catch (e) { return null; } };
   Game.deleteSave = () => { try { localStorage.removeItem('dsz_save'); } catch (e) { /* */ } };
   Game.applySave = function (S, d) {
-    const p = S.player; S.hour = d.hour; S.day = d.day; Object.assign(S.stats, d.stats); S.weather.rain = d.weather.rain; S.weather.target = d.weather.target;
+    const p = S.player; S.hour = d.hour; S.day = d.day; Object.assign(S.stats, d.stats);
+    S.weather.rain = d.weather.rain; S.weather.target = d.weather.target;
+    S.weather.snow = d.weather.snow || 0; S.weather.targetSnow = d.weather.targetSnow || 0;
+    S.snowCover = d.snowCover || 0;
     // keep the running difficulty in sync with the save (a save always wins over the menu)
     const dk = DSZ.DIFF_KEYS.indexOf(d.difficulty) >= 0 ? d.difficulty : 'normal';
     S.difficulty = dk; DSZ.DIFFCUR = DSZ.DIFF[dk];
