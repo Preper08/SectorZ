@@ -1031,8 +1031,10 @@
         const alive = S.zombies.reduce((a, z) => a + (!z.dead && z.horde ? 1 : 0), 0);
         els.nightw.classList.remove('hidden'); els.nightw.textContent = 'NIGHT \u00b7 ' + (H.left + alive) + ' LEFT';
       } else { els.nightw.classList.add('hidden'); }
-      const snow = S.weather.snow || 0, rain = S.weather.rain || 0;
-      const wx = snow > 0.65 ? 'Blizzard' : (snow > 0.15 ? 'Snow' : (rain > 0.7 ? 'Storm' : (rain > 0.15 ? 'Rain' : (S.weather.front === 'overcast' ? 'Overcast' : (DSZ.Render.daylight(S.hour) < 0.3 ? 'Night' : 'Clear')))));
+      const snow = S.weather.snow || 0, rain = S.weather.rain || 0, front = S.weather.front;
+      // Use a low precipitation threshold so a building or fading front still reads as overcast
+      // instead of flipping to "Clear" for a few seconds while the drops are still light.
+      const wx = snow > 0.6 ? 'Blizzard' : (snow > 0.05 ? 'Snow' : (rain > 0.7 ? 'Storm' : (rain > 0.05 ? 'Rain' : ((front === 'overcast' || front === 'rain' || front === 'storm' || front === 'snow') ? 'Overcast' : (DSZ.Render.daylight(S.hour) < 0.3 ? 'Night' : 'Clear')))));
       // the temperature is what makes the front machine legible: rain turns to snow when it
       // crosses freezing, and the number explains why
       els.wx.textContent = wx + ' \u00b7 ' + Math.round(S.weather.temp || 0) + '\u00b0C';
