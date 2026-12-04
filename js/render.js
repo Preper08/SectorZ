@@ -998,14 +998,31 @@
       hl(P0(TOT * 0.05, -0.6)[0], P0(TOT * 0.05, -0.6)[1], P0(TOT * 0.5, -0.6)[0], P0(TOT * 0.5, -0.6)[1], 0.7);
     } },
     crowbar: { len: 0.62, th: 2.8, draw: W => {
-      const { segT, P0, seg, hl, TOT, col } = W;
-      segT(TOT * -0.06, TOT * 0.7, 0, 0, 2.8, col); // shaft
-      segT(TOT * 0.7, TOT * 0.98, 0, -0.3, 2.6, col);
-      const e1 = P0(TOT * 0.98, -0.3), e2 = P0(TOT * 0.9, -3.4), e3 = P0(TOT * 0.82, -4.4);
-      seg(e1[0], e1[1], e2[0], e2[1], 2.6, col); // hook bend
-      seg(e2[0], e2[1], e3[0], e3[1], 2.5, col);
-      segT(TOT * -0.06, TOT * -0.03, 0, 1.8, 3, col); // chisel end
-      hl(P0(TOT * 0.05, -0.8)[0], P0(TOT * 0.05, -0.8)[1], P0(TOT * 0.68, -0.8)[0], P0(TOT * 0.68, -0.8)[1], 0.8);
+      const { segT, P0, seg, hl, ctx, TOT, col } = W;
+      // Straight shaft; the far end sweeps up into an open two-pronged claw, and the grip end
+      // carries a blunt, slightly flared chisel. The wide V between the prongs is what makes the
+      // silhouette read as a crowbar rather than a bent pipe, so the tips fan well apart instead
+      // of meeting in a tight loop.
+      segT(TOT * -0.06, TOT * 0.70, 0, 0, 3.0, col);
+      // neck: a short three-step curve so the bend looks forged, not folded
+      const n0 = P0(TOT * 0.70, 0), n1 = P0(TOT * 0.78, -1.3), n2 = P0(TOT * 0.84, -2.4);
+      const base = P0(TOT * 0.88, -3.1);
+      seg(n0[0], n0[1], n1[0], n1[1], 2.9, col);
+      seg(n1[0], n1[1], n2[0], n2[1], 2.7, col);
+      seg(n2[0], n2[1], base[0], base[1], 2.6, col);
+      // two prongs fan out from the base, leaving a real notch between them
+      const aMid = P0(TOT * 0.78, -4.5), aTip = P0(TOT * 0.73, -5.9);
+      const bMid = P0(TOT * 0.94, -4.3), bTip = P0(TOT * 0.99, -5.4);
+      seg(base[0], base[1], aMid[0], aMid[1], 2.2, col);
+      seg(aMid[0], aMid[1], aTip[0], aTip[1], 2.0, col);
+      seg(base[0], base[1], bMid[0], bMid[1], 2.2, col);
+      seg(bMid[0], bMid[1], bTip[0], bTip[1], 2.0, col);
+      // flat, slightly flared chisel at the hand end
+      const c0 = P0(TOT * -0.02, -1.8), c1 = P0(TOT * -0.02, 1.8), c2 = P0(TOT * -0.16, 2.0), c3 = P0(TOT * -0.16, -2.0);
+      ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.lineTo(c2[0], c2[1]); ctx.lineTo(c3[0], c3[1]); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      hl(P0(TOT * 0.04, -0.9)[0], P0(TOT * 0.04, -0.9)[1], P0(TOT * 0.66, -0.9)[0], P0(TOT * 0.66, -0.9)[1], 0.8);
     } },
     pipe: { len: 0.62, th: 2.8, draw: W => {
       const { segT, P0, hl, TOT, col } = W;

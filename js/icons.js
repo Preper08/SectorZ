@@ -15,7 +15,21 @@
 
   const draw = {
     bat: (x, c) => { x.lineCap = 'round'; capsule(x, 14, 52, 50, 14, 5, c); capsule(x, 36, 28, 52, 12, 9, c); capsule(x, 12, 54, 18, 48, 6, '#222'); },
-    crowbar: (x, c) => { capsule(x, 14, 52, 46, 18, 4.5, c); capsule(x, 46, 18, 54, 26, 4.5, c); capsule(x, 14, 52, 11, 55, 6, c); },
+    // Wrecking bar: straight shaft, a flat chisel at the grip end and the classic forked claw
+    // bent over the far end. The two prongs leave a real V-gap instead of reading as one bent rod.
+    crowbar: (x, c) => {
+      capsule(x, 15, 51, 44, 21, 4.4, c);          // slender straight shaft
+      capsule(x, 44, 21, 51, 14, 4.2, c);          // neck curving up
+      capsule(x, 51, 14, 56, 17, 3.6, c);          // bend over the top
+      capsule(x, 56, 17, 62, 24, 2.2, c);          // outer claw prong
+      capsule(x, 56, 17, 52, 26, 2.2, c);          // inner claw prong, clear V-gap between them
+      // flat chisel: a wedge flaring past the grip end instead of a rounded knob
+      poly(x, [[16.6, 52.5], [12.4, 59.7], [6.4, 53.9], [13.4, 49.5]], shade(c, 1.1));
+      x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 1.1;
+      x.beginPath(); x.moveTo(8.4, 54.2); x.lineTo(12.2, 58.6); x.stroke(); // bright chisel edge
+      x.strokeStyle = 'rgba(255,255,255,0.3)'; x.lineWidth = 1.2;
+      x.beginPath(); x.moveTo(19, 47); x.lineTo(42, 23); x.stroke(); // worn steel highlight
+    },
     knife: (x, c) => { poly(x, [[28, 40], [50, 12], [53, 15], [36, 46]], grad(x, 28, 40, 53, 15, '#c8ccd0', 1.2, 0.7)); capsule(x, 26, 44, 14, 56, 6, '#3a2a1e'); x.fillStyle = '#888'; x.fillRect(24, 40, 8, 3); },
     machete: (x, c) => { poly(x, [[22, 44], [52, 8], [58, 16], [34, 50]], grad(x, 22, 44, 58, 16, '#b0b6ba', 1.2, 0.65)); capsule(x, 20, 48, 10, 58, 6, '#2a2018'); },
     axe: (x, c) => { capsule(x, 14, 54, 46, 16, 5, '#8a6a40'); poly(x, [[34, 8], [54, 14], [50, 34], [40, 26], [32, 22]], grad(x, 34, 8, 54, 34, '#c84034', 1.1, 0.6)); },
