@@ -1034,7 +1034,7 @@
       ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 0.9; ctx.stroke();
       hl(P0(TOT * 0, -0.6)[0], P0(TOT * 0, -0.6)[1], P0(TOT * 0.78, -0.6)[0], P0(TOT * 0.78, -0.6)[1], 0.7);
     } },
-    bat: { len: 0.72, th: 2.8, draw: W => {
+    bat: { len: 0.58, th: 2.8, draw: W => {
       const { segT, P0, hl, TOT, th, col } = W;
       segT(TOT * -0.1, TOT * 0.22, 0, 0, th * 0.85, '#3a2a1c'); // grip
       segT(TOT * 0.22, TOT * 0.68, 0, 0, th * 1.1, col); // taper
