@@ -1460,15 +1460,16 @@ function growStartHouse(DSZ, b, dir) {
 // Add a thin folding screen on the zone line so the kitchen and living/bedroom read as separate
 // spaces without a structural wall. Furniture can fill the far part of a narrow kitchen, so the
 // screen position is chosen by testing the actual tile grid: at least one walkable route must
-// remain between the two rooms. In the rare layout where furniture has already sealed the
-// kitchen, a single loose chair/table may be cleared to restore the passage; loot containers
-// and required kitchen fixtures are never touched.
+// remain between the two rooms. The screen also keeps a one-tile clearance around windows, so it
+// can never be pushed into or over a window. In the rare layout where furniture has already
+// sealed the kitchen, a single loose chair/table may be cleared to restore the passage; loot
+// containers and required kitchen fixtures are never touched.
 function addStartHousePartition(DSZ, b, spawn) {
   if (!b || b.kind !== 'house' || !b.rooms || b.rooms.length !== 2) return false;
   const W = DSZ.World;
   const a = b.rooms[0], c = b.rooms[1];
   if (!a || !c) return false;
-  const spawnX = spawn ? Math.floor(spawn[0]) : -1, spawnY = spawn ? Math.floor(spawn[1]) : -1;
+  let spawnX = spawn ? Math.floor(spawn[0]) : -1, spawnY = spawn ? Math.floor(spawn[1]) : -1;
   let vertical = false, s = 0, lo = 0, hi = 0;
   if (a.x1 + 2 === c.x0) {
     vertical = true; s = a.x1 + 1;
@@ -1481,10 +1482,31 @@ function addStartHousePartition(DSZ, b, spawn) {
   if (!fd) return false;
   const lineLen = hi - lo + 1;
   if (lineLen < 4) return false;
+  // The player can spawn on the open split line itself. Move it one tile into a room before the
+  // screen search: otherwise the spawn blocks the best panel positions and can force the screen
+  // out of an otherwise valid layout.
+  if (spawn && (vertical ? spawnX === s && spawnY >= lo && spawnY <= hi : spawnY === s && spawnX >= lo && spawnX <= hi)) {
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      const nx = spawnX + dx, ny = spawnY + dy;
+      if (nx < b.x || nx >= b.x + b.w || ny < b.y || ny >= b.y + b.h) continue;
+      if (vertical ? nx === s : ny === s) continue; // stay off the screen line
+      if (W.getObj(nx, ny) || W.isSolid(nx, ny) || W.room[W.idx(nx, ny)] !== b.id) continue;
+      spawn[0] = nx + 0.5; spawn[1] = ny + 0.5; spawnX = nx; spawnY = ny;
+      break;
+    }
+  }
   const tileAt = t => vertical ? [s, t] : [t, s];
+  const nearWindow = (x, y) => {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const o = W.getObj(x + dx, y + dy);
+      if (o && o.t === O.WINDOW && o.b === b.id) return true;
+    }
+    return false;
+  };
   const placeable = (x, y) => {
     if (x === spawnX && y === spawnY) return false; // never seal the player spawn
     if (nearDoor(b, x, y)) return false;            // keep door clearance
+    if (nearWindow(x, y)) return false;             // never put a panel into/over a window
     const o = W.getObj(x, y);
     // Never remove structural pieces, existing screens or loot containers. A loose chair or
     // table may be cleared so the divider reads as one continuous panel.
@@ -1525,8 +1547,13 @@ function addStartHousePartition(DSZ, b, spawn) {
       const farStart = farAtLo ? lo : hi - len + 1;
       const nearStart = farAtLo ? hi - len + 1 : lo;
       starts.push(farStart, nearStart);
-      if (farAtLo) for (let st = lo + 1; st <= hi - len; st++) if (st !== farStart && st !== nearStart) starts.push(st);
-      else for (let st = hi - len; st >= lo + 1; st--) if (st !== farStart && st !== nearStart) starts.push(st);
+      // Braces matter here: without them the `else` binds to the inner `if` and the interior
+      // positions are never generated at all.
+      if (farAtLo) {
+        for (let st = lo + 1; st <= hi - len; st++) if (st !== farStart && st !== nearStart) starts.push(st);
+      } else {
+        for (let st = hi - len; st >= lo + 1; st--) if (st !== farStart && st !== nearStart) starts.push(st);
+      }
       for (const st of starts) {
         const tiles = [], blocked = new Set();
         let ok = true;
