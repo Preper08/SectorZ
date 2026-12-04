@@ -813,10 +813,10 @@
     // of the body, draw the item first so the torso covers it as the player rotates; the near
     // hand keeps drawing on top. Without this, weapons passed straight through the figure.
     const it = p.heldDef;
-    // A two-handed bat swing is anchored to the attacking hand: left click uses the left hand
-    // anchor, right click the right one. Otherwise the weapon stayed in the right hand while the
-    // left arm swung, which read as two separate strikes.
-    const leftHeld = !!it && !!p.pose && p.pose.arms === 'swingL' && p.pose.grip === 'two';
+    // A left-hand swing is anchored to the left hand for every held melee weapon, not only for
+    // the two-handed bat/spear. One-handed weapons used to stay glued to the right hand while
+    // the left arm swung, which read as two separate strikes.
+    const leftHeld = !!it && !!p.pose && p.pose.arms === 'swingL';
     const heldAnchor = leftHeld ? s.hand2 : s.hand;
     // Normal depth order for every weapon: when the holding hand is nearer the camera, draw the
     // weapon first so the hand sits over the grip; when it is farther, the weapon covers it.
@@ -997,32 +997,16 @@
       seg(eye0[0], eye0[1], eye1[0], eye1[1], 1.2, '#3d4145'); // head eye around the haft
       hl(P0(TOT * 0.05, -0.6)[0], P0(TOT * 0.05, -0.6)[1], P0(TOT * 0.5, -0.6)[0], P0(TOT * 0.5, -0.6)[1], 0.7);
     } },
-    crowbar: { len: 0.62, th: 2.8, draw: W => {
-      const { segT, P0, seg, hl, ctx, TOT, col } = W;
-      // Straight shaft; the far end sweeps up into an open two-pronged claw, and the grip end
-      // carries a blunt, slightly flared chisel. The wide V between the prongs is what makes the
-      // silhouette read as a crowbar rather than a bent pipe, so the tips fan well apart instead
-      // of meeting in a tight loop.
-      segT(TOT * -0.06, TOT * 0.70, 0, 0, 3.0, col);
-      // neck: a short three-step curve so the bend looks forged, not folded
-      const n0 = P0(TOT * 0.70, 0), n1 = P0(TOT * 0.78, -1.3), n2 = P0(TOT * 0.84, -2.4);
-      const base = P0(TOT * 0.88, -3.1);
-      seg(n0[0], n0[1], n1[0], n1[1], 2.9, col);
-      seg(n1[0], n1[1], n2[0], n2[1], 2.7, col);
-      seg(n2[0], n2[1], base[0], base[1], 2.6, col);
-      // two prongs fan out from the base, leaving a real notch between them
-      const aMid = P0(TOT * 0.78, -4.5), aTip = P0(TOT * 0.73, -5.9);
-      const bMid = P0(TOT * 0.94, -4.3), bTip = P0(TOT * 0.99, -5.4);
-      seg(base[0], base[1], aMid[0], aMid[1], 2.2, col);
-      seg(aMid[0], aMid[1], aTip[0], aTip[1], 2.0, col);
-      seg(base[0], base[1], bMid[0], bMid[1], 2.2, col);
-      seg(bMid[0], bMid[1], bTip[0], bTip[1], 2.0, col);
-      // flat, slightly flared chisel at the hand end
-      const c0 = P0(TOT * -0.02, -1.8), c1 = P0(TOT * -0.02, 1.8), c2 = P0(TOT * -0.16, 2.0), c3 = P0(TOT * -0.16, -2.0);
-      ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.lineTo(c2[0], c2[1]); ctx.lineTo(c3[0], c3[1]); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      hl(P0(TOT * 0.04, -0.9)[0], P0(TOT * 0.04, -0.9)[1], P0(TOT * 0.66, -0.9)[0], P0(TOT * 0.66, -0.9)[1], 0.8);
+    crowbar: { len: 0.50, th: 2.8, draw: W => {
+      const { segT, P0, seg, hl, TOT, col } = W;
+      // Simple silhouette: one straight shaft ending in a single curved hook. The chisel plate,
+      // dark inner edge and extra prong were removed; the shaft keeps one subtle highlight line.
+      segT(TOT * -0.05, TOT * 0.76, 0, 0, 3.0, col);
+      const end = P0(TOT * 0.76, 0), a = P0(TOT * 0.88, -2.2), b = P0(TOT * 0.95, -4.0), tip = P0(TOT * 0.88, -5.4);
+      seg(end[0], end[1], a[0], a[1], 2.8, col);
+      seg(a[0], a[1], b[0], b[1], 2.5, col);
+      seg(b[0], b[1], tip[0], tip[1], 2.1, col);
+      hl(P0(TOT * 0.02, -0.9)[0], P0(TOT * 0.02, -0.9)[1], P0(TOT * 0.70, -0.9)[0], P0(TOT * 0.70, -0.9)[1], 0.8);
     } },
     pipe: { len: 0.62, th: 2.8, draw: W => {
       const { segT, P0, hl, TOT, col } = W;

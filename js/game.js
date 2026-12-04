@@ -698,11 +698,18 @@
     if (p.atkT > 0) { p.atkT -= dt; if (!p.atkDone && p.atkT < p.atkTotal * 0.55) { p.atkDone = true; E.melee(S, p, p.atkDef, p.atkItem); if (p.atkItem && p.atkItem.dur !== undefined && p.atkItem.dur <= 0) { Game.toast(S, I[p.atkItem.id].name + ' broke!', 'bad'); Inv.removeItem(P, p.atkItem); } } }
     if (canAct && p.cool <= 0 && p.reload <= 0) {
       const wantsFire = p.heldDef && p.heldDef.auto ? In.mouse.down : In.mouse.clicked;
-      // Left click = left hand, right click = right hand for fists and melee weapons. Guns keep
-      // left-click firing and right-click aiming, so they are excluded here.
-      const rightHit = !gun && In.mouse.rclicked && (!p.heldDef || (p.heldDef.type !== 'food' && p.heldDef.type !== 'drink' && p.heldDef.type !== 'med'));
-      if ((wantsFire || rightHit) && (In.mouse.down || In.mouse.rdown)) {
-        p.atkHand = rightHit ? 'right' : 'left';
+      // Melee: left click = right hand, right click = left hand. A two-handed weapon (bat/spear)
+      // uses both hands and is triggered by left click. Guns keep left-click firing / right-click
+      // aiming, and fists keep the old per-side mapping.
+      const twoHand = !!mel && !!h && (h.id === 'bat' || h.id === 'spear');
+      let meleeHit = false, meleeHand = null;
+      if (mel) {
+        if (In.mouse.clicked && In.mouse.down) { meleeHit = true; meleeHand = 'right'; }
+        else if (!twoHand && In.mouse.rclicked && In.mouse.rdown) { meleeHit = true; meleeHand = 'left'; }
+      }
+      const rightHit = !gun && !mel && In.mouse.rclicked && (!p.heldDef || (p.heldDef.type !== 'food' && p.heldDef.type !== 'drink' && p.heldDef.type !== 'med'));
+      if (meleeHit || ((wantsFire || rightHit) && (In.mouse.down || In.mouse.rdown))) {
+        p.atkHand = mel ? meleeHand : (rightHit ? 'right' : 'left');
         if (!h) { // fists
           const fd = I.fists; p.cool = fd.rate; p.atkT = p.atkTotal = 0.3; p.atkDone = false; p.atkDef = fd; p.atkItem = null; p.stamina = Math.max(0, p.stamina - fd.stam); }
         else if (gun) {

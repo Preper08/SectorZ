@@ -130,7 +130,10 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     else if (arms === 'light') { hR = [0.36, 0.2, pz + 0.37]; hL = [Math.sin(ph) * swing, -0.26, pz + 0.17]; hintR = [0, 0.6, -0.5]; }
     else if (arms === 'swing' || arms === 'swingL' || arms === 'swingR') {
       const t = af / 4; // 0 wind-up .. 1 follow through
-      const wind = [-0.15, 0.3, pz + 0.85], hit = [0.55, 0.1, pz + 0.4], fin = [0.5, -0.25, pz + 0.12];
+      // A long crowbar raised to the old wind-up height passed straight across the face at the
+      // contact frame. Keep its arc at chest/shoulder height; other weapons and fists keep theirs.
+      const cb = P.held === 'crowbar';
+      const wind = [-0.15, 0.3, pz + (cb ? 0.55 : 0.85)], hit = [0.55, 0.1, pz + (cb ? 0.22 : 0.4)], fin = [0.5, -0.25, pz + 0.12];
       let q; if (t < 0.4) q = lerp3([0.1, 0.25, pz + 0.3], wind, t / 0.4); else if (t < 0.7) q = lerp3(wind, hit, (t - 0.4) / 0.3); else q = lerp3(hit, fin, (t - 0.7) / 0.3);
       const left = arms === 'swingL';
       if (P.grip === 'two') {
