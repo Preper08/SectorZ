@@ -1598,11 +1598,11 @@ Bld.addStartHousePartition = addStartHousePartition;
 
 // Add a minimal, screen-enclosed bathroom to the start house living room. The 2x2 interior sits
 // against as many real walls as possible; the remaining sides are folding screens with one open
-// doorway. One interior tile stays free to stand in, the toilet is passable, and the sink/shower
-// are each reachable from the free tile or from the toilet tile. Furniture already occupying the
-// footprint is relocated (loot containers included) instead of deleted. A candidate is only kept
-// after a real reachability check; otherwise the whole attempt is rolled back and the next layout
-// is tried.
+// doorway. The shower cabin always takes a true house corner (two real shell sides); one interior
+// tile stays free to stand in, the toilet is passable, and the sink/shower are each reachable from
+// the free tile or from the toilet tile. Furniture already occupying the footprint is relocated
+// (loot containers included) instead of deleted. A candidate is only kept after a real
+// reachability check; otherwise the whole attempt is rolled back and the next layout is tried.
 function addStartHouseBathroom(DSZ, b, spawn) {
   if (!b || b.kind !== 'house' || !b.rooms || !b.rooms.length) return false;
   const a = b.rooms.find(r => r && r.type === 'living') || b.rooms[0];
@@ -1647,9 +1647,11 @@ function addStartHouseBathroom(DSZ, b, spawn) {
   const spawnReach = spawn ? reachableSet(b) : null;
   // Bathroom furniture is more stubborn than the generic repair relocation: a narrow start house
   // can have four loot pieces in the only usable 2x2 while the rest of the room is full. Search
-  // the whole building (same room first), and keep every currently reachable floor tile reachable
-  // so a piece cannot be parked in the only corridor. The old tile is restored on failure.
-  const relocateWide = (o, banned) => {
+  // the whole building, keeping every currently reachable floor tile reachable so a piece cannot
+  // be parked in the only corridor. `spread` tries the other room first, which is the difference
+  // between success and failure when the living room itself is packed. The old tile is restored on
+  // failure.
+  const relocateWide = (o, banned, spread) => {
     const oldF = o.f | 0, oldX = o.x, oldY = o.y;
     const home = roomOf(b, oldX, oldY);
     const wallMounted = wallSideAt(oldX, oldY, oldF) === oldF;
@@ -1665,14 +1667,16 @@ function addStartHouseBathroom(DSZ, b, spawn) {
       (side >= 0 ? wall : free).push(c);
     }
     const byCost = (p, q) => p[3] - q[3] || p[4] - q[4];
+    const sameWall = wall.filter(c => c[3] === 0).sort(byCost), otherWall = wall.filter(c => c[3] !== 0).sort(byCost);
+    const sameFree = free.filter(c => c[3] === 0).sort(byCost), otherFree = free.filter(c => c[3] !== 0).sort(byCost);
     const order = [];
     if (wallMounted) {
-      order.push(...wall.filter(c => c[3] === 0).sort(byCost), ...wall.filter(c => c[3] !== 0).sort(byCost));
+      order.push(...(spread ? otherWall : sameWall), ...(spread ? sameWall : otherWall));
     } else {
-      order.push(...wall.filter(c => c[3] === 0).sort(byCost), ...free.filter(c => c[3] === 0).sort(byCost));
+      order.push(...(spread ? otherWall : sameWall), ...(spread ? otherFree : sameFree));
     }
-    for (const c of free.sort(byCost)) if (!order.includes(c)) order.push(c);
-    for (const c of wall.sort(byCost)) if (!order.includes(c)) order.push(c);
+    for (const c of (spread ? otherFree.concat(sameFree) : sameFree.concat(otherFree))) if (!order.includes(c)) order.push(c);
+    for (const c of (spread ? otherWall.concat(sameWall) : sameWall.concat(otherWall))) if (!order.includes(c)) order.push(c);
     if (o.t === O.TV) {
       const visible = order.filter(c => c[2] === 0 || c[2] === 1);
       const rest = order.filter(c => c[2] !== 0 && c[2] !== 1);
@@ -1733,20 +1737,46 @@ function addStartHouseBathroom(DSZ, b, spawn) {
         if (!screenOk) break;
       }
       if (!screenOk) continue;
-      // Fixture assignment: the toilet must be the passable tile next to the doorway tile; the
-      // sink and shower fill the other two. Prefer a corner shower (more walls) and an easy sink.
+      // The shower must sit in a corner formed by two real house sides. The doorway tile is on an
+      // open side, so it can never be that corner. The toilet is the passable tile next to the
+      // doorway, and the sink takes the last tile.
       const frel = [free[0] - bx, free[1] - by];
       const neighbors = rel.filter(t => (t[0] !== frel[0] || t[1] !== frel[1]) && Math.abs(t[0] - frel[0]) + Math.abs(t[1] - frel[1]) === 1);
+      const cornerTiles = [];
+      if (wallSides.has('N') && wallSides.has('W')) cornerTiles.push([bx, by]);
+      if (wallSides.has('N') && wallSides.has('E')) cornerTiles.push([bx + 1, by]);
+      if (wallSides.has('S') && wallSides.has('W')) cornerTiles.push([bx, by + 1]);
+      if (wallSides.has('S') && wallSides.has('E')) cornerTiles.push([bx + 1, by + 1]);
       let bestLayout = null;
-      for (const tr of neighbors) {
-        const rest = rel.filter(t => t !== tr && (t[0] !== frel[0] || t[1] !== frel[1]));
-        for (let sw = 0; sw < 2; sw++) {
-          const sr = rest[sw], kr = rest[1 - sw];
-          const shower = [bx + sr[0], by + sr[1]], sink = [bx + kr[0], by + kr[1]], toilet = [bx + tr[0], by + tr[1]];
-          let score = wallCount(shower[0], shower[1]) * 5 + wallCount(sink[0], sink[1]) * 2 + wallCount(toilet[0], toilet[1]);
-          if (Math.abs(shower[0] - free[0]) + Math.abs(shower[1] - free[1]) !== 1) score += 3;
+      for (const sc of cornerTiles) {
+        if (sc[0] === free[0] && sc[1] === free[1]) continue;
+        for (const tr of neighbors) {
+          const toilet = [bx + tr[0], by + tr[1]];
+          if (toilet[0] === sc[0] && toilet[1] === sc[1]) continue;
+          const sr = rel.find(t => {
+            const p = [bx + t[0], by + t[1]];
+            return !(p[0] === free[0] && p[1] === free[1]) && !(p[0] === sc[0] && p[1] === sc[1]) && !(p[0] === toilet[0] && p[1] === toilet[1]);
+          });
+          if (!sr) continue;
+          const sink = [bx + sr[0], by + sr[1]];
+          let score = wallCount(sc[0], sc[1]) * 5 + wallCount(sink[0], sink[1]) * 2 + wallCount(toilet[0], toilet[1]);
           if (Math.abs(sink[0] - free[0]) + Math.abs(sink[1] - free[1]) === 1) score += 4;
-          if (!bestLayout || score > bestLayout.score) bestLayout = { score, shower, sink, toilet };
+          if (!bestLayout || score > bestLayout.score) bestLayout = { score, shower: sc, sink, toilet, corner: true };
+        }
+      }
+      if (!bestLayout) {
+        // No true house corner (very rare): fall back to the shower in the most enclosed interior
+        // corner, still leaving a free tile and an accessible toilet/sink pair.
+        for (const tr of neighbors) {
+          const rest = rel.filter(t => t !== tr && (t[0] !== frel[0] || t[1] !== frel[1]));
+          for (let sw = 0; sw < 2; sw++) {
+            const sr = rest[sw], kr = rest[1 - sw];
+            const shower = [bx + sr[0], by + sr[1]], sink = [bx + kr[0], by + kr[1]], toilet = [bx + tr[0], by + tr[1]];
+            let score = wallCount(shower[0], shower[1]) * 5 + wallCount(sink[0], sink[1]) * 2 + wallCount(toilet[0], toilet[1]);
+            if (Math.abs(shower[0] - free[0]) + Math.abs(shower[1] - free[1]) !== 1) score += 3;
+            if (Math.abs(sink[0] - free[0]) + Math.abs(sink[1] - free[1]) === 1) score += 4;
+            if (!bestLayout || score > bestLayout.score) bestLayout = { score, shower, sink, toilet, corner: false };
+          }
         }
       }
       if (!bestLayout) continue;
@@ -1754,15 +1784,17 @@ function addStartHouseBathroom(DSZ, b, spawn) {
       const blockers = [];
       for (const [x, y] of req) { const o = W.getObj(x, y); if (o && blockers.indexOf(o) < 0) blockers.push(o); }
       const loot = blockers.filter(o => !!o.loot).length;
-      const score = blockers.length * 8 + loot * 5 + screens.length * 2 + (4 - wallSides.size) * 3;
-      candidates.push({ bx, by, door, openIdx, opening, free, screens, layout: bestLayout, req, blockers, score });
+      const cornerWalls = bestLayout.corner ? wallCount(bestLayout.shower[0], bestLayout.shower[1]) : 0;
+      const score = blockers.length * 8 + loot * 5 + screens.length * 2 + (4 - wallSides.size) * 3 - cornerWalls * 3;
+      candidates.push({ bx, by, door, openIdx, opening, free, screens, layout: bestLayout, req, blockers, score, corner: bestLayout.corner });
     }
   }
   if (!candidates.length) return false;
-  candidates.sort((p, q) => p.score - q.score || p.by - q.by || p.bx - q.bx);
+  const byScore = (p, q) => p.score - q.score || p.by - q.by || p.bx - q.bx;
+  const ordered = candidates.filter(c => c.corner).sort(byScore).concat(candidates.filter(c => !c.corner).sort(byScore));
 
-  // Snapshot the living room once. Every rejected candidate restores exactly this state before the
-  // next one is tried, so a relocation can never leak between layouts.
+  // Snapshot the whole start house once. Every rejected candidate restores exactly this state
+  // before the next one is tried, so a relocation can never leak between layouts.
   const snap = new Map(), groundSnap = new Map();
   for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
     snap.set(key(x, y), W.getObj(x, y));
@@ -1780,10 +1812,17 @@ function addStartHouseBathroom(DSZ, b, spawn) {
     if (spawn && spawnBefore) { spawn[0] = spawnBefore[0]; spawn[1] = spawnBefore[1]; }
   };
 
-  // Try candidates in two passes: first preserve every piece by relocating it, then (only if no
-  // layout works) allow a non-loot piece to be cleared. Loot containers are never deleted.
-  for (let pass = 0; pass < 2; pass++) {
-    for (const c of candidates) {
+  // Try candidate layouts in four strategies: first keep every piece inside its own room, then
+  // allow the rest of the house, and only afterwards allow a non-loot piece to be cleared (again
+  // room-first before spreading). Loot containers are never deleted.
+  const strategies = [
+    { spread: false, clear: false },
+    { spread: true, clear: false },
+    { spread: false, clear: true },
+    { spread: true, clear: true }
+  ];
+  for (const c of ordered) {
+    for (const strat of strategies) {
       // A start-house spawn inside the footprint must move to a free tile outside it. The open
       // doorway itself is fine; screens and fixtures are not.
       if (spawn) {
@@ -1806,20 +1845,41 @@ function addStartHouseBathroom(DSZ, b, spawn) {
       }
       const banned = new Set(c.req.map(t => key(t[0], t[1])));
       if (spawn) banned.add(key(Math.floor(spawn[0]), Math.floor(spawn[1])));
-      // Keep the tile just outside the doorway free. Otherwise a relocated couch/wardrobe can sit
-      // in the only route from the bathroom back into the living room and turn it into a dead end.
+      // Keep the tiles just outside the doorway free and clear. Otherwise a relocated couch or an
+      // already-placed wardrobe can sit in the only route into the bathroom and seal the entrance.
       const out = c.door === 'N' ? [c.opening[0], c.by - 2] : c.door === 'S' ? [c.opening[0], c.by + 3] :
         c.door === 'W' ? [c.bx - 2, c.opening[1]] : [c.bx + 3, c.opening[1]];
-      if (inLiving(out[0], out[1])) banned.add(key(out[0], out[1]));
+      const approach = [];
+      if (inLiving(out[0], out[1])) {
+        approach.push(out);
+        if (c.door === 'N' || c.door === 'S') {
+          for (const dx of [-1, 1]) { const x = out[0] + dx; if (inLiving(x, out[1])) banned.add(key(x, out[1])); }
+        } else {
+          for (const dy of [-1, 1]) { const y = out[1] + dy; if (inLiving(out[0], y)) banned.add(key(out[0], y)); }
+        }
+        for (const t of approach) banned.add(key(t[0], t[1]));
+      }
+      // A wall/screen/window or a door on the approach tile means this doorway cannot be opened;
+      // skip the candidate instead of deleting structure.
+      let solidApproach = false;
+      for (const t of approach) {
+        const o = W.getObj(t[0], t[1]);
+        if (!o) continue;
+        if (o.t === O.SCREEN || (D[o.t] && D[o.t].wall) || o.t === O.WINDOW || (D[o.t] && D[o.t].door)) { solidApproach = true; break; }
+      }
+      if (solidApproach) { restore(); continue; }
+      // Furniture already standing on the approach tile must move too (loot included).
+      const extras = [];
+      for (const t of approach) { const o = W.getObj(t[0], t[1]); if (o && c.blockers.indexOf(o) < 0) extras.push(o); }
       // Loot first: a container that can be saved must get the best remaining spot.
-      const ordered = c.blockers.slice().sort((p, q) => (q.loot ? 1 : 0) - (p.loot ? 1 : 0));
+      const ordered = c.blockers.concat(extras).sort((p, q) => (q.loot ? 1 : 0) - (p.loot ? 1 : 0));
       let movedOk = true;
       for (const o of ordered) {
         if (W.getObj(o.x, o.y) !== o) continue;
-        const moved = relocateWide(o, banned);
+        const moved = relocateWide(o, banned, strat.spread);
         if (!moved) {
-          if (o.loot || pass === 0) { movedOk = false; break; }
-          // pass 1: a non-loot piece may simply be cleared
+          if (o.loot || !strat.clear) { movedOk = false; break; }
+          // clear strategy: a non-loot piece may simply be cleared
           W.removeObj(o.x, o.y);
           const oi = b.props.indexOf(o); if (oi >= 0) b.props.splice(oi, 1);
         }
