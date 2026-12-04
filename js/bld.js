@@ -1456,6 +1456,119 @@ function growStartHouse(DSZ, b, dir) {
   return ok;
 }
 
+// The start house is deliberately open-plan: the generator makes two zones but no divider.
+// Add a thin folding screen on the zone line so the kitchen and living/bedroom read as separate
+// spaces without a structural wall. Furniture can fill the far part of a narrow kitchen, so the
+// screen position is chosen by testing the actual tile grid: at least one walkable route must
+// remain between the two rooms. In the rare layout where furniture has already sealed the
+// kitchen, a single loose chair/table may be cleared to restore the passage; loot containers
+// and required kitchen fixtures are never touched.
+function addStartHousePartition(DSZ, b, spawn) {
+  if (!b || b.kind !== 'house' || !b.rooms || b.rooms.length !== 2) return false;
+  const W = DSZ.World;
+  const a = b.rooms[0], c = b.rooms[1];
+  if (!a || !c) return false;
+  const spawnX = spawn ? Math.floor(spawn[0]) : -1, spawnY = spawn ? Math.floor(spawn[1]) : -1;
+  let vertical = false, s = 0, lo = 0, hi = 0;
+  if (a.x1 + 2 === c.x0) {
+    vertical = true; s = a.x1 + 1;
+    lo = Math.min(a.y0, c.y0); hi = Math.max(a.y1, c.y1);
+  } else if (a.y1 + 2 === c.y0) {
+    vertical = false; s = a.y1 + 1;
+    lo = Math.min(a.x0, c.x0); hi = Math.max(a.x1, c.x1);
+  } else return false;
+  const fd = b.frontDoor;
+  if (!fd) return false;
+  const lineLen = hi - lo + 1;
+  if (lineLen < 4) return false;
+  const tileAt = t => vertical ? [s, t] : [t, s];
+  const placeable = (x, y) => {
+    if (x === spawnX && y === spawnY) return false; // never seal the player spawn
+    if (nearDoor(b, x, y)) return false;            // keep door clearance
+    const o = W.getObj(x, y);
+    // Never remove structural pieces, existing screens or loot containers. A loose chair or
+    // table may be cleared so the divider reads as one continuous panel.
+    return !o || !(isWallT(o.t) || o.t === O.SCREEN || o.loot);
+  };
+  // Flood the house with the candidate screen tiles treated as solid, and require the two rooms
+  // to stay connected. `opened` can mark one already-sealed chair/table as free so the search can
+  // test the fallback without mutating the world first.
+  const connected = (blocked, opened) => {
+    const free = (x, y) => !W.isSolid(x, y) || (opened && opened.has(tileKey(x, y)));
+    const seen = new Set(), q = [];
+    for (let y = a.y0; y <= a.y1; y++) for (let x = a.x0; x <= a.x1; x++) {
+      if (!free(x, y) || blocked.has(tileKey(x, y))) continue;
+      const k = tileKey(x, y); if (seen.has(k)) continue;
+      seen.add(k); q.push([x, y]);
+    }
+    for (let qi = 0; qi < q.length; qi++) {
+      const [x, y] = q[qi];
+      if (x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1) return true;
+      for (const d of ORTHO) {
+        const nx = x + d[0], ny = y + d[1], k = tileKey(nx, ny);
+        if (nx < b.x || nx >= b.x + b.w || ny < b.y || ny >= b.y + b.h) continue;
+        if (seen.has(k) || !free(nx, ny) || blocked.has(k)) continue;
+        seen.add(k); q.push([nx, ny]);
+      }
+    }
+    return false;
+  };
+  // Prefer three panels, but a shorter screen is still a screen. Leave at least two tiles of
+  // opening. Try a wall-anchored screen first (it reads best), then the other end, then interior
+  // positions, always checking that the resulting layout still connects the rooms.
+  const maxLen = Math.min(3, lineLen - 2);
+  const doorAt = vertical ? fd[1] : fd[0];
+  const farAtLo = Math.abs(doorAt - lo) >= Math.abs(doorAt - hi);
+  const choose = opened => {
+    for (let len = maxLen; len >= 2; len--) {
+      const starts = [];
+      const farStart = farAtLo ? lo : hi - len + 1;
+      const nearStart = farAtLo ? hi - len + 1 : lo;
+      starts.push(farStart, nearStart);
+      if (farAtLo) for (let st = lo + 1; st <= hi - len; st++) if (st !== farStart && st !== nearStart) starts.push(st);
+      else for (let st = hi - len; st >= lo + 1; st--) if (st !== farStart && st !== nearStart) starts.push(st);
+      for (const st of starts) {
+        const tiles = [], blocked = new Set();
+        let ok = true;
+        for (let t = st; t < st + len; t++) {
+          const [x, y] = tileAt(t);
+          if (!placeable(x, y)) { ok = false; break; }
+          tiles.push([x, y]); blocked.add(tileKey(x, y));
+        }
+        if (ok && connected(blocked, opened)) return tiles;
+      }
+    }
+    return null;
+  };
+  let chosen = choose(null), loose = null;
+  if (!chosen) {
+    // The kitchen can be a single row packed with a table and the required fixtures. Clearing a
+    // loose chair/table is the least invasive way to give the player a route; required kitchen
+    // pieces, loot containers, walls and the player spawn all stay exactly where they are.
+    for (const room of [a, c]) {
+      for (let y = room.y0; y <= room.y1 && !chosen; y++) for (let x = room.x0; x <= room.x1 && !chosen; x++) {
+        const o = W.getObj(x, y);
+        if (!o || o.loot || (o.t !== O.CHAIR && o.t !== O.TABLE)) continue;
+        const opened = new Set([tileKey(x, y)]);
+        const tiles = choose(opened);
+        if (tiles) { chosen = tiles; loose = o; }
+      }
+    }
+  }
+  if (!chosen) return false;
+  if (loose) {
+    const i = b.props.indexOf(loose); if (i >= 0) b.props.splice(i, 1);
+    W.removeObj(loose.x, loose.y);
+  }
+  for (const [x, y] of chosen) {
+    const o = W.getObj(x, y);
+    if (o) { const i = b.props.indexOf(o); if (i >= 0) b.props.splice(i, 1); W.removeObj(x, y); }
+    W.setObj(x, y, { t: O.SCREEN, f: vertical ? 1 : 0, v: (x * 7 + y * 13) & 3, b: b.id });
+  }
+  return true;
+}
+Bld.addStartHousePartition = addStartHousePartition;
+
 // ============================
 // End House Expansion System
 // ============================

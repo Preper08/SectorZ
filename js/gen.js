@@ -460,6 +460,10 @@
     // the population or shift the RNG stream.
     Bld.repairProps(Gen.zombieSpawns, rng);
     Bld.alignHouseProps(DSZ, Gen.zombieSpawns);
+    // Open-plan start house: add the folding screen only now, against the final furniture layout.
+    // repairProps runs last and can relocate furniture (or clear a neighbour of an unusable piece),
+    // so adding the screen earlier could leave a panel removed or a room sealed afterwards.
+    if (startHouse) Bld.addStartHousePartition(DSZ, startHouse, Gen.playerSpawn);
     return Gen;
   };
 

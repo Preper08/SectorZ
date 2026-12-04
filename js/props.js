@@ -793,6 +793,21 @@
   B3[O.FRIDGE] = () => { const f = B(-0.3, -0.3, 0, 0.3, 0.3, 1.45, [206, 208, 206]); for (const s of f) if (s.role === 'px') s.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(0, h * 0.34, w, 1.6); x.fillStyle = 'rgba(80,80,86,0.9)'; x.fillRect(w * 0.1, h * 0.12, 2.5, h * 0.18); x.fillRect(w * 0.1, h * 0.42, 2.5, h * 0.3); grime(x, w, h, 0.4); }; return f; };
   B3[O.KCAB] = () => { const f = B(-0.3, -0.47, 0, 0.3, 0.47, 0.88, [140, 112, 80], { top: [170, 164, 150] }); for (const s of f) if (s.role === 'px') s.d = doors2; return f; };
   B3[O.COUNTER] = () => { const f = B(-0.32, -0.47, 0, 0.32, 0.47, 0.92, [120, 96, 70], { top: [188, 182, 170] }); for (const s of f) if (s.role === 'px') s.d = doors2; return f; };
+  // Thin folding screen / room divider. The panel is only a few centimetres deep, so it reads
+  // as a paravan between open-plan zones rather than as a structural wall. It is nearly as tall
+  // as the wall (86 px vs C.WH 92 px), but still free-standing and see-through.
+  B3[O.SCREEN] = (o) => {
+    const wood = [104, 82, 58], cloth = [[150, 132, 104], [120, 104, 82], [104, 118, 104]][o.v % 3];
+    const f = B(-0.5, -0.04, 0, 0.5, 0.04, 2.0, wood, { top: mul(wood, 1.12) });
+    for (const s of f) if (s.role === 'py' || s.role === 'ny') s.d = (x, w, h) => {
+      x.fillStyle = 'rgba(20,16,12,0.55)'; x.fillRect(w * 0.05, h * 0.07, w * 0.9, h * 0.86);
+      x.fillStyle = 'rgb(' + cloth[0] + ',' + cloth[1] + ',' + cloth[2] + ')'; x.fillRect(w * 0.09, h * 0.11, w * 0.82, h * 0.78);
+      x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 1; x.strokeRect(w * 0.09, h * 0.11, w * 0.82, h * 0.78);
+      x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(w * 0.09, h * 0.49, w * 0.82, 1);
+      grime(x, w, h, 0.25);
+    };
+    return f;
+  };
   B3[O.SINK] = () => { const f = B(-0.3, -0.45, 0, 0.3, 0.45, 0.9, [180, 182, 184], { top: [200, 204, 206] }); f.push(...B(0.0, -0.18, 0.9, 0.22, 0.18, 0.96, [120, 126, 132])); for (const s of f) if (s.role === 'px') s.d = doors2; return f; };
   // A prison cot for holding cells: bare steel frame, thin grey mattress, no colourful
   // bedding. Selected with o.prison on a normal O.BED tile, so the cell still behaves exactly
