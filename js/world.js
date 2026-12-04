@@ -10,7 +10,7 @@
     COUNTER: 23, DUMPSTER: 24, STREETLAMP: 25, TRAFFIC: 26, BARREL: 27, LOCKER: 28, DESK: 29, MEDCAB: 30, BENCH: 31,
     GENERATOR: 32, SIGN: 33, HYDRANT: 34, MAILBOX: 35, BARRIER: 36, TV: 37, SINK: 38, BOOKSHELF: 39, WORKBENCH: 40, COMPUTERDESK: 41,
     TRASHCAN: 42, PILLAR: 43, CHECKOUT: 44, PALLET: 45, CONTAINER: 46, GRAVE: 47, TENT: 48, WRECKFIRE: 49,
-    BWALL_W: 50, BWALL_M: 51, BDOOR: 52, BWINDOW: 53, BSTORAGE: 54, BWORKBENCH: 55, BFIRE: 56, BBED: 57, BLAMP: 58, BFENCE: 59, BGATE: 60, BBARR: 61, BRAIN: 62, BFURNACE: 63, SCREEN: 64
+    BWALL_W: 50, BWALL_M: 51, BDOOR: 52, BWINDOW: 53, BSTORAGE: 54, BWORKBENCH: 55, BFIRE: 56, BBED: 57, BLAMP: 58, BFENCE: 59, BGATE: 60, BBARR: 61, BRAIN: 62, BFURNACE: 63, SCREEN: 64, SHOWER: 65
   };
 
   // solid: blocks movement, opaque: blocks sight, h: visual height px, cont: container size [w,h] + loot table
@@ -87,6 +87,10 @@
   // see-through, so it reads as a room divider rather than a structural wall. Its 86 px height
   // is just under the 92 px wall/ceiling height.
   def(O.SCREEN, 'Room divider', { solid: true, opaque: false, h: 86, hp: 70, thin: true, screen: true });
+  // A glass shower cabin. It fills one tile and blocks movement, but its transparent panels keep
+  // the bathroom readable from the doorway. The sprite is built from four inset glass faces and a
+  // slim metal frame; the object itself is never opaque for sight checks.
+  def(O.SHOWER, 'Shower cabin', { solid: true, opaque: false, h: 84, hp: 80 });
 
   const W = DSZ.World = {
     w: C.W, h: C.H, ground: null, obj: null, solid: null, opaque: null, vaultable: null, room: null, blds: [], lights: [], cars: [], drops: [],

@@ -1596,6 +1596,281 @@ function addStartHousePartition(DSZ, b, spawn) {
 }
 Bld.addStartHousePartition = addStartHousePartition;
 
+// Add a minimal, screen-enclosed bathroom to the start house living room. The 2x2 interior sits
+// against as many real walls as possible; the remaining sides are folding screens with one open
+// doorway. One interior tile stays free to stand in, the toilet is passable, and the sink/shower
+// are each reachable from the free tile or from the toilet tile. Furniture already occupying the
+// footprint is relocated (loot containers included) instead of deleted. A candidate is only kept
+// after a real reachability check; otherwise the whole attempt is rolled back and the next layout
+// is tried.
+function addStartHouseBathroom(DSZ, b, spawn) {
+  if (!b || b.kind !== 'house' || !b.rooms || !b.rooms.length) return false;
+  const a = b.rooms.find(r => r && r.type === 'living') || b.rooms[0];
+  if (!a || a.x1 - a.x0 < 1 || a.y1 - a.y0 < 1) return false;
+  const key = (x, y) => x + ',' + y;
+  const isBWall = (x, y) => { const o = W.getObj(x, y); return !!(o && o.t === O.WALL && o.b === b.id); };
+  // A side can be closed by a real wall or by an existing window (it is solid and belongs to the
+  // house). A door is never a bathroom side. Screens and other props are handled separately.
+  const isShell = (x, y) => { const o = W.getObj(x, y); return !!(o && D[o.t] && D[o.t].wall && !D[o.t].door && o.b === b.id); };
+  const structural = (x, y) => {
+    const o = W.getObj(x, y);
+    return !!(o && (isWallT(o.t) || o.t === O.SCREEN));
+  };
+  const inLiving = (x, y) => x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1;
+  // Bathroom screens must not cover a window or stand directly in front of it. Diagonal
+  // proximity across a room boundary is fine; the panel is still on its own floor tile.
+  const nearWindow = (x, y) => {
+    for (const d of ORTHO) {
+      const o = W.getObj(x + d[0], y + d[1]);
+      if (o && o.t === O.WINDOW && o.b === b.id) return true;
+    }
+    return false;
+  };
+  const sideDefs = (bx, by) => ({
+    N: { pair: [[bx, by - 1], [bx + 1, by - 1]], f: 0 },
+    S: { pair: [[bx, by + 2], [bx + 1, by + 2]], f: 0 },
+    W: { pair: [[bx - 1, by], [bx - 1, by + 1]], f: 1 },
+    E: { pair: [[bx + 2, by], [bx + 2, by + 1]], f: 1 }
+  });
+  const freeFor = (bx, by, side, idx) => side === 'N' ? [bx + idx, by] : side === 'S' ? [bx + idx, by + 1] : side === 'W' ? [bx, by + idx] : [bx + 1, by + idx];
+  const wallCount = (x, y) => { let n = 0; for (const d of ORTHO) if (isBWall(x + d[0], y + d[1])) n++; return n; };
+  const wallSideOf = (x, y) => {
+    for (let s = 0; s < 4; s++) { const d = WALL_SIDE[s]; if (isBWall(x + d[0], y + d[1])) return s; }
+    return 0;
+  };
+  const orthoApproach = (reach, x, y) => {
+    for (const d of ORTHO) if (reach.has(key(x + d[0], y + d[1]))) return true;
+    return false;
+  };
+  // Tiles the player could walk to before any bathroom work. A moved start spawn must land on one
+  // of these, so it can never end up in a pocket created by a later screen or relocated piece.
+  const spawnReach = spawn ? reachableSet(b) : null;
+  // Bathroom furniture is more stubborn than the generic repair relocation: a narrow start house
+  // can have four loot pieces in the only usable 2x2 while the rest of the room is full. Search
+  // the whole building (same room first), and keep every currently reachable floor tile reachable
+  // so a piece cannot be parked in the only corridor. The old tile is restored on failure.
+  const relocateWide = (o, banned) => {
+    const oldF = o.f | 0, oldX = o.x, oldY = o.y;
+    const home = roomOf(b, oldX, oldY);
+    const wallMounted = wallSideAt(oldX, oldY, oldF) === oldF;
+    W.setObj(oldX, oldY, null);
+    const before = reachableSet(b);
+    const wall = [], free = [];
+    for (let y = b.y + 1; y < b.y + b.h - 1; y++) for (let x = b.x + 1; x < b.x + b.w - 1; x++) {
+      if ((x === oldX && y === oldY) || !freeAt(x, y) || blocksDoor(b, x, y)) continue;
+      if (banned && banned.has(key(x, y))) continue;
+      const side = wallSideAt(x, y, wallMounted ? oldF : -1);
+      const same = home && x >= home.x0 && x <= home.x1 && y >= home.y0 && y <= home.y1;
+      const c = [x, y, side, same ? 0 : 1, Math.abs(x - oldX) + Math.abs(y - oldY)];
+      (side >= 0 ? wall : free).push(c);
+    }
+    const byCost = (p, q) => p[3] - q[3] || p[4] - q[4];
+    const order = [];
+    if (wallMounted) {
+      order.push(...wall.filter(c => c[3] === 0).sort(byCost), ...wall.filter(c => c[3] !== 0).sort(byCost));
+    } else {
+      order.push(...wall.filter(c => c[3] === 0).sort(byCost), ...free.filter(c => c[3] === 0).sort(byCost));
+    }
+    for (const c of free.sort(byCost)) if (!order.includes(c)) order.push(c);
+    for (const c of wall.sort(byCost)) if (!order.includes(c)) order.push(c);
+    if (o.t === O.TV) {
+      const visible = order.filter(c => c[2] === 0 || c[2] === 1);
+      const rest = order.filter(c => c[2] !== 0 && c[2] !== 1);
+      order.length = 0;
+      for (const c of visible) order.push(c);
+      for (const c of rest) order.push(c);
+    }
+    for (const c of order) {
+      o.f = c[2] >= 0 ? c[2] : oldF;
+      W.setObj(c[0], c[1], o);
+      const after = reachableSet(b);
+      let ok = approachIn(after, c[0], c[1]) && (!isInteractive(o.t) || focusWins(after, c[0], c[1], o)) && preserves(b, before, after, o);
+      if (ok) for (const k of before) if (k !== key(c[0], c[1]) && !after.has(k)) { ok = false; break; }
+      if (ok) return true;
+      W.setObj(c[0], c[1], null);
+    }
+    o.f = oldF;
+    W.setObj(oldX, oldY, o);
+    return false;
+  };
+
+  // Enumerate every 2x2 interior in the living room that can be closed with real walls plus
+  // screens. A side is either fully a building wall or fully open interior; mixed sides (a door,
+  // window or existing screen on one half) are rejected so a screen can never land in/over one.
+  const candidates = [];
+  const rel = [[0, 0], [1, 0], [0, 1], [1, 1]];
+  for (let by = a.y0; by <= a.y1 - 1; by++) for (let bx = a.x0; bx <= a.x1 - 1; bx++) {
+    const inside = rel.map(t => [bx + t[0], by + t[1]]);
+    if (!inside.every(([x, y]) => inLiving(x, y))) continue;
+    if (inside.some(([x, y]) => structural(x, y))) continue;
+    const defs = sideDefs(bx, by);
+    const wallSides = new Set();
+    let bad = false;
+    for (const s of ['N', 'S', 'W', 'E']) {
+      const [p0, p1] = defs[s].pair;
+      const w0 = isShell(p0[0], p0[1]), w1 = isShell(p1[0], p1[1]);
+      if (w0 && w1) { wallSides.add(s); continue; }
+      if (w0 || w1) { bad = true; break; }
+      if (!inLiving(p0[0], p0[1]) || !inLiving(p1[0], p1[1])) { bad = true; break; }
+      if (structural(p0[0], p0[1]) || structural(p1[0], p1[1])) { bad = true; break; }
+    }
+    if (bad) continue;
+    const doorSides = ['N', 'S', 'W', 'E'].filter(s => !wallSides.has(s));
+    if (!doorSides.length) continue;
+    for (const door of doorSides) for (let openIdx = 0; openIdx < 2; openIdx++) {
+      const opening = defs[door].pair[openIdx];
+      if (!inLiving(opening[0], opening[1]) || structural(opening[0], opening[1])) continue;
+      const free = freeFor(bx, by, door, openIdx);
+      const screens = [];
+      let screenOk = true;
+      for (const s of doorSides) {
+        for (let i = 0; i < 2; i++) {
+          if (s === door && i === openIdx) continue;
+          const [x, y] = defs[s].pair[i];
+          if (!inLiving(x, y) || structural(x, y) || nearDoor(b, x, y) || nearWindow(x, y)) { screenOk = false; break; }
+          screens.push([x, y, defs[s].f]);
+        }
+        if (!screenOk) break;
+      }
+      if (!screenOk) continue;
+      // Fixture assignment: the toilet must be the passable tile next to the doorway tile; the
+      // sink and shower fill the other two. Prefer a corner shower (more walls) and an easy sink.
+      const frel = [free[0] - bx, free[1] - by];
+      const neighbors = rel.filter(t => (t[0] !== frel[0] || t[1] !== frel[1]) && Math.abs(t[0] - frel[0]) + Math.abs(t[1] - frel[1]) === 1);
+      let bestLayout = null;
+      for (const tr of neighbors) {
+        const rest = rel.filter(t => t !== tr && (t[0] !== frel[0] || t[1] !== frel[1]));
+        for (let sw = 0; sw < 2; sw++) {
+          const sr = rest[sw], kr = rest[1 - sw];
+          const shower = [bx + sr[0], by + sr[1]], sink = [bx + kr[0], by + kr[1]], toilet = [bx + tr[0], by + tr[1]];
+          let score = wallCount(shower[0], shower[1]) * 5 + wallCount(sink[0], sink[1]) * 2 + wallCount(toilet[0], toilet[1]);
+          if (Math.abs(shower[0] - free[0]) + Math.abs(shower[1] - free[1]) !== 1) score += 3;
+          if (Math.abs(sink[0] - free[0]) + Math.abs(sink[1] - free[1]) === 1) score += 4;
+          if (!bestLayout || score > bestLayout.score) bestLayout = { score, shower, sink, toilet };
+        }
+      }
+      if (!bestLayout) continue;
+      const req = inside.concat(screens.map(s => [s[0], s[1]]), [opening]);
+      const blockers = [];
+      for (const [x, y] of req) { const o = W.getObj(x, y); if (o && blockers.indexOf(o) < 0) blockers.push(o); }
+      const loot = blockers.filter(o => !!o.loot).length;
+      const score = blockers.length * 8 + loot * 5 + screens.length * 2 + (4 - wallSides.size) * 3;
+      candidates.push({ bx, by, door, openIdx, opening, free, screens, layout: bestLayout, req, blockers, score });
+    }
+  }
+  if (!candidates.length) return false;
+  candidates.sort((p, q) => p.score - q.score || p.by - q.by || p.bx - q.bx);
+
+  // Snapshot the living room once. Every rejected candidate restores exactly this state before the
+  // next one is tried, so a relocation can never leak between layouts.
+  const snap = new Map(), groundSnap = new Map();
+  for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
+    snap.set(key(x, y), W.getObj(x, y));
+    groundSnap.set(key(x, y), W.ground[W.idx(x, y)]);
+  }
+  const propsBefore = b.props.slice();
+  const removedLen = W.removed ? W.removed.length : 0;
+  const spawnBefore = spawn ? [spawn[0], spawn[1]] : null;
+  const restore = () => {
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) W.setObj(x, y, snap.get(key(x, y)) || null);
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) W.ground[W.idx(x, y)] = groundSnap.get(key(x, y));
+    b.props.length = 0;
+    for (const o of propsBefore) b.props.push(o);
+    if (W.removed) W.removed.length = removedLen;
+    if (spawn && spawnBefore) { spawn[0] = spawnBefore[0]; spawn[1] = spawnBefore[1]; }
+  };
+
+  // Try candidates in two passes: first preserve every piece by relocating it, then (only if no
+  // layout works) allow a non-loot piece to be cleared. Loot containers are never deleted.
+  for (let pass = 0; pass < 2; pass++) {
+    for (const c of candidates) {
+      // A start-house spawn inside the footprint must move to a free tile outside it. The open
+      // doorway itself is fine; screens and fixtures are not.
+      if (spawn) {
+        const sx = Math.floor(spawn[0]), sy = Math.floor(spawn[1]);
+        const onFootprint = c.screens.some(s => s[0] === sx && s[1] === sy) ||
+          (c.free[0] === sx && c.free[1] === sy) ||
+          (c.layout.toilet[0] === sx && c.layout.toilet[1] === sy) ||
+          (c.layout.sink[0] === sx && c.layout.sink[1] === sy) ||
+          (c.layout.shower[0] === sx && c.layout.shower[1] === sy);
+        if (onFootprint) {
+          let found = false;
+          for (let y = a.y0; y <= a.y1 && !found; y++) for (let x = a.x0; x <= a.x1; x++) {
+            if (c.req.some(t => t[0] === x && t[1] === y)) continue;
+            if (!spawnReach || !spawnReach.has(key(x, y))) continue;
+            if (W.getObj(x, y) || W.isSolid(x, y) || nearDoor(b, x, y)) continue;
+            spawn[0] = x + 0.5; spawn[1] = y + 0.5; found = true; break;
+          }
+          if (!found) { restore(); continue; }
+        }
+      }
+      const banned = new Set(c.req.map(t => key(t[0], t[1])));
+      if (spawn) banned.add(key(Math.floor(spawn[0]), Math.floor(spawn[1])));
+      // Keep the tile just outside the doorway free. Otherwise a relocated couch/wardrobe can sit
+      // in the only route from the bathroom back into the living room and turn it into a dead end.
+      const out = c.door === 'N' ? [c.opening[0], c.by - 2] : c.door === 'S' ? [c.opening[0], c.by + 3] :
+        c.door === 'W' ? [c.bx - 2, c.opening[1]] : [c.bx + 3, c.opening[1]];
+      if (inLiving(out[0], out[1])) banned.add(key(out[0], out[1]));
+      // Loot first: a container that can be saved must get the best remaining spot.
+      const ordered = c.blockers.slice().sort((p, q) => (q.loot ? 1 : 0) - (p.loot ? 1 : 0));
+      let movedOk = true;
+      for (const o of ordered) {
+        if (W.getObj(o.x, o.y) !== o) continue;
+        const moved = relocateWide(o, banned);
+        if (!moved) {
+          if (o.loot || pass === 0) { movedOk = false; break; }
+          // pass 1: a non-loot piece may simply be cleared
+          W.removeObj(o.x, o.y);
+          const oi = b.props.indexOf(o); if (oi >= 0) b.props.splice(oi, 1);
+        }
+      }
+      if (!movedOk || c.req.some(t => !!W.getObj(t[0], t[1]))) { restore(); continue; }
+
+      const before = reachableSet(b);
+      const expected = new Set(before);
+      for (const s of c.screens) expected.delete(key(s[0], s[1]));
+      expected.delete(key(c.layout.sink[0], c.layout.sink[1]));
+      expected.delete(key(c.layout.shower[0], c.layout.shower[1]));
+      // Only pieces that were usable before matter: the generator can already leave a packed
+      // kitchen fixture without a free neighbour, and the bathroom must not make that worse.
+      const beforeUsable = new Set();
+      for (const o of b.props) if (isInteractive(o.t) && approachIn(before, o.x, o.y)) beforeUsable.add(o);
+
+      // Tiled bathroom floor, then the screen panels, then the fixtures.
+      for (const [x, y] of c.req.slice(0, 4)) W.ground[W.idx(x, y)] = G.TILE;
+      for (const [x, y, f] of c.screens) W.setObj(x, y, { t: O.SCREEN, f, v: (x * 7 + y * 13) & 3, b: b.id });
+      const sinkObj = { t: O.SINK, f: wallSideOf(c.layout.sink[0], c.layout.sink[1]), b: b.id, v: (c.layout.sink[0] * 7 + c.layout.sink[1] * 13) & 3 };
+      const toiletObj = { t: O.TOILET, f: wallSideOf(c.layout.toilet[0], c.layout.toilet[1]), b: b.id, v: (c.layout.toilet[0] * 7 + c.layout.toilet[1] * 13) & 3 };
+      const showerObj = { t: O.SHOWER, f: 0, b: b.id, v: (c.layout.shower[0] * 7 + c.layout.shower[1] * 13) & 3 };
+      W.setObj(c.layout.toilet[0], c.layout.toilet[1], toiletObj);
+      W.setObj(c.layout.sink[0], c.layout.sink[1], sinkObj);
+      W.setObj(c.layout.shower[0], c.layout.shower[1], showerObj);
+      b.props.push(toiletObj, sinkObj, showerObj);
+
+      const after = reachableSet(b);
+      let good = after.has(key(c.opening[0], c.opening[1])) && after.has(key(c.free[0], c.free[1])) &&
+        after.has(key(c.layout.toilet[0], c.layout.toilet[1]));
+      if (good) for (const k of expected) if (!after.has(k)) { good = false; break; }
+      if (good) good = orthoApproach(after, c.layout.sink[0], c.layout.sink[1]) && orthoApproach(after, c.layout.shower[0], c.layout.shower[1]);
+      if (good) good = focusWins(after, c.layout.sink[0], c.layout.sink[1], sinkObj);
+      if (good) {
+        for (const o of beforeUsable) {
+          if (b.props.indexOf(o) < 0) continue;
+          if (!approachIn(after, o.x, o.y)) { good = false; break; }
+        }
+      }
+      if (good && spawn) {
+        const sx = Math.floor(spawn[0]), sy = Math.floor(spawn[1]);
+        good = !W.isSolid(sx, sy) && after.has(key(sx, sy));
+      }
+      if (good) return true;
+      restore();
+    }
+  }
+  return false;
+}
+Bld.addStartHouseBathroom = addStartHouseBathroom;
+
 // ============================
 // End House Expansion System
 // ============================

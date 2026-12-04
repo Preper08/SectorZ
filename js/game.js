@@ -12,7 +12,11 @@
     const diffKey = (saved && saved.difficulty) || DSZ.settings.difficulty || 'normal';
     const difficulty = DSZ.DIFF_KEYS.indexOf(diffKey) >= 0 ? diffKey : 'normal';
     DSZ.DIFFCUR = DSZ.DIFF[difficulty];
+    // Old saves predate the start-house bathroom. Regenerate their exact world without it; a new
+    // game (or a save made after the bathroom existed) gets the bathroom as part of generation.
+    DSZ.Gen.allowBathroom = !saved || !!saved.bathroom;
     DSZ.Gen.generate(seed);
+    DSZ.Gen.allowBathroom = true;
     const Gn = DSZ.Gen;
     const S = Game.S = {
       seed, time: 0, hour: C.START_HOUR, day: 1, difficulty: difficulty, cam: { x: 0, y: 0, zoom: 1, tz: 1, shake: 0 }, player: null, zombies: [], cars: [], drops: [], particles: [], decals: [], tracks: [], snowCover: 0, bullets: [], glowLights: [], noiseEvents: [],
@@ -1276,6 +1280,7 @@
     return {
       horde: { active: S.horde.active, night: S.horde.night, announced: S.horde.announced, surgeT: S.horde.surgeT, spawned: S.horde.spawned, left: S.horde.left, nights: S.horde.nights, killed: S.horde.killed || 0 },
       v: 1, seed: S.seed, hour: S.hour, day: S.day, difficulty: S.difficulty || 'normal', stats: S.stats,
+      bathroom: DSZ.Gen.hasBathroom ? 1 : 0,
       weather: { rain: S.weather.rain, target: S.weather.target, snow: S.weather.snow || 0, targetSnow: S.weather.targetSnow || 0, front: S.weather.front, phase: S.weather.phase, dur: S.weather.dur, pt: S.weather.pt, peak: S.weather.peak, anom: S.weather.anom || 0 }, snowCover: S.snowCover || 0,
       player: { x: p.x, y: p.y, hp: p.hp, food: p.food, water: p.water, stamina: p.stamina, energy: p.energy, infection: p.infection, bleed: p.bleed, broken: p.broken, inv: p.inv, lightOn: p.lightOn, appearance: p.appearance, wet: p.wet || 0 },
       dog: S.dog ? { x: S.dog.x, y: S.dog.y, ang: S.dog.ang, name: S.dog.name, bond: S.dog.bond, unfed: S.dog.unfed, stay: !!S.dog.stay } : null,

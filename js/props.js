@@ -809,6 +809,35 @@
     return f;
   };
   B3[O.SINK] = () => { const f = B(-0.3, -0.45, 0, 0.3, 0.45, 0.9, [180, 182, 184], { top: [200, 204, 206] }); f.push(...B(0.0, -0.18, 0.9, 0.22, 0.18, 0.96, [120, 126, 132])); for (const s of f) if (s.role === 'px') s.d = doors2; return f; };
+  // A one-tile glass shower cabin: shallow tray, four see-through panels with a slim metal frame,
+  // an open top, and a shower head on one side. The glass faces use the renderer's inset-pane
+  // treatment, so the cabin reads as transparent without needing per-object alpha.
+  B3[O.SHOWER] = () => {
+    const z = v => v * PROP_Z;
+    const frame = [150, 158, 164], tray = [206, 210, 212], chrome = [176, 182, 186];
+    const f = [];
+    f.push(...B(-0.45, -0.45, 0, 0.45, 0.45, 0.09, tray, { top: [226, 230, 232] }));
+    f.push(...B(-0.35, -0.35, 0.09, 0.35, 0.35, 0.11, [188, 194, 198], { top: [204, 210, 214] }));
+    const glass = G3.frustum(
+      [-0.4, 0.4, -0.4, 0.4, z(0.1)],
+      [-0.4, 0.4, -0.4, 0.4, z(1.9)],
+      [148, 162, 168],
+      { front: [148, 162, 168], back: [148, 162, 168], side: [148, 162, 168], top: [148, 162, 168],
+        glassF: true, glassB: true, glassS: true, glassCol: [58, 84, 96], inset: 0.9 }
+    );
+    for (const face of glass) if (face.role !== 'top') f.push(face);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1])
+      f.push(...B(sx * 0.41 - 0.035, sy * 0.41 - 0.035, 0.08, sx * 0.41 + 0.035, sy * 0.41 + 0.035, 1.94, frame));
+    f.push(...B(-0.44, -0.44, 1.9, 0.44, -0.4, 1.96, frame));
+    f.push(...B(-0.44, 0.4, 1.9, 0.44, 0.44, 1.96, frame));
+    f.push(...B(-0.44, -0.4, 1.9, -0.4, 0.4, 1.96, frame));
+    f.push(...B(0.4, -0.4, 1.9, 0.44, 0.4, 1.96, frame));
+    f.push(...B(0.23, -0.35, 1.28, 0.31, -0.27, 1.58, chrome));
+    f.push(...B(0.1, -0.38, 1.58, 0.31, -0.24, 1.65, chrome));
+    f.push(...B(0.06, -0.36, 1.53, 0.36, -0.26, 1.59, [116, 124, 130]));
+    f.push(...B(-0.07, -0.07, 0.11, 0.07, 0.07, 0.13, [92, 98, 102], { top: [74, 80, 84] }));
+    return f;
+  };
   // A prison cot for holding cells: bare steel frame, thin grey mattress, no colourful
   // bedding. Selected with o.prison on a normal O.BED tile, so the cell still behaves exactly
   // like a bed (it is still solid and still hides cell loot underneath) and no new object id

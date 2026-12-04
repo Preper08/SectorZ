@@ -349,6 +349,7 @@
   Gen.generate = function (seed) {
     rng = U.mulberry32(seed);
     Gen.carSpecs = []; Gen.zombieSpawns = []; Gen.marks = new Map(); Gen.poi = [];
+    Gen.hasBathroom = false;
     W.init(seed);
     terrain();
     // blocks: [row][col] types
@@ -464,6 +465,11 @@
     // repairProps runs last and can relocate furniture (or clear a neighbour of an unusable piece),
     // so adding the screen earlier could leave a panel removed or a room sealed afterwards.
     if (startHouse) Bld.addStartHousePartition(DSZ, startHouse, Gen.playerSpawn);
+    // A small screened bathroom is fitted into the living room after the zone screen exists, so
+    // both dividers see the final furniture layout and the bathroom can never overwrite the
+    // kitchen/living opening. Old saves predate the bathroom: `allowBathroom` lets them reload the
+    // exact house they were saved with, while new worlds (and saves made from them) get it.
+    if (startHouse && DSZ.Gen.allowBathroom !== false) Gen.hasBathroom = Bld.addStartHouseBathroom(DSZ, startHouse, Gen.playerSpawn);
     return Gen;
   };
 
