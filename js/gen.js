@@ -474,6 +474,9 @@
     // bathroom pass can relocate a couch/TV or add a screen in front of a set, so this has to
     // run after it; it only rewrites positions/facings, never touches the RNG.
     Bld.arrangeTvRooms(Gen.playerSpawn);
+    // Then give the rest of the start house the same treatment: every piece against a sensible
+    // wall (kitchen fixtures in one run, beds toward corners, chairs tucked at the table).
+    if (startHouse) Bld.arrangeStartHouseFurniture(startHouse, Gen.playerSpawn, Gen.zombieSpawns);
     return Gen;
   };
 

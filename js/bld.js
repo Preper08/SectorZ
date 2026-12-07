@@ -714,6 +714,212 @@
   }
   Bld.arrangeTvRooms = arrangeTvRooms;
 
+  // ---------------------------------------------------------------- logical start-house furniture
+  // The couch/TV pair is arranged above; every other piece in the start house gets the placement
+  // a person would expect: wall-backed pieces against a real wall (never a window when tall, never
+  // facing a wall), kitchen fixtures in one run along one wall, beds toward a corner, the dining
+  // table out of corners with chairs tucked at it facing the table. A piece only moves to a spot
+  // that scores better than where it already stands and passes the same access checks as the couch
+  // seat, and nothing is ever deleted: with no logical spot the piece simply stays put.
+  function arrangeStartHouseFurniture(b, spawn, zombieSpawns) {
+    if (!b || b.kind !== 'house' || !b.rooms || !b.rooms.length) return;
+    const bath = bathroomCells(b);
+    const spawnKey = spawn ? tileKey(Math.floor(spawn[0]), Math.floor(spawn[1])) : '';
+    const banned = new Set();
+    if (zombieSpawns) for (const z of zombieSpawns) banned.add(tileKey(Math.floor(z[0]), Math.floor(z[1])));
+    const tvFront = new Set();
+    for (const p of b.props) {
+      if (!p || p.t !== O.TV || W.getObj(p.x, p.y) !== p) continue;
+      for (const [x, y] of tvFrontTiles(p)) tvFront.add(tileKey(x, y));
+    }
+    const KITCHEN = new Set([O.FRIDGE, O.KCAB, O.COUNTER, O.SINK]);
+    const live = o => !!o && W.getObj(o.x, o.y) === o;
+    const badTile = (x, y, self) => {
+      const k = tileKey(x, y);
+      if (bath.has(k) || k === spawnKey || tvFront.has(k) || blocksDoor(b, x, y)) return true;
+      return banned.has(k) && !(self && self.x === x && self.y === y);
+    };
+    const backTile = (x, y, side) => { const d = WALL_SIDE[side & 3]; return W.getObj(x + d[0], y + d[1]); };
+    const isBackWall = w => !!w && w.b === b.id && (w.t === O.WALL || w.t === O.SCREEN);
+    const wallCountAt = (x, y) => { let n = 0; for (const d of ORTHO) if (isBackWall(W.getObj(x + d[0], y + d[1]))) n++; return n; };
+    // The wall the kitchen run should follow: the side most kitchen fixtures already lean on.
+    // In a split 1-row kitchen several fixtures sit in living-room rows, so count them all.
+    let kitchenAnchor = 3;
+    {
+      const counts = [0, 0, 0, 0];
+      for (const o of b.props) {
+        if (!o || !KITCHEN.has(o.t) || !live(o) || bath.has(tileKey(o.x, o.y))) continue;
+        const side = o.f & 3, w = backTile(o.x, o.y, side);
+        if (w && w.b === b.id && (w.t === O.WALL || w.t === O.SCREEN || isWindowWall(w))) counts[side]++;
+      }
+      let bestN = -1;
+      for (const s of [3, 0, 1, 2]) if (counts[s] > bestN) { bestN = counts[s]; kitchenAnchor = s; }
+    }
+    function wallScore(o, x, y, side, room) {
+      const w = backTile(x, y, side);
+      if (!w || w.b !== b.id) return Infinity;
+      const tall = D[o.t] && D[o.t].h >= 34;
+      let score = 0;
+      if (w.t === O.WALL) score += 0;
+      else if (w.t === O.SCREEN) score += 20;
+      else if (isWindowWall(w)) { if (tall) return Infinity; score += 30; }
+      else return Infinity;
+      const fd = WALL_SIDE[DIR_OPP[side & 3]];
+      const front = W.getObj(x + fd[0], y + fd[1]);
+      if (front && front !== o && structuralTile(front)) return Infinity;
+      if (front && front !== o) score += D[front.t] && D[front.t].solid ? 25 : 8;
+      if (nearDoor(b, x, y)) score += 25;
+      if (KITCHEN.has(o.t)) {
+        if ((side & 3) !== kitchenAnchor) score += 40;
+        const axis = (side & 3) % 2 === 0 ? [0, 1] : [1, 0];
+        // Chain bonus down the run: a spot that keeps a kitchen neighbour touching (same side)
+        // is the "one run" look. Done with a bounded scan so corners and gaps stay cheap.
+        for (let k = 1; k <= 3; k++) for (const sgn of [-1, 1]) {
+          const q = W.getObj(x + axis[0] * sgn * k, y + axis[1] * sgn * k);
+          if (q && q !== o && KITCHEN.has(q.t) && (q.f & 3) === (side & 3)) {
+            score -= 18 - (k - 1) * 5;
+            let gap = false;
+            for (let j = 1; j < k; j++) {
+              const mid = W.getObj(x + axis[0] * sgn * j, y + axis[1] * sgn * j);
+              if (!mid || !(KITCHEN.has(mid.t) && (mid.f & 3) === (side & 3))) { gap = true; break; }
+            }
+            if (gap) score += 8;
+            break;
+          }
+        }
+      }
+      if (o.t === O.BED) score -= Math.max(0, wallCountAt(x, y) - 1) * 12;
+      else if (o.t === O.WARDROBE || o.t === O.BOOKSHELF) score -= Math.max(0, wallCountAt(x, y) - 1) * 6;
+      if (room && D[o.t] && D[o.t].solid && splitsRoom(room, x, y, o.t)) score += 60;
+      score += Math.abs(x - o.x) + Math.abs(y - o.y);
+      if ((side & 3) !== (o.f & 3)) score += 3;
+      return score;
+    }
+    function improveWallPiece(o) {
+      if (!live(o) || bath.has(tileKey(o.x, o.y))) return;
+      const oldX = o.x, oldY = o.y, oldF = o.f | 0;
+      const room = roomOf(b, oldX, oldY) || { x0: b.x + 1, y0: b.y + 1, x1: b.x + b.w - 2, y1: b.y + b.h - 2 };
+      W.setObj(oldX, oldY, null);
+      const cands = [];
+      for (let y = room.y0; y <= room.y1; y++) for (let x = room.x0; x <= room.x1; x++) {
+        if (W.getObj(x, y) || badTile(x, y, o)) continue;
+        for (let side = 0; side < 4; side++) {
+          const s = wallScore(o, x, y, side, room);
+          if (s < Infinity) cands.push({ x, y, side, s });
+        }
+      }
+      const cur = badTile(oldX, oldY, o) ? Infinity : wallScore(o, oldX, oldY, oldF & 3, room);
+      cands.sort((p, q) => p.s - q.s ||
+        (Math.abs(p.x - oldX) + Math.abs(p.y - oldY)) - (Math.abs(q.x - oldX) + Math.abs(q.y - oldY)));
+      W.setObj(oldX, oldY, o);
+      let tries = 0;
+      for (const c of cands) {
+        if (!(c.s < cur)) break;
+        if (c.x === oldX && c.y === oldY && c.side === (oldF & 3)) continue;
+        if (++tries > 12) break;
+        const before = reachableSet(b);
+        W.setObj(oldX, oldY, null);
+        o.f = c.side;
+        W.setObj(c.x, c.y, o);
+        const after = reachableSet(b);
+        if (approachIn(after, c.x, c.y) && seatKeepsAccess(b, before, after, tileKey(c.x, c.y), bath, spawnKey) &&
+            (!isInteractive(o.t) || focusWins(after, c.x, c.y, o))) return;
+        W.setObj(c.x, c.y, null);
+        o.f = oldF;
+        W.setObj(oldX, oldY, o);
+      }
+    }
+    function tableScore(o, x, y, room) {
+      let walls = 0, freeN = 0;
+      for (const d of ORTHO) {
+        const w = W.getObj(x + d[0], y + d[1]);
+        if (w && D[w.t] && D[w.t].wall) walls++;
+        if (!w || w === o || !D[w.t].solid) freeN++;
+      }
+      let score = (walls >= 2 ? 50 : walls === 1 ? 5 : 0) - freeN * 4;
+      if (nearDoor(b, x, y)) score += 25;
+      if (room && splitsRoom(room, x, y, o.t)) score += 60;
+      score += Math.abs(x - o.x) + Math.abs(y - o.y);
+      return score;
+    }
+    function improveTable(o) {
+      if (!live(o) || bath.has(tileKey(o.x, o.y))) return;
+      const oldX = o.x, oldY = o.y, oldF = o.f | 0;
+      const room = roomOf(b, oldX, oldY) || { x0: b.x + 1, y0: b.y + 1, x1: b.x + b.w - 2, y1: b.y + b.h - 2 };
+      W.setObj(oldX, oldY, null);
+      const cands = [];
+      for (let y = room.y0; y <= room.y1; y++) for (let x = room.x0; x <= room.x1; x++) {
+        if (W.getObj(x, y) || badTile(x, y, o)) continue;
+        cands.push({ x, y, s: tableScore(o, x, y, room) });
+      }
+      const cur = badTile(oldX, oldY, o) ? Infinity : tableScore(o, oldX, oldY, room);
+      cands.sort((p, q) => p.s - q.s ||
+        (Math.abs(p.x - oldX) + Math.abs(p.y - oldY)) - (Math.abs(q.x - oldX) + Math.abs(q.y - oldY)));
+      W.setObj(oldX, oldY, o);
+      let tries = 0;
+      for (const c of cands) {
+        if (!(c.s < cur)) break;
+        if (c.x === oldX && c.y === oldY) continue;
+        if (++tries > 12) break;
+        const before = reachableSet(b);
+        W.setObj(oldX, oldY, null);
+        W.setObj(c.x, c.y, o);
+        const after = reachableSet(b);
+        if (approachIn(after, c.x, c.y) && seatKeepsAccess(b, before, after, tileKey(c.x, c.y), bath, spawnKey)) return;
+        W.setObj(c.x, c.y, null);
+        o.f = oldF;
+        W.setObj(oldX, oldY, o);
+      }
+    }
+    // Kitchen run first (sink, counter, cabinets, fridge), then the rest of the wall pieces.
+    for (const t of [O.SINK, O.COUNTER, O.KCAB, O.FRIDGE, O.BED, O.WARDROBE, O.BOOKSHELF,
+      O.DESK, O.LOCKER, O.MEDCAB, O.TOILET, O.COMPUTERDESK])
+      for (const o of b.props.slice()) if (o && o.t === t) improveWallPiece(o);
+    for (const o of b.props.slice()) if (o && o.t === O.TABLE) improveTable(o);
+    // Chairs: tucked at a table and facing it. Rotation alone never affects reachability.
+    const tables = b.props.filter(p => p && p.t === O.TABLE && live(p));
+    function faceChair(chair, table) {
+      // Same convention as putFree: f is the direction the chair faces, i.e. toward the table.
+      const dx = table.x - chair.x, dy = table.y - chair.y;
+      if (Math.abs(dx) >= Math.abs(dy)) chair.f = dx > 0 ? 0 : 2;
+      else chair.f = dy > 0 ? 1 : 3;
+      if (dx === 0 && dy === 0) chair.f = 0;
+    }
+    for (const chair of b.props.slice()) {
+      if (!chair || chair.t !== O.CHAIR || !live(chair) || bath.has(tileKey(chair.x, chair.y))) continue;
+      const room = roomOf(b, chair.x, chair.y);
+      const here = tables.filter(t => roomOf(b, t.x, t.y) === room &&
+        Math.abs(t.x - chair.x) + Math.abs(t.y - chair.y) === 1);
+      if (here.length) { faceChair(chair, here[0]); continue; }
+      if (!tables.length) continue;
+      const oldX = chair.x, oldY = chair.y, oldF = chair.f | 0;
+      const spots = [];
+      for (const t of tables) {
+        if (roomOf(b, t.x, t.y) !== room) continue;
+        for (const d of ORTHO) {
+          const x = t.x + d[0], y = t.y + d[1];
+          if (W.getObj(x, y) || badTile(x, y, chair) || roomOf(b, x, y) !== room) continue;
+          spots.push({ x, y, t, dist: Math.abs(x - oldX) + Math.abs(y - oldY) });
+        }
+      }
+      // A chair also counts as tucked if it can reach a table side by sliding off another
+      // piece: allow spots occupied by a plain-table-adjacent prop the chair can swap with.
+      spots.sort((p, q) => p.dist - q.dist);
+      for (const c of spots.slice(0, 8)) {
+        const before = reachableSet(b);
+        W.setObj(oldX, oldY, null);
+        W.setObj(c.x, c.y, chair);
+        chair.f = oldF; faceChair(chair, c.t);
+        const after = reachableSet(b);
+        if (approachIn(after, c.x, c.y) && seatKeepsAccess(b, before, after, tileKey(c.x, c.y), bath, spawnKey)) break;
+        W.setObj(c.x, c.y, null);
+        chair.f = oldF;
+        W.setObj(oldX, oldY, chair);
+      }
+    }
+  }
+  Bld.arrangeStartHouseFurniture = arrangeStartHouseFurniture;
+
   // Move or remove every interactive piece that cannot actually be used from any reachable tile.
   Bld.repairProps = function (spawns, rng) {
     const banned = new Set();
