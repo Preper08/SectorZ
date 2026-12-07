@@ -470,6 +470,10 @@
     // kitchen/living opening. Old saves predate the bathroom: `allowBathroom` lets them reload the
     // exact house they were saved with, while new worlds (and saves made from them) get it.
     if (startHouse && DSZ.Gen.allowBathroom !== false) Gen.hasBathroom = Bld.addStartHouseBathroom(DSZ, startHouse, Gen.playerSpawn);
+    // Last of all, keep every TV screen readable and seat each couch in front of it. The
+    // bathroom pass can relocate a couch/TV or add a screen in front of a set, so this has to
+    // run after it; it only rewrites positions/facings, never touches the RNG.
+    Bld.arrangeTvRooms(Gen.playerSpawn);
     return Gen;
   };
 

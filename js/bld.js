@@ -365,6 +365,355 @@
   }
   Bld.alignHouseProps = alignHouseProps;
 
+  // ---------------------------------------------------------------- TV rooms
+  // Two jobs, run together so a couch never hides the picture it is meant to watch:
+  //  1. keep the two tiles directly in front of every screen free of furniture (the TV
+  //     clearance in repairProps can be undone later by alignHouseProps or the bathroom), and
+  //  2. put the couch on the screen side of the set, far enough back that its sprite never
+  //     covers the glass, facing the screen.
+  function tvFrontTiles(tv) {
+    const d = WALL_SIDE[DIR_OPP[tv.f & 3]];
+    return [[tv.x + d[0], tv.y + d[1]], [tv.x + d[0] * 2, tv.y + d[1] * 2]];
+  }
+  function tvScreenSide(tv) { return DIR_OPP[tv.f & 3]; }
+  function keepInFront(o) {
+    return !!o && (o.t === O.TV || o.t === O.COUCH || o.t === O.SINK || o.t === O.TOILET ||
+      o.t === O.SHOWER || o.t === O.FRIDGE || o.t === O.KCAB || o.t === O.COUNTER);
+  }
+  function structuralTile(o) {
+    return !!o && ((D[o.t] && D[o.t].wall) || o.t === O.SCREEN);
+  }
+  // The small bathroom fitted into a living room is not a separate room, so its four tiles and
+  // the ring around them are marked here: a couch or a relocated set must never land inside it.
+  function bathroomCells(b) {
+    const out = new Set();
+    for (let y = b.y; y < b.y + b.h - 1; y++) for (let x = b.x; x < b.x + b.w - 1; x++) {
+      let shower = 0, sink = 0, toilet = 0;
+      for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) {
+        const o = W.getObj(cx, cy);
+        if (!o) continue;
+        if (o.t === O.SHOWER) shower++;
+        else if (o.t === O.SINK) sink++;
+        else if (o.t === O.TOILET) toilet++;
+      }
+      if (!shower || !sink || !toilet) continue;
+      for (let yy = y - 1; yy <= y + 2; yy++) for (let xx = x - 1; xx <= x + 2; xx++) out.add(tileKey(xx, yy));
+    }
+    return out;
+  }
+  // A screen or real wall in the viewing corridor can never be cleared, so move the set to a
+  // free west/north wall in a living room or bedroom instead. Props in front of the new spot are
+  // cleared afterwards by the same pass that clears the old one.
+  function findSpawnSpot(b, bath, avoidKey, extraAvoid) {
+    const reach = reachableSet(b);
+    const ok = (x, y) => {
+      const k = tileKey(x, y);
+      if (k === avoidKey || bath.has(k) || (extraAvoid && extraAvoid.has(k))) return false;
+      if (W.getObj(x, y) || nearDoor(b, x, y)) return false;
+      return reach.has(k);
+    };
+    for (const r of b.rooms) for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) if (ok(x, y)) return [x, y];
+    for (let y = b.y + 1; y < b.y + b.h - 1; y++) for (let x = b.x + 1; x < b.x + b.w - 1; x++) if (ok(x, y)) return [x, y];
+    return null;
+  }
+  function relocateBlockedTv(b, tv, bath, spawn) {
+    const spawnKey = spawn ? tileKey(Math.floor(spawn[0]), Math.floor(spawn[1])) : '';
+    const room = roomOf(b, tv.x, tv.y);
+    const rooms = room && (room.type === 'living' || room.type === 'bedroom') ? [room]
+      : b.rooms.filter(r => r && (r.type === 'living' || r.type === 'bedroom'));
+    // Tier 1 leans the set on a real wall. Tier 2 accepts one of this house's own folding screens
+    // as the backing: in a room whose whole west/north side is taken by fixtures, a set in front of
+    // a divider still reads on screen, while one turned away from the camera is just a black box.
+    // Tier 3 is a free-standing set (no backing at all): the last resort for a room with no wall
+    // or divider left, because a floating TV that the player can read beats an invisible one.
+    const scan = (screenBack, freeStanding) => {
+      const out = [];
+      for (const r of rooms) for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+        if (W.getObj(x, y) || blocksDoor(b, x, y) || bath.has(tileKey(x, y))) continue;
+        for (const side of [0, 1]) {
+          if (!freeStanding) {
+            const d = WALL_SIDE[side], wall = W.getObj(x + d[0], y + d[1]);
+            if (!wall || wall.b !== b.id) continue;
+            if (wall.t !== O.WALL && !(screenBack && wall.t === O.SCREEN)) continue;
+          }
+          const sd = WALL_SIDE[tvScreenSide({ f: side })];
+          let ok = true;
+          for (let step = 1; step <= 2 && ok; step++) {
+            const q = W.getObj(x + sd[0] * step, y + sd[1] * step);
+            if (q && (structuralTile(q) || (keepInFront(q) && q.t !== O.COUCH && q.t !== O.TV))) ok = false;
+          }
+          if (!ok) continue;
+          out.push([x, y, side, tileKey(x, y) === spawnKey]);
+          break;
+        }
+      }
+      return out;
+    };
+    const tiers = [scan(false, false), scan(true, false), scan(false, true)].filter(t => t.length);
+    if (!tiers.length) return false;
+    const seen = new Set(), cand = [];
+    for (const t of tiers) for (const c of t) {
+      const k = c[0] + ',' + c[1] + '|' + c[2];
+      if (seen.has(k)) continue; seen.add(k); cand.push(c);
+    }
+    if (!cand.length) return false;
+    // Prefer a spot that does not need the player spawn to move, then the nearest one.
+    cand.sort((p, q) => (p[3] ? 1 : 0) - (q[3] ? 1 : 0) ||
+      (Math.abs(p[0] - tv.x) + Math.abs(p[1] - tv.y)) - (Math.abs(q[0] - tv.x) + Math.abs(q[1] - tv.y)));
+    const oldX = tv.x, oldY = tv.y, oldF = tv.f;
+    for (const c of cand) {
+      const dest = tileKey(c[0], c[1]);
+      const before = reachableSet(b);
+      W.setObj(oldX, oldY, null);
+      tv.f = c[2];
+      W.setObj(c[0], c[1], tv);
+      const after = reachableSet(b);
+      // The set is solid. Moving it must not wall off the bathroom (or any other pocket) that
+      // was reachable before; a nicer angle is never worth sealing a room.
+      let ok = true;
+      for (const k of before) if (k !== dest && !after.has(k)) { ok = false; break; }
+      if (ok && c[3]) {
+        const front = new Set();
+        const sd = WALL_SIDE[tvScreenSide({ f: c[2] })];
+        front.add(dest);
+        front.add(tileKey(c[0] + sd[0], c[1] + sd[1]));
+        front.add(tileKey(c[0] + sd[0] * 2, c[1] + sd[1] * 2));
+        const alt = findSpawnSpot(b, bath, dest, front);
+        if (alt) { spawn[0] = alt[0] + 0.5; spawn[1] = alt[1] + 0.5; }
+        else ok = false;
+      }
+      if (ok) return true;
+      W.setObj(c[0], c[1], null);
+      tv.f = oldF;
+      W.setObj(oldX, oldY, tv);
+    }
+    return false;
+  }
+  function clearTvFront(b, tv) {
+    let blocked = false;
+    for (const [x, y] of tvFrontTiles(tv)) {
+      const o = W.getObj(x, y);
+      if (!o) continue;
+      if (keepInFront(o) || structuralTile(o)) {
+        if (o.t !== O.COUCH && o.t !== O.TV) blocked = true;
+        continue;
+      }
+      W.setObj(x, y, null);
+      const i = b.props.indexOf(o); if (i >= 0) b.props.splice(i, 1);
+    }
+    return blocked;
+  }
+  // A solid piece may only take a seat when it leaves the bathroom, the player's spawn, the
+  // front door and every reachable interactive piece usable. Losing a small dead corner of floor
+  // is fine; cutting off a room, the entrance or a loot container is not.
+  function seatKeepsAccess(b, before, after, dest, bath, spawnKey) {
+    if (spawnKey && before.has(spawnKey) && !after.has(spawnKey)) return false;
+    for (const k of bath) if (before.has(k) && !after.has(k)) return false;
+    for (const o of b.props) {
+      if (!o || W.getObj(o.x, o.y) !== o) continue;
+      if (!(o.loot || isInteractive(o.t))) continue;
+      if (approachIn(before, o.x, o.y) && !approachIn(after, o.x, o.y)) return false;
+    }
+    for (const d of b.doors) if (approachIn(before, d[0], d[1]) && !approachIn(after, d[0], d[1])) return false;
+    return true;
+  }
+  // Move the couch to the screen side of the set, at least two tiles back: at one tile the
+  // backrest overlaps the glass from the isometric camera, at two and three it sits below the
+  // picture and the whole screen stays readable.
+  function placeCouchAtScreen(b, couch, tv, bath, spawnKey) {
+    const room = roomOf(b, tv.x, tv.y);
+    if (!room || (room.type !== 'living' && room.type !== 'bedroom')) return false;
+    if (roomOf(b, couch.x, couch.y) !== room) return false;
+    const screen = tvScreenSide(tv), sd = WALL_SIDE[screen];
+    for (const step of [3, 2, 4]) {
+      const x = tv.x + sd[0] * step, y = tv.y + sd[1] * step;
+      if (roomOf(b, x, y) !== room || blocksDoor(b, x, y) || nearDoor(b, x, y)) continue;
+      if (bath.has(tileKey(x, y)) || tileKey(x, y) === spawnKey) continue;
+      let blocked = false;
+      for (let k = 1; k < step && !blocked; k++) if (W.getObj(tv.x + sd[0] * k, tv.y + sd[1] * k)) blocked = true;
+      if (blocked) continue;
+      const oldX = couch.x, oldY = couch.y;
+      const o = W.getObj(x, y);
+      if (o && o !== couch) {
+        if (keepInFront(o) || structuralTile(o)) continue;
+        if (isInteractive(o.t) || o.loot) {
+          // Trade places with a loot container or station in the seat instead of deleting it.
+          const before = reachableSet(b);
+          W.setObj(oldX, oldY, null);
+          W.setObj(x, y, null);
+          W.setObj(x, y, couch);
+          W.setObj(oldX, oldY, o);
+          const after = reachableSet(b);
+          if (seatKeepsAccess(b, before, after, tileKey(x, y), bath, spawnKey)) {
+            couch.f = screen;
+            return true;
+          }
+          W.setObj(x, y, null);
+          W.setObj(oldX, oldY, couch);
+          W.setObj(x, y, o);
+          continue;
+        }
+        W.setObj(x, y, null);           // a plain decorative prop, put back if the seat is refused
+      }
+      const before = reachableSet(b);
+      W.setObj(oldX, oldY, null);
+      W.setObj(x, y, couch);
+      // The couch is solid, so keep everything that matters reachable.
+      const after = reachableSet(b), dest = tileKey(x, y);
+      if (seatKeepsAccess(b, before, after, dest, bath, spawnKey)) {
+        couch.f = screen;               // front side DIR_OPP[f] = opposite the screen normal
+        const i = o && o !== couch ? b.props.indexOf(o) : -1;
+        if (i >= 0) b.props.splice(i, 1);
+        return true;
+      }
+      W.setObj(x, y, null);
+      W.setObj(oldX, oldY, couch);
+      if (o && o !== couch) W.setObj(x, y, o);
+    }
+    return false;
+  }
+  // Very narrow rooms can leave no straight-on seat in front of the set. The couch already
+  // backs onto a real west/north wall, the only walls a TV screen is readable from, so let the
+  // two trade places: mount the set on the couch's wall and seat the couch on the screen side.
+  // Both moves are checked together so neither the bathroom nor the front door gets walled off.
+  function swapTvToCouch(b, couch, tv, bath, spawnKey) {
+    const side = couch.f & 3;
+    if (side !== 0 && side !== 1) return false;          // couch must back onto a west/north wall
+    const back = WALL_SIDE[side], wall = W.getObj(couch.x + back[0], couch.y + back[1]);
+    if (!wall || wall.t !== O.WALL || wall.b !== b.id) return false;
+    const room = roomOf(b, couch.x, couch.y);
+    if (!room || tileKey(couch.x, couch.y) === spawnKey) return false;
+    const screen = DIR_OPP[side], sd = WALL_SIDE[screen];
+    const cx = couch.x, cy = couch.y, oldX = tv.x, oldY = tv.y, oldF = tv.f;
+    const isOldTv = (x, y) => x === oldX && y === oldY;
+    for (const step of [3, 2, 4]) {
+      const x = cx + sd[0] * step, y = cy + sd[1] * step;
+      if (roomOf(b, x, y) !== room || blocksDoor(b, x, y) || nearDoor(b, x, y)) continue;
+      if (bath.has(tileKey(x, y)) || tileKey(x, y) === spawnKey) continue;
+      let blocked = false;
+      for (let k = 1; k < step && !blocked; k++) {
+        const q = W.getObj(cx + sd[0] * k, cy + sd[1] * k);
+        if (q && q !== couch && !isOldTv(q.x, q.y)) blocked = true;
+      }
+      if (blocked) continue;
+      const o = W.getObj(x, y), removable = o && o !== couch && !isOldTv(x, y);
+      if (removable && (keepInFront(o) || structuralTile(o) || isInteractive(o.t) || o.loot)) continue;
+      if (removable) W.setObj(x, y, null);
+      const before = reachableSet(b);
+      W.setObj(cx, cy, null);
+      W.setObj(oldX, oldY, null);
+      W.setObj(x, y, couch);
+      tv.f = side;
+      W.setObj(cx, cy, tv);
+      const after = reachableSet(b), dest = tileKey(x, y);
+      if (seatKeepsAccess(b, before, after, dest, bath, spawnKey)) {
+        couch.f = screen;
+        const i = removable ? b.props.indexOf(o) : -1;
+        if (i >= 0) b.props.splice(i, 1);
+        return true;
+      }
+      W.setObj(x, y, null);
+      W.setObj(cx, cy, couch);
+      tv.f = oldF;
+      W.setObj(oldX, oldY, tv);
+      if (removable) W.setObj(x, y, o);
+    }
+    return false;
+  }
+  // The couch may already stand on the right wall but south/north of the set, and its own wall
+  // spot can be a window (no TV allowed there). Try every other empty west/north wall tile in
+  // the room and keep the first one that lets the couch sit straight in front of the glass.
+  function relocateTvForCouch(b, couch, tv, bath, spawnKey) {
+    const room = roomOf(b, couch.x, couch.y);
+    if (!room) return false;
+    const scan = (screenBack, freeStanding) => {
+      const out = [];
+      for (let y = room.y0; y <= room.y1; y++) for (let x = room.x0; x <= room.x1; x++) {
+        if ((x === tv.x && y === tv.y) || W.getObj(x, y) || blocksDoor(b, x, y) || bath.has(tileKey(x, y))) continue;
+        for (const side of [0, 1]) {
+          if (!freeStanding) {
+            const d = WALL_SIDE[side], wall = W.getObj(x + d[0], y + d[1]);
+            if (!wall || wall.b !== b.id) continue;
+            if (wall.t !== O.WALL && !(screenBack && wall.t === O.SCREEN)) continue;
+          }
+          out.push([x, y, side]);
+          break;
+        }
+      }
+      return out;
+    };
+    const tiers = [scan(false, false), scan(true, false), scan(false, true)].filter(t => t.length);
+    const cand = [];
+    const seen = new Set();
+    for (const t of tiers) for (const c of t) {
+      const k = c[0] + ',' + c[1] + '|' + c[2];
+      if (seen.has(k)) continue; seen.add(k); cand.push(c);
+    }
+    if (!cand.length) return false;
+    cand.sort((p, q) => (Math.abs(p[0] - couch.x) + Math.abs(p[1] - couch.y)) -
+      (Math.abs(q[0] - couch.x) + Math.abs(q[1] - couch.y)) || p[1] - q[1] || p[0] - q[0]);
+    const oldX = tv.x, oldY = tv.y, oldF = tv.f;
+    for (const [x, y, side] of cand) {
+      const before = reachableSet(b);
+      W.setObj(oldX, oldY, null);
+      tv.f = side;
+      W.setObj(x, y, tv);
+      const after = reachableSet(b), dest = tileKey(x, y);
+      // placeCouchAtScreen screens the viewing corridor itself and checks access again.
+      if (seatKeepsAccess(b, before, after, dest, bath, spawnKey) &&
+          placeCouchAtScreen(b, couch, tv, bath, spawnKey)) return true;
+      W.setObj(x, y, null);
+      tv.f = oldF;
+      W.setObj(oldX, oldY, tv);
+    }
+    return false;
+  }
+  function arrangeTvRooms(spawn) {
+    // The spawn is read again for every piece: relocating a set can hand the player a new spawn.
+    const spawnKey = () => spawn ? tileKey(Math.floor(spawn[0]), Math.floor(spawn[1])) : '';
+    // First clear the viewing corridor. If a screen/wall/fixture cannot be cleared, move the set.
+    for (const b of W.blds) {
+      if (!b || b.kind !== 'house') continue;
+      const bath = bathroomCells(b);
+      for (const tv of b.props.slice()) {
+        if (!tv || tv.t !== O.TV || W.getObj(tv.x, tv.y) !== tv) continue;
+        // A set on an east/south wall aims its glass away from the isometric camera, so the
+        // player can never read it (the bathroom's relocation pass can park one there). Send it
+        // to a west/north wall before anything else; the screen is the point of the whole piece.
+        if ((tv.f & 3) > 1) { if (relocateBlockedTv(b, tv, bath, spawn)) clearTvFront(b, tv); continue; }
+        if (clearTvFront(b, tv) && relocateBlockedTv(b, tv, bath, spawn)) clearTvFront(b, tv);
+      }
+    }
+    // Then seat each couch in front of its room's screen.
+    for (const b of W.blds) {
+      if (!b || b.kind !== 'house') continue;
+      const bath = bathroomCells(b);
+      for (const couch of b.props) {
+        if (!couch || couch.t !== O.COUCH || W.getObj(couch.x, couch.y) !== couch) continue;
+        const room = roomOf(b, couch.x, couch.y);
+        if (!room || (room.type !== 'living' && room.type !== 'bedroom')) continue;
+        let tv = null, best = Infinity;
+        for (const t of b.props) {
+          if (!t || t.t !== O.TV || W.getObj(t.x, t.y) !== t) continue;
+          if (roomOf(b, t.x, t.y) !== room) continue;
+          const d = Math.abs(t.x - couch.x) + Math.abs(t.y - couch.y);
+          if (d < best) { best = d; tv = t; }
+        }
+        if (!tv) continue;
+        if (!placeCouchAtScreen(b, couch, tv, bath, spawnKey()) &&
+            !swapTvToCouch(b, couch, tv, bath, spawnKey()) &&
+            !relocateTvForCouch(b, couch, tv, bath, spawnKey())) {
+          // No safe straight-on spot: keep the couch out of the viewing corridor, and when it
+          // already stands on the screen side, turn it toward the glass without moving it.
+          const sd = WALL_SIDE[tvScreenSide(tv)];
+          const inFront = (couch.x - tv.x) * sd[0] + (couch.y - tv.y) * sd[1];
+          if (inFront > 0) couch.f = tvScreenSide(tv);
+        }
+      }
+    }
+  }
+  Bld.arrangeTvRooms = arrangeTvRooms;
+
   // Move or remove every interactive piece that cannot actually be used from any reachable tile.
   Bld.repairProps = function (spawns, rng) {
     const banned = new Set();
@@ -1638,6 +1987,16 @@ function addStartHouseBathroom(DSZ, b, spawn) {
     }
   }
   const nearEntry = (x, y) => entryTiles.some(t => Math.max(Math.abs(t[0] - x), Math.abs(t[1] - y)) <= 1);
+  // The tiles in front of a TV screen are the player's window onto the picture. The bathroom
+  // must never put a screen, fixture or doorway in the first two, and it should also leave the
+  // third free because that is the preferred couch seat. Protecting only two tiles lets a
+  // divider land where the couch would sit facing the glass.
+  const tvFront = new Set();
+  for (const o of b.props) {
+    if (!o || o.t !== O.TV || W.getObj(o.x, o.y) !== o) continue;
+    const sd = WALL_SIDE[DIR_OPP[o.f & 3]];
+    for (let step = 1; step <= 3; step++) tvFront.add(key(o.x + sd[0] * step, o.y + sd[1] * step));
+  }
   const sideDefs = (bx, by) => ({
     N: { pair: [[bx, by - 1], [bx + 1, by - 1]], f: 0 },
     S: { pair: [[bx, by + 2], [bx + 1, by + 2]], f: 0 },
@@ -1822,6 +2181,9 @@ function addStartHouseBathroom(DSZ, b, spawn) {
       }
       if (!layouts.length) continue;
       const req = inside.concat(screens.map(s => [s[0], s[1]]), [opening]);
+      // A screen or fixture in the TV viewing corridor would hide the picture. Prefer layouts that
+      // keep that corridor clear, but never reject every layout: the bathroom must still exist.
+      const tvSafe = !req.some(t => tvFront.has(key(t[0], t[1])));
       const blockers = [];
       for (const [x, y] of req) { const o = W.getObj(x, y); if (o && blockers.indexOf(o) < 0) blockers.push(o); }
       const loot = blockers.filter(o => !!o.loot).length;
@@ -1829,12 +2191,15 @@ function addStartHouseBathroom(DSZ, b, spawn) {
         const cornerWalls = layout.corner ? wallCount(layout.shower[0], layout.shower[1]) : 0;
         const toiletFar = layout.toilet[0] === farTile[0] && layout.toilet[1] === farTile[1];
         const score = blockers.length * 8 + loot * 5 + screens.length * 2 + (4 - wallSides.size) * 3 - cornerWalls * 3;
-        candidates.push({ bx, by, door, openIdx, opening, free, screens, layout, req, blockers, score, corner: layout.corner, toiletFar });
+        candidates.push({ bx, by, door, openIdx, opening, free, screens, layout, req, blockers, score, corner: layout.corner, toiletFar, tvSafe });
       }
     }
   }
   if (!candidates.length) return false;
-  const byScore = (p, q) => p.score - q.score || p.by - q.by || p.bx - q.bx;
+  // Within each bathroom-priority class, prefer a layout that leaves every TV screen visible.
+  // The bathroom still keeps its shower corner and far WC even when that means the TV must be
+  // relocated afterwards, so the start house never loses a required feature.
+  const byScore = (p, q) => (p.tvSafe === q.tvSafe ? 0 : (p.tvSafe ? -1 : 1)) || p.score - q.score || p.by - q.by || p.bx - q.bx;
   const ordered = candidates.filter(c => c.corner && c.toiletFar).sort(byScore)
     .concat(candidates.filter(c => c.corner && !c.toiletFar).sort(byScore))
     .concat(candidates.filter(c => !c.corner).sort(byScore));
