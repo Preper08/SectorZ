@@ -1287,12 +1287,18 @@
       const rw = inner.x1 - inner.x0 + 1, rh = inner.y1 - inner.y0 + 1;
       const canX = rw >= 7, canY = rh >= 7;
       const vertical = canX && (!canY || rw >= rh ? rng() < 0.8 : rng() < 0.25);
+      // The start house (rooms: 2) keeps its kitchen the smaller zone: the split is biased so
+      // the second room is at most ~40% of the side, hence smaller than the living/bedroom zone.
+      const startHouse = o.rooms === 2;
+      const kitchenCap = n => startHouse ? Math.max(3, Math.min(n - 4, Math.floor(n * 0.4))) : n - 4;
       if (vertical) {
-        const s = inner.x0 + 3 + ((rng() * (rw - 6)) | 0);
+        const cap = kitchenCap(rw);
+        const s = inner.x0 + (rw - 1 - cap) + ((rng() * Math.max(1, cap - 2)) | 0);
         rooms.push({ x0: inner.x0, y0: inner.y0, x1: s - 1, y1: inner.y1 });
         rooms.push({ x0: s + 1, y0: inner.y0, x1: inner.x1, y1: inner.y1 });
       } else {
-        const s = inner.y0 + 3 + ((rng() * (rh - 6)) | 0);
+        const cap = kitchenCap(rh);
+        const s = inner.y0 + (rh - 1 - cap) + ((rng() * Math.max(1, cap - 2)) | 0);
         rooms.push({ x0: inner.x0, y0: inner.y0, x1: inner.x1, y1: s - 1 });
         rooms.push({ x0: inner.x0, y0: s + 1, x1: inner.x1, y1: inner.y1 });
       }
