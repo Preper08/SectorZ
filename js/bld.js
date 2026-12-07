@@ -1626,6 +1626,18 @@ function addStartHouseBathroom(DSZ, b, spawn) {
     }
     return false;
   };
+  // Tiles just inside the main (perimeter) entrance doors. The bathroom must never sit on them or
+  // directly in front of them, so walking through the front door always leads into a normal room.
+  const isOutside = (x, y) => x < b.x || y < b.y || x >= b.x + b.w || y >= b.y + b.h;
+  const entryTiles = [];
+  for (const d of (b.doors || [])) {
+    if (!ORTHO.some(n => isOutside(d[0] + n[0], d[1] + n[1]))) continue;
+    for (const n of ORTHO) {
+      const x = d[0] + n[0], y = d[1] + n[1];
+      if (!isOutside(x, y) && roomOf(b, x, y)) entryTiles.push([x, y]);
+    }
+  }
+  const nearEntry = (x, y) => entryTiles.some(t => Math.max(Math.abs(t[0] - x), Math.abs(t[1] - y)) <= 1);
   const sideDefs = (bx, by) => ({
     N: { pair: [[bx, by - 1], [bx + 1, by - 1]], f: 0 },
     S: { pair: [[bx, by + 2], [bx + 1, by + 2]], f: 0 },
@@ -1634,9 +1646,21 @@ function addStartHouseBathroom(DSZ, b, spawn) {
   });
   const freeFor = (bx, by, side, idx) => side === 'N' ? [bx + idx, by] : side === 'S' ? [bx + idx, by + 1] : side === 'W' ? [bx, by + idx] : [bx + 1, by + idx];
   const wallCount = (x, y) => { let n = 0; for (const d of ORTHO) if (isBWall(x + d[0], y + d[1])) n++; return n; };
-  const wallSideOf = (x, y) => {
-    for (let s = 0; s < 4; s++) { const d = WALL_SIDE[s]; if (isBWall(x + d[0], y + d[1])) return s; }
-    return 0;
+  // Start-house fixtures often stand against a screen instead of a real wall. Choose the side
+  // their back should sit on: a real shell wall first, then a screen, and when a corner offers
+  // both, the side opposite the doorway so the fixture faces into the room. -1 if nothing is
+  // closed beside the tile.
+  const fixtureBackSide = (x, y, doorSide) => {
+    const shells = [], screens = [];
+    for (let s = 0; s < 4; s++) {
+      const d = WALL_SIDE[s], nx = x + d[0], ny = y + d[1];
+      if (isShell(nx, ny)) shells.push(s);
+      else { const o = W.getObj(nx, ny); if (o && o.t === O.SCREEN) screens.push(s); }
+    }
+    const pool = shells.length ? shells : screens;
+    if (!pool.length) return -1;
+    const prefer = frontSide(doorSide);
+    return pool.indexOf(prefer) >= 0 ? prefer : pool[0];
   };
   const orthoApproach = (reach, x, y) => {
     for (const d of ORTHO) if (reach.has(key(x + d[0], y + d[1]))) return true;
@@ -1663,6 +1687,11 @@ function addStartHouseBathroom(DSZ, b, spawn) {
       if (banned && banned.has(key(x, y))) continue;
       const side = wallSideAt(x, y, wallMounted ? oldF : -1);
       const same = home && x >= home.x0 && x <= home.x1 && y >= home.y0 && y <= home.y1;
+      // A TV belongs in a living room or bedroom; never park it in the kitchen, bathroom or hall.
+      if (o.t === O.TV) {
+        const rm = roomOf(b, x, y);
+        if (!rm || (rm.type !== 'living' && rm.type !== 'bedroom')) continue;
+      }
       const c = [x, y, side, same ? 0 : 1, Math.abs(x - oldX) + Math.abs(y - oldY)];
       (side >= 0 ? wall : free).push(c);
     }
@@ -1731,67 +1760,84 @@ function addStartHouseBathroom(DSZ, b, spawn) {
         for (let i = 0; i < 2; i++) {
           if (s === door && i === openIdx) continue;
           const [x, y] = defs[s].pair[i];
-          if (!inLiving(x, y) || structural(x, y) || nearDoor(b, x, y) || nearWindow(x, y)) { screenOk = false; break; }
+          if (!inLiving(x, y) || structural(x, y) || blocksDoor(b, x, y) || nearWindow(x, y)) { screenOk = false; break; }
           screens.push([x, y, defs[s].f]);
         }
         if (!screenOk) break;
       }
       if (!screenOk) continue;
-      // The shower must sit in a corner formed by two real house sides. The doorway tile is on an
-      // open side, so it can never be that corner. The toilet is the passable tile next to the
-      // doorway, and the sink takes the last tile.
+      // The main entrance must never lead into the bathroom. Reject any layout whose 2x2 or doorway
+      // sits on / right in front of the tile just inside a perimeter door.
+      if (inside.some(t => nearEntry(t[0], t[1])) || nearEntry(opening[0], opening[1])) continue;
+      // The shower must sit in a true house corner (two real shell sides). The WC should sit in
+      // the bathroom corner opposite the doorway, away from the entrance; the sink takes the last
+      // tile. If the only true house corner is that far tile, the shower keeps the house corner
+      // and the WC moves to the other free-standing corner.
       const frel = [free[0] - bx, free[1] - by];
-      const neighbors = rel.filter(t => (t[0] !== frel[0] || t[1] !== frel[1]) && Math.abs(t[0] - frel[0]) + Math.abs(t[1] - frel[1]) === 1);
+      const farDir = door === 'N' ? [0, 1] : door === 'S' ? [0, -1] : door === 'W' ? [1, 0] : [-1, 0];
+      const farTile = [free[0] + farDir[0], free[1] + farDir[1]];
+      const farRel = [frel[0] + farDir[0], frel[1] + farDir[1]];
+      const tangentRel = rel.find(t => (t[0] !== frel[0] || t[1] !== frel[1]) &&
+        (t[0] !== farRel[0] || t[1] !== farRel[1]) &&
+        Math.abs(t[0] - frel[0]) + Math.abs(t[1] - frel[1]) === 1);
       const cornerTiles = [];
       if (wallSides.has('N') && wallSides.has('W')) cornerTiles.push([bx, by]);
       if (wallSides.has('N') && wallSides.has('E')) cornerTiles.push([bx + 1, by]);
       if (wallSides.has('S') && wallSides.has('W')) cornerTiles.push([bx, by + 1]);
       if (wallSides.has('S') && wallSides.has('E')) cornerTiles.push([bx + 1, by + 1]);
-      let bestLayout = null;
+      const layoutScore = (shower, sink) => wallCount(shower[0], shower[1]) * 5 + wallCount(sink[0], sink[1]) * 2 +
+        (Math.abs(sink[0] - free[0]) + Math.abs(sink[1] - free[1]) === 1 ? 4 : 0);
+      const layouts = [];
+      const makeLayout = (shower, toilet, corner) => {
+        const sr = rel.find(t => {
+          const p = [bx + t[0], by + t[1]];
+          return !(p[0] === free[0] && p[1] === free[1]) && !(p[0] === shower[0] && p[1] === shower[1]) &&
+            !(p[0] === toilet[0] && p[1] === toilet[1]);
+        });
+        if (!sr) return null;
+        const sink = [bx + sr[0], by + sr[1]];
+        return { score: layoutScore(shower, sink), shower, sink, toilet, corner };
+      };
+      const pickBetter = (a, b) => !a ? b : !b ? a : (b.score > a.score ? b : a);
+      // Preferred: WC in the far corner, shower in a true house corner elsewhere. The same block
+      // also keeps a WC-near variant, so the shower can still use a true corner if the far layout
+      // fails reachability; the WC then still sits in the other corner.
+      let farBest = null, nearBest = null;
       for (const sc of cornerTiles) {
         if (sc[0] === free[0] && sc[1] === free[1]) continue;
-        for (const tr of neighbors) {
-          const toilet = [bx + tr[0], by + tr[1]];
-          if (toilet[0] === sc[0] && toilet[1] === sc[1]) continue;
-          const sr = rel.find(t => {
-            const p = [bx + t[0], by + t[1]];
-            return !(p[0] === free[0] && p[1] === free[1]) && !(p[0] === sc[0] && p[1] === sc[1]) && !(p[0] === toilet[0] && p[1] === toilet[1]);
-          });
-          if (!sr) continue;
-          const sink = [bx + sr[0], by + sr[1]];
-          let score = wallCount(sc[0], sc[1]) * 5 + wallCount(sink[0], sink[1]) * 2 + wallCount(toilet[0], toilet[1]);
-          if (Math.abs(sink[0] - free[0]) + Math.abs(sink[1] - free[1]) === 1) score += 4;
-          if (!bestLayout || score > bestLayout.score) bestLayout = { score, shower: sc, sink, toilet, corner: true };
-        }
+        if (!(sc[0] === farTile[0] && sc[1] === farTile[1])) farBest = pickBetter(farBest, makeLayout(sc, farTile, true));
+        if (!(sc[0] === bx + tangentRel[0] && sc[1] === by + tangentRel[1])) nearBest = pickBetter(nearBest, makeLayout(sc, [bx + tangentRel[0], by + tangentRel[1]], true));
       }
-      if (!bestLayout) {
-        // No true house corner (very rare): fall back to the shower in the most enclosed interior
-        // corner, still leaving a free tile and an accessible toilet/sink pair.
-        for (const tr of neighbors) {
-          const rest = rel.filter(t => t !== tr && (t[0] !== frel[0] || t[1] !== frel[1]));
-          for (let sw = 0; sw < 2; sw++) {
-            const sr = rest[sw], kr = rest[1 - sw];
-            const shower = [bx + sr[0], by + sr[1]], sink = [bx + kr[0], by + kr[1]], toilet = [bx + tr[0], by + tr[1]];
-            let score = wallCount(shower[0], shower[1]) * 5 + wallCount(sink[0], sink[1]) * 2 + wallCount(toilet[0], toilet[1]);
-            if (Math.abs(shower[0] - free[0]) + Math.abs(shower[1] - free[1]) !== 1) score += 3;
-            if (Math.abs(sink[0] - free[0]) + Math.abs(sink[1] - free[1]) === 1) score += 4;
-            if (!bestLayout || score > bestLayout.score) bestLayout = { score, shower, sink, toilet, corner: false };
-          }
+      if (farBest) layouts.push(farBest);
+      if (nearBest) layouts.push(nearBest);
+      // No true house corner at all (very rare): shower on the most enclosed tile, WC still far.
+      if (!layouts.length) {
+        let fallback = null;
+        for (const t of rel) {
+          const shower = [bx + t[0], by + t[1]];
+          if ((shower[0] === free[0] && shower[1] === free[1]) || (shower[0] === farTile[0] && shower[1] === farTile[1])) continue;
+          fallback = pickBetter(fallback, makeLayout(shower, farTile, false));
         }
+        if (fallback) layouts.push(fallback);
       }
-      if (!bestLayout) continue;
+      if (!layouts.length) continue;
       const req = inside.concat(screens.map(s => [s[0], s[1]]), [opening]);
       const blockers = [];
       for (const [x, y] of req) { const o = W.getObj(x, y); if (o && blockers.indexOf(o) < 0) blockers.push(o); }
       const loot = blockers.filter(o => !!o.loot).length;
-      const cornerWalls = bestLayout.corner ? wallCount(bestLayout.shower[0], bestLayout.shower[1]) : 0;
-      const score = blockers.length * 8 + loot * 5 + screens.length * 2 + (4 - wallSides.size) * 3 - cornerWalls * 3;
-      candidates.push({ bx, by, door, openIdx, opening, free, screens, layout: bestLayout, req, blockers, score, corner: bestLayout.corner });
+      for (const layout of layouts) {
+        const cornerWalls = layout.corner ? wallCount(layout.shower[0], layout.shower[1]) : 0;
+        const toiletFar = layout.toilet[0] === farTile[0] && layout.toilet[1] === farTile[1];
+        const score = blockers.length * 8 + loot * 5 + screens.length * 2 + (4 - wallSides.size) * 3 - cornerWalls * 3;
+        candidates.push({ bx, by, door, openIdx, opening, free, screens, layout, req, blockers, score, corner: layout.corner, toiletFar });
+      }
     }
   }
   if (!candidates.length) return false;
   const byScore = (p, q) => p.score - q.score || p.by - q.by || p.bx - q.bx;
-  const ordered = candidates.filter(c => c.corner).sort(byScore).concat(candidates.filter(c => !c.corner).sort(byScore));
+  const ordered = candidates.filter(c => c.corner && c.toiletFar).sort(byScore)
+    .concat(candidates.filter(c => c.corner && !c.toiletFar).sort(byScore))
+    .concat(candidates.filter(c => !c.corner).sort(byScore));
 
   // Snapshot the whole start house once. Every rejected candidate restores exactly this state
   // before the next one is tried, so a relocation can never leak between layouts.
@@ -1801,13 +1847,15 @@ function addStartHouseBathroom(DSZ, b, spawn) {
     groundSnap.set(key(x, y), W.ground[W.idx(x, y)]);
   }
   const propsBefore = b.props.slice();
+  const fBefore = new Map();
+  for (const o of propsBefore) fBefore.set(o, o.f | 0);
   const removedLen = W.removed ? W.removed.length : 0;
   const spawnBefore = spawn ? [spawn[0], spawn[1]] : null;
   const restore = () => {
     for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) W.setObj(x, y, snap.get(key(x, y)) || null);
     for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) W.ground[W.idx(x, y)] = groundSnap.get(key(x, y));
     b.props.length = 0;
-    for (const o of propsBefore) b.props.push(o);
+    for (const o of propsBefore) { b.props.push(o); if (fBefore.has(o)) o.f = fBefore.get(o); }
     if (W.removed) W.removed.length = removedLen;
     if (spawn && spawnBefore) { spawn[0] = spawnBefore[0]; spawn[1] = spawnBefore[1]; }
   };
@@ -1878,7 +1926,7 @@ function addStartHouseBathroom(DSZ, b, spawn) {
         if (W.getObj(o.x, o.y) !== o) continue;
         const moved = relocateWide(o, banned, strat.spread);
         if (!moved) {
-          if (o.loot || !strat.clear) { movedOk = false; break; }
+          if (o.loot || o.t === O.TV || !strat.clear) { movedOk = false; break; }
           // clear strategy: a non-loot piece may simply be cleared
           W.removeObj(o.x, o.y);
           const oi = b.props.indexOf(o); if (oi >= 0) b.props.splice(oi, 1);
@@ -1899,9 +1947,18 @@ function addStartHouseBathroom(DSZ, b, spawn) {
       // Tiled bathroom floor, then the screen panels, then the fixtures.
       for (const [x, y] of c.req.slice(0, 4)) W.ground[W.idx(x, y)] = G.TILE;
       for (const [x, y, f] of c.screens) W.setObj(x, y, { t: O.SCREEN, f, v: (x * 7 + y * 13) & 3, b: b.id });
-      const sinkObj = { t: O.SINK, f: wallSideOf(c.layout.sink[0], c.layout.sink[1]), b: b.id, v: (c.layout.sink[0] * 7 + c.layout.sink[1] * 13) & 3 };
-      const toiletObj = { t: O.TOILET, f: wallSideOf(c.layout.toilet[0], c.layout.toilet[1]), b: b.id, v: (c.layout.toilet[0] * 7 + c.layout.toilet[1] * 13) & 3 };
-      const showerObj = { t: O.SHOWER, f: 0, b: b.id, v: (c.layout.shower[0] * 7 + c.layout.shower[1] * 13) & 3 };
+      // Logical fixture orientation: the WC cistern and the sink cabinet back onto a closed side,
+      // the sink doors/tap therefore look into the room, and the shower head sits on a closed side
+      // instead of facing the doorway. The shower head is on the cabin's local -y side, so its
+      // sprite has to be rotated one quarter turn further than the back side.
+      const doorSide = { W: 0, N: 1, E: 2, S: 3 }[c.door];
+      const sinkBack = fixtureBackSide(c.layout.sink[0], c.layout.sink[1], doorSide);
+      const toiletBack = fixtureBackSide(c.layout.toilet[0], c.layout.toilet[1], doorSide);
+      const showerBack = fixtureBackSide(c.layout.shower[0], c.layout.shower[1], doorSide);
+      const sinkObj = { t: O.SINK, f: sinkBack >= 0 ? sinkBack : frontSide(doorSide), b: b.id, v: (c.layout.sink[0] * 7 + c.layout.sink[1] * 13) & 3 };
+      const toiletObj = { t: O.TOILET, f: toiletBack >= 0 ? toiletBack : frontSide(doorSide), b: b.id, v: (c.layout.toilet[0] * 7 + c.layout.toilet[1] * 13) & 3 };
+      const showerHead = showerBack >= 0 ? showerBack : frontSide(doorSide);
+      const showerObj = { t: O.SHOWER, f: (showerHead + 3) & 3, b: b.id, v: (c.layout.shower[0] * 7 + c.layout.shower[1] * 13) & 3 };
       W.setObj(c.layout.toilet[0], c.layout.toilet[1], toiletObj);
       W.setObj(c.layout.sink[0], c.layout.sink[1], sinkObj);
       W.setObj(c.layout.shower[0], c.layout.shower[1], showerObj);
