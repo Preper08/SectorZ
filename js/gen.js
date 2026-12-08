@@ -271,8 +271,9 @@
   // olive pickups. This is the natural source of the military kit, which was admin-only before.
   function milBlock(bx, by) {
     fill(bx, by, 26, 26, G.CONCRETE);
-    fill(bx + 2, by + 18, 22, 7, G.PARKING);
-    const b = Bld.make({ x: bx + 2, y: by + 2, w: 22, h: 15, kind: 'military', door: 'S', rng, floor: G.CONC_IN, name: 'Military Base', mat: 'block', imat: 'int_conc', roof: '#3b4234', locked: false });
+    // Smaller barracks, much larger motor pool.
+    fill(bx + 2, by + 15, 22, 10, G.PARKING);
+    const b = Bld.make({ x: bx + 2, y: by + 2, w: 22, h: 11, kind: 'military', door: 'S', rng, floor: G.CONC_IN, name: 'Military Base', mat: 'block', imat: 'int_conc', roof: '#3b4234', locked: false });
     b.flat = true; b.big = true;
     const z0 = Gen.zombieSpawns.length;
     for (let i = 0; i < 8; i++) { const p = Bld.randomInterior(b, rng); if (p) addZ(p[0], p[1], 'military'); }
@@ -282,7 +283,7 @@
     put(bx + 11, by + 25, O.BARRIER); put(bx + 14, by + 25, O.BARRIER);
     // Tents against the barracks, supplies along the back fence. The middle lane stays clear:
     // world generation drops cars whose ±2 tile footprint overlaps a solid object.
-    for (const [x, y] of [[bx + 3, by + 17], [bx + 6, by + 17], [bx + 18, by + 17], [bx + 21, by + 17]]) put(x, y, O.TENT, { f: R(4) });
+    for (const [x, y] of [[bx + 3, by + 14], [bx + 6, by + 14], [bx + 18, by + 14], [bx + 21, by + 14]]) put(x, y, O.TENT, { f: R(4) });
     for (const x of [bx + 2, bx + 3, bx + 9, bx + 10, bx + 16, bx + 17, bx + 23]) {
       put(x, by + 23 + R(2), rng() < 0.5 ? O.CRATE : O.LOCKER, { loot: 'military' });
     }
@@ -291,11 +292,11 @@
     // The drivable vehicle is now an armoured car; the two wrecks stay as military pickups.
     const truck = Gen.addCar(bx + 13, by + 21.5, Math.PI / 2, 'ok', 'armored'); if (truck) truck.color = 5;
     for (const x of [bx + 6, bx + 20]) { const w = Gen.addCar(x, by + 21.5, Math.PI / 2, 'wreck', 'pickup'); if (w) w.color = 5; }
-    lampAt(bx + 5, by + 18, true, [210, 225, 255]); lampAt(bx + 20, by + 18, rng() < 0.7, [210, 225, 255]);
-    put(bx + 2, by + 19, O.WRECKFIRE, {});
-    const wf = W.getObj(bx + 2, by + 19); if (wf) wf.light = W.addLight({ x: bx + 2.5, y: by + 19.5, r: 7, col: [255, 140, 50], a: 1, kind: 'fire', flick: 2, seed: rng() * 100, h: 1 });
-    for (let i = 0; i < 10; i++) addZ(bx + 2 + rng() * 22, by + 17 + rng() * 8, 'military');
-    for (const [x, y] of [[bx + 6, by + 15], [bx + 19, by + 15], [bx + 11, by + 14], [bx + 14, by + 14]]) addZ(x, y, 'military');
+    lampAt(bx + 5, by + 16, true, [210, 225, 255]); lampAt(bx + 20, by + 16, rng() < 0.7, [210, 225, 255]);
+    put(bx + 2, by + 17, O.WRECKFIRE, {});
+    const wf = W.getObj(bx + 2, by + 17); if (wf) wf.light = W.addLight({ x: bx + 2.5, y: by + 17.5, r: 7, col: [255, 140, 50], a: 1, kind: 'fire', flick: 2, seed: rng() * 100, h: 1 });
+    for (let i = 0; i < 10; i++) addZ(bx + 2 + rng() * 22, by + 15 + rng() * 10, 'military');
+    for (const [x, y] of [[bx + 6, by + 11], [bx + 19, by + 11], [bx + 11, by + 10], [bx + 14, by + 10]]) addZ(x, y, 'military');
     // A couple of the compound's dead are brutes. This runs at the end of the compound's own
     // RNG stream, so it cannot reshuffle the town that was generated before it.
     let milBrutes = 0;
