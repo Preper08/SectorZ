@@ -79,7 +79,10 @@
     const [c, x] = U.canvas2d(Math.max(2, w), Math.max(2, h));
     const ox = pad - x0, oy = pad - y0;
     x.translate(ox, oy);
-    tv.sort((a, b) => a.depth - b.depth);
+    // Optional `layer` lets builders pin faces into a fixed back-to-front order; within a
+    // layer the usual centroid depth sort applies. Car wheels use this so they can never be
+    // drawn over the hood at headings where the centroid heuristic would misorder them.
+    tv.sort((a, b) => (a.f.layer || 0) - (b.f.layer || 0) || a.depth - b.depth);
     for (const t of tv) {
       const f = t.f, pts = t.pts, n = t.n;
       let s = 0.4 + 0.74 * Math.max(0, n[0] * LX + n[1] * LY + n[2] * LZ);

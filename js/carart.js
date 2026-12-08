@@ -49,11 +49,16 @@
     else if (state === 'wreck') c = [c[0] * 0.78, c[1] * 0.76, c[2] * 0.72];
     const dark = [20, 20, 22], rust = [120, 62, 30], glassCol = state === 'burnt' ? [8, 8, 8] : (state === 'wreck' ? [38, 48, 52] : [26, 38, 50]);
     const wr = state === 'wreck' || state === 'burnt', seed = (kind.length * 977 + col * 131) | 0;
-    // wheels
+    // wheels — the top face sits inside the body (body bottom 0.1*S, wheel top wz=0.3*S)
+    // and at some headings the painter's-algorithm depth sort draws it over the hood, making
+    // a black wheel patch appear on top of it. Drop that hidden top face entirely.
     const wy = Wd + 0.02 * S, ww = 0.13 * S, wl = 0.3 * S, wz = (state === 'wreck' ? 0.28 : 0.3) * S, wb = K.wb;
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
       const flat = wr && ((sx + sy + seed) & 1);
-      faces.push(...G3.box(sx * wb - wl / 2, sy > 0 ? wy - ww : -wy, 0, sx * wb + wl / 2, sy > 0 ? wy : -wy + ww, flat ? wz * 0.6 : wz, [16, 16, 18], { top: [30, 30, 34], noEdge: true }));
+      const wf = G3.box(sx * wb - wl / 2, sy > 0 ? wy - ww : -wy, 0, sx * wb + wl / 2, sy > 0 ? wy : -wy + ww, flat ? wz * 0.6 : wz, [16, 16, 18], { top: [30, 30, 34], noEdge: true });
+      // layer -1 pins wheels behind the body: only the parts that genuinely stick out
+      // (below the sill, outside the fender) survive the body+cabin painted over them.
+      for (const f of wf) if (f.role !== 'top') { f.layer = -1; faces.push(f); }
     }
     // lower body
     const lb = G3.box(-L, -Wd, 0.1 * S, L, Wd, K.hh, c, { top: [c[0] * 1.12, c[1] * 1.12, c[2] * 1.12] });
