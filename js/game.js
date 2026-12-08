@@ -27,7 +27,7 @@
     const sp = Gn.playerSpawn;
     const p = S.player = {
       x: sp[0], y: sp[1], ang: 1, aimAng: 1, hp: 100, food: 82, water: 78, stamina: 100, energy: 90, infection: 0, bleed: 0, broken: false, dead: false, driving: null,
-      pose: { arms: 'walk', af: 0, legs: 'idle', lf: 0 }, look: {}, heldDef: null, lightDef: null, lightOn: false, lightFlick: 0, flash: 0, hurt: 0, muzzle: 0, moving: false, running: false, aiming: false, sneak: false, crouch: false, strength: 0,
+      pose: { arms: 'walk', af: 0, legs: 'idle', lf: 0 }, look: {}, heldDef: null, lightDef: null, lightOn: false, lightFlick: 0, flash: 0, hurt: 0, muzzle: 0, moving: false, running: false, runToggle: false, aiming: false, sneak: false, crouch: false, strength: 0,
       inv: Inv.newPlayer(), appearance: { skin: '#d6a680', hair: '#462e1c', bald: false }, ph: 0, atk: 0, atkT: 0, atkDone: true, cool: 0, reload: 0, stepT: 0, use: null, sprite: null, vx: 0, vy: 0, speed: 0
     };
     // starter kit (bare hands: the bat is a world pickup now)
@@ -515,7 +515,7 @@
       } else A.siren(false);
       if (c.engineOn) { A.engine(true, Math.min(1, Math.abs(c.speed) / 12 + (k.thr ? 0.18 : 0.05)), 1); if (c.fuel <= 0) c.engineOn = false; } else A.engine(false);
       if (In.pressed('KeyE') && !ui.blockKeys()) { Game.exitCar(S); S.focus = (p.dead || S.build.active) ? null : findFocus(S); return; }
-      p.x = c.x; p.y = c.y; p.moving = false; p.crouch = false; p.sneak = false; p.pose.crouch = false; p.pose.legs = 'idle'; S.stats.distance += Math.abs(c.speed) * dt / 1000;
+      p.x = c.x; p.y = c.y; p.moving = false; p.crouch = false; p.sneak = false; p.runToggle = false; p.running = false; p.pose.crouch = false; p.pose.legs = 'idle'; S.stats.distance += Math.abs(c.speed) * dt / 1000;
       // keep the focus marker on the current car (findFocus returns the 'E Exit vehicle' target
       // while driving); without this the early return leaves a stale marker at the old position
       S.focus = (p.dead || S.build.active) ? null : findFocus(S);
@@ -549,10 +549,14 @@
     if (il > 0) { ix /= il; iy /= il; mx = ix / 64 + iy / 32; my = iy / 32 - ix / 64; const l = Math.hypot(mx, my); mx /= l; my /= l; }
     // sneak: a toggle, so one tap is enough. Holding Z used to be the only way to sneak, which
     // looked broken because nothing changes until you move. Crouch (Ctrl) stays separate.
-    if (In.pressed('KeyZ') && !ui.blockKeys()) p.sneak = !p.sneak;
+    if (In.pressed('KeyZ') && !ui.blockKeys()) { p.sneak = !p.sneak; if (p.sneak) p.runToggle = false; }
     // crouch: toggle with Left/Right Ctrl (walk speed and collision radius are unchanged; only the pose gets lower)
-    if ((In.pressed('ControlLeft') || In.pressed('ControlRight')) && !ui.blockKeys()) p.crouch = !p.crouch;
-    const wantRun = In.down('ShiftLeft') && il > 0 && p.stamina > 4 && !p.sneak && !p.crouch && !p.broken;
+    if ((In.pressed('ControlLeft') || In.pressed('ControlRight')) && !ui.blockKeys()) { p.crouch = !p.crouch; if (p.crouch) p.runToggle = false; }
+    // run: toggle with Shift (either side), like sneak/crouch. Tapping once keeps running until
+    // tapped again, exhausted, or interrupted. Previously holding Shift was the only way.
+    if ((In.pressed('ShiftLeft') || In.pressed('ShiftRight')) && !ui.blockKeys()) { p.runToggle = !p.runToggle; if (p.runToggle) { p.sneak = false; p.crouch = false; } }
+    if (p.runToggle && p.stamina <= 4) p.runToggle = false;   // exhaustion switches it off
+    const wantRun = p.runToggle && il > 0 && p.stamina > 4 && !p.sneak && !p.crouch && !p.broken;
     p.running = wantRun;
     let spd = p.running ? 4.8 : (p.sneak ? 1.5 : 2.6);
     // footwear bonus: running shoes add a small speed boost to every movement mode
@@ -1202,7 +1206,7 @@
     const steps = 20, step = dt * 60 / steps * 1.0;
     s.t += dt; S.hour += (dt * 60) * (24 / C.DAY_LEN); if (S.hour >= 24) { S.hour -= 24; S.day++; }
     p.energy = Math.min(100, p.energy + 14 * dt); p.hp = Math.min(100, p.hp + 3 * dt * (p.food > 20 && p.water > 20 ? 1 : 0));
-    p.crouch = false; p.sneak = false; p.pose.crouch = false; // standing up resets the crouch and sneak toggles
+    p.crouch = false; p.sneak = false; p.runToggle = false; p.running = false; p.pose.crouch = false; // standing up resets the movement toggles
     // fast-forward the same weather machine: sleeping through a front should wake you in
     // whatever it left behind, not in a frozen snapshot of bedtime
     updateWeather(S, dt * 60, true);
