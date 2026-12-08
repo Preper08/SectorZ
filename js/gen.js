@@ -281,11 +281,15 @@
     for (let x = bx; x < bx + 26; x++) if (x < bx + 11 || x > bx + 14) put(x, by + 25, O.FENCE_CL, { f: 0 });
     for (let y = by; y < by + 25; y++) { put(bx, y, O.FENCE_CL, { f: 3 }); put(bx + 25, y, O.FENCE_CL, { f: 3 }); }
     put(bx + 11, by + 25, O.BARRIER); put(bx + 14, by + 25, O.BARRIER);
-    // Tents against the barracks, supplies along the back fence. The middle lane stays clear:
-    // world generation drops cars whose ±2 tile footprint overlaps a solid object.
+    // Tents against the barracks, crates along the back fence. Lockers never sit on the
+    // parking — they go on the narrow concrete strips between the motor pool and the side
+    // fences, so they cannot block a parking space.
     for (const [x, y] of [[bx + 3, by + 14], [bx + 6, by + 14], [bx + 18, by + 14], [bx + 21, by + 14]]) put(x, y, O.TENT, { f: R(4) });
     for (const x of [bx + 2, bx + 3, bx + 9, bx + 10, bx + 16, bx + 17, bx + 23]) {
-      put(x, by + 23 + R(2), rng() < 0.5 ? O.CRATE : O.LOCKER, { loot: 'military' });
+      put(x, by + 23 + R(2), O.CRATE, { loot: 'military' });
+    }
+    for (const [x, y] of [[bx + 1, by + 17], [bx + 1, by + 21], [bx + 24, by + 17], [bx + 24, by + 21]]) {
+      put(x, y, O.LOCKER, { loot: 'military' });
     }
     put(bx + 2, by + 24, O.BARRIER);
     // vehicles: one drivable olive pickup and a pair of wrecks in the clear lane
