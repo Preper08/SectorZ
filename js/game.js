@@ -266,6 +266,16 @@
     it.fuel -= amt; if (DSZ.settings.godmode) it.fuel = Math.max(it.fuel, it.maxfuel || 100); // god mode: endless fuel
     car.fuel += amt; A.play('drink'); Game.toast(S, 'Added ' + Math.round(amt) + ' fuel'); return true;
   };
+  Game.repairNearby = function (S) {
+    const p = S.player;
+    let car = p.driving; if (!car) for (const c of S.cars) if (c.drivable && Math.hypot(c.x - p.x, c.y - p.y) < DSZ.CarArt.reach(c.kind) + 1.5) { car = c; break; }
+    if (!car) { Game.toast(S, 'No vehicle nearby.'); return false; }
+    if (car.hp >= 100) { Game.toast(S, 'Vehicle is fine.'); return true; }
+    const kit = Inv.first(p.inv, 'repairkit'); if (!kit) { Game.toast(S, 'No repair kit.'); return false; }
+    // Restore 20% of max HP, consume one repair kit
+    const restore = Math.min(20, 100 - car.hp); car.hp += restore; kit.qty--; if (kit.qty <= 0) Inv.removeItem(P, kit); car.fix();
+    Game.toast(S, 'Restored ' + restore + '% HP'); return true;
+  };
   Game.toggleLight = function (S) {
     const p = S.player, L = p.inv.equip.light; if (!L) { Game.toast(S, 'No light equipped.'); return; }
     if (!p.lightOn) {
@@ -345,7 +355,7 @@
 
   // ---------------------------------------------------------------- interaction
   function findFocus(S) {
-    const p = S.player; if (p.driving) return { kind: 'car', ref: p.driving, x: p.driving.x, y: p.driving.y, label: 'E  Exit vehicle' + (p.driving.fuel < p.driving.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') };
+    const p = S.player; if (p.driving) { const car = p.driving; return { kind: 'car', ref: car, x: car.x, y: car.y, label: 'E  Exit vehicle' + (car.fuel < car.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') + (car.hp < 100 && Inv.has(p.inv, 'repairkit') ? '    K  Repair' : '') }; }
     let best = null, bs = 1e9;
     const consider = (kind, ref, x, y, label, maxd, bias) => { const d = Math.hypot(x - p.x, y - p.y); if (d > maxd) return; const a = Math.abs(U.angDiff(p.aimAng, Math.atan2(y - p.y, x - p.x))); const s = d + (d > 0.9 ? a * 0.5 : 0) + (bias || 0); if (s < bs) { bs = s; best = { kind, ref, x, y, label }; } };
     for (const d of S.drops) consider('drop', d, d.x, d.y, 'E  ' + (Game.autoEquipSlot(p.inv, d.item) ? 'Equip ' : 'Pick up ') + I[d.item.id].name + (d.item.q > 1 ? ' x' + d.item.q : ''), 1.5, -0.3);
@@ -691,6 +701,7 @@
       if (In.pressed('KeyR') && !S.build.active) Game.reload(S);
       if (In.pressed('KeyQ')) Game.dropSelected(S);
       if (In.pressed('KeyG')) Game.refuelNearby(S);
+      if (In.pressed('KeyK') && !S.build.active && !p.dead && Inv.has(p.inv, 'repairkit') && p.focus && p.focus.kind === 'car') Game.repairNearby(S);
       if (In.pressed('KeyV') && !p.driving) DSZ.Dog.command(S);
       if (In.pressed('KeyT')) {
       if (S.focus && S.focus.kind === 'bed' && D[S.focus.ref.t].cont) Game.searchBed(S, S.focus.ref);

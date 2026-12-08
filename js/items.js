@@ -73,6 +73,7 @@
   it('sheetmetal', 'Sheet Metal', 'mat', { w: 2, h: 3, stack: 3, col: '#707880' });
   it('plank_bundle', 'Plank Bundle', 'mat', { w: 2, h: 3, col: '#a8794a' });
   it('fusebox', 'Fuse', 'mat', { col: '#c8c040' });
+  it('repairkit', 'Repair Kit', 'misc', { w: 2, h: 2, col: '#c8a040', desc: 'Restores vehicle hull. Press K near a damaged car.' });
   it('chemicals', 'Chemicals', 'mat', { col: '#6ac84a' });
   it('keys', 'Car Keys', 'misc', { col: '#d8c040', key: true, desc: 'Starts a vehicle.' });
   it('sparkplug', 'Spark Plug', 'mat', { col: '#d0d0d0' });
@@ -352,6 +353,7 @@
     { id: 'r_backpack', tab: 'Gear', out: ['backpack', 1], in: [['cloth', 6], ['tape', 2], ['rope', 1]] },
     { id: 'r_fanny', tab: 'Gear', out: ['fannypack', 1], in: [['cloth', 2], ['tape', 1]] },
     { id: 'r_raincoat', tab: 'Gear', out: ['raincoat', 1], in: [['cloth', 4], ['tape', 2], ['chemicals', 1]], desc: 'Cloth sealed with tape and tar.' },
+    { id: 'r_repairkit', tab: 'Gear', out: ['repairkit', 1], in: [['fusebox', 1], ['scrap', 3], ['tape', 1]], station: 'bench', desc: 'Fuse, scrap and tape. K near a damaged car to repair it.' },
     { id: 'r_plank', tab: 'Materials', out: ['wood', 1], in: [['plank_bundle', 1]] },
     { id: 'r_scrap_plate', tab: 'Materials', out: ['metalplate', 1], in: [['scrap', 4]], station: 'bench' },
     { id: 'r_tape', tab: 'Materials', out: ['tape', 1], in: [['cloth', 2], ['chemicals', 1]] },
