@@ -525,7 +525,12 @@
     // Match the gameplay depth order: when the holding hand is on the far side, the figure —
     // including the head — must cover the weapon instead of the grip drawing over the face.
     const depthBias = hdef && hdef.id === 'smg' ? (Math.cos(charAng) < -0.2 ? 0.07 : 0.012) : 0.012;
-    const farHand = sp.handD < sp.bodyD + depthBias;
+    // While swinging a melee weapon the weapon is in the hands, so it must render over the
+    // clothing. The depth comparison can flip during rotation (raised swing hands can read as
+    // behind the body at some headings) which hid the bat grip behind the jacket. Swing => weapon
+    // always on top of the clothing.
+    const swinging = !!hdef && pose.arms && (pose.arms === 'swing' || pose.arms === 'swingL' || pose.arms === 'swingR');
+    const farHand = !!hdef && !swinging && sp.handD < sp.bodyD + depthBias;
     if (farHand) drawWeapon();
     x.drawImage(sp.c, dx, dy, sp.c.width * sc, sp.c.height * sc);
     if (!farHand) drawWeapon();

@@ -822,7 +822,13 @@
     // weapon first so the hand sits over the grip; when it is farther, the weapon covers it.
     // SMG: behind the head at rear angles, in front of the off hand at side angles.
     const depthBias = it && it.id === 'smg' ? (Math.cos(p.ang) < -0.2 ? 0.07 : 0.012) : 0.012;
-    const farHand = !!it && (leftHeld ? s.hand2D : s.handD) < s.bodyD + depthBias;
+    // A melee swing lifts the weapon into the hands, so the clothing must never paint over the
+    // grip. The hand-vs-body depth check can flip mid-rotation (raised swing hands can dip under
+    // the body depth at some headings) which made the bat drop behind the sleeve - the swing then
+    // looked like the clothing passed through the hands. While swinging, the weapon is in the
+    // hands and always draws over the clothing.
+    const swinging = !!it && !!p.pose && (p.pose.arms === 'swing' || p.pose.arms === 'swingL' || p.pose.arms === 'swingR');
+    const farHand = !!it && !swinging && (leftHeld ? s.hand2D : s.handD) < s.bodyD + depthBias;
     const drawHeldItem = () => {
       if (!it) return;
       const hx = i[0] + heldAnchor[0] * CH_SCALE, hy = i[1] - lift + heldAnchor[1] * CH_SCALE;
