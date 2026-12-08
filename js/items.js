@@ -52,6 +52,7 @@
   it('rags', 'Rags', 'mat', { stack: 8, col: '#a08c70', desc: 'Crafting material.' });
   it('painkillers', 'Painkillers', 'med', { heal: 0, pain: 40, col: '#e8e8f0' });
   it('medkit', 'First Aid Kit', 'med', { w: 2, h: 2, heal: 60, bleed: true, col: '#d83a3a', desc: 'Restores health.', snd: 'bandage' });
+  it('fireextinguisher', 'Fire Extinguisher', 'med', { col: '#4a6a8c', desc: 'puts out fires.' });
   it('antibiotics', 'Antibiotics', 'med', { cure: true, col: '#4a8ac8', desc: 'Cures infection.' });
   it('splint', 'Splint', 'med', { fix: true, w: 1, h: 2, col: '#b89460', desc: 'Fixes a broken leg.' });
   // ---- materials
@@ -223,10 +224,10 @@
     clothes: { n: [1, 3], t: [['jacket', 4], ['hoodie', 4], ['flannel', 5], ['sweater', 3], ['leather', 1.8], ['raincoat', 1.6], ['wintercoat', 0.7], ['cap', 4], ['beanie', 2], ['buckethat', 2.5], ['boots', 3], ['sneakers', 3], ['casualshoes', 3], ['jeans', 5], ['trousers', 3], ['tracksuit', 2], ['cargopants', 1.5], ['policeshirt', 0.25], ['policepants', 0.25], ['cloth', 6], ['rags', 6], ['fannypack', 2], ['backpack', 1.4]] },
     living: { n: [0, 2], t: [['battery', 4], ['rags', 3], ['candy', 3], ['chips', 3], ['soda', 3], ['radio', 1], ['lighter', 2], ['tape', 1]] },
     books: { n: [0, 1], t: [['rags', 3], ['map', 2], ['matches', 3], ['candy', 1]] },
-    medical: { n: [0, 3], t: [['bandage', 9], ['painkillers', 6], ['antibiotics', 2.5], ['splint', 1.5], ['medkit', 1.2], ['rags', 3], ['surgicalcoat', 0.7], ['scrubpants', 1.2], ['surgicalcap', 0.9]] },
-    hospital: { n: [1, 4], t: [['bandage', 8], ['painkillers', 6], ['antibiotics', 5], ['medkit', 4], ['splint', 3], ['water', 3]] },
-    pharmacy: { n: [1, 4], t: [['bandage', 8], ['painkillers', 8], ['antibiotics', 4], ['medkit', 3], ['candy', 3], ['water', 3], ['splint', 1.5]] },
-    ward: { n: [0, 2], t: [['bandage', 6], ['painkillers', 3], ['rags', 3], ['splint', 1]] },
+    medical: { n: [0, 3], t: [['bandage', 9], ['painkillers', 6], ['antibiotics', 2.5], ['fireextinguisher', 1], ['splint', 1.5], ['medkit', 1.2], ['rags', 3], ['surgicalcoat', 0.7], ['scrubpants', 1.2], ['surgicalcap', 0.9]] },
+    hospital: { n: [1, 4], t: [['bandage', 8], ['painkillers', 6], ['antibiotics', 5], ['fireextinguisher', 2], ['medkit', 4], ['splint', 3], ['water', 3]] },
+    pharmacy: { n: [1, 4], t: [['bandage', 8], ['painkillers', 8], ['antibiotics', 4], ['fireextinguisher', 2], ['medkit', 3], ['candy', 3], ['water', 3], ['splint', 1.5]] },
+    ward: { n: [0, 2], t: [['bandage', 6], ['painkillers', 3], ['fireextinguisher', 1], ['rags', 3], ['splint', 1]] },
     grocery: { n: [1, 3], t: [['beans', 10], ['soup', 8], ['bread', 5], ['chips', 7], ['cereal', 6], ['water', 8], ['soda', 8], ['juice', 6], ['apple', 4], ['candy', 6], ['mre', 0.6]] },
     store: { n: [1, 3], t: [['beans', 4], ['water', 4], ['soda', 4], ['chips', 4], ['battery', 4], ['flashlight', 2], ['lighter', 2], ['tape', 3], ['rags', 3], ['backpack', 1.2], ['map', 1.5]] },
     hardware: { n: [1, 3], t: [['nails', 8], ['hammer', 3.5], ['crowbar', 3], ['wood', 5], ['scrap', 5], ['tape', 5], ['wire', 5], ['axe', 1.2], ['pipe', 3], ['battery', 3], ['flashlight', 2.5], ['gascan', 2], ['sheetmetal', 2.5], ['rope', 3], ['cement', 1.5], ['metalplate', 1.5]] },
@@ -238,7 +239,7 @@
     armory: { n: [2, 4], t: [['pistol', 3], ['shotgun', 3], ['rifle', 2], ['smg', 1.4], ['ammo9', 8], ['shell', 6], ['ammo762', 5], ['vest', 2.5], ['helmet', 2.5], ['policeshirt', 0.6], ['policepants', 0.6], ['policeboots', 0.6], ['policepack', 0.4], ['medkit', 1]] },
     // The military compound is the natural source of the camo kit. God mode still gives it for
     // free, but outside admin play these are the items that make the plate carrier worth finding.
-    military: { n: [2, 4], t: [['milhelmet', 2.4], ['miltop', 2.2], ['milpants', 2.2], ['milboots', 2.2], ['milvest', 1.6], ['milpack', 1.2], ['ammo762', 5], ['ammo9', 3], ['shell', 2], ['rifle', 1.4], ['smg', 1], ['arifle', 0.45], ['ammo556', 3], ['medkit', 1.5], ['mre', 2.5], ['bandage', 2], ['tape', 2], ['flashlight', 1.5]] },
+    military: { n: [2, 4], t: [['milhelmet', 2.4], ['miltop', 2.2], ['milpants', 2.2], ['milboots', 2.2], ['milvest', 1.6], ['milpack', 1.2], ['ammo762', 5], ['ammo9', 3], ['shell', 2], ['rifle', 1.4], ['smg', 1], ['arifle', 0.45], ['ammo556', 3], ['medkit', 1.5], ['mre', 2.5], ['bandage', 2], ['tape', 2], ['flashlight', 1.5], ['fireextinguisher', 1]] },
     // A holding cell's cot: the prison-issue orange jumpsuit is the one piece of clothing a
     // player is guaranteed to be able to find inside the cell itself, not only on its dead.
     cell: { n: [1, 2], t: [['rags', 4], ['cloth', 3], ['candy', 2], ['prisonertop', 2.5], ['prisonerpants', 2.5]] },

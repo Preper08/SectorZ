@@ -196,17 +196,20 @@
   Game.hurtPlayer = function (S, dmg, sx, sy, type, src) {
     const p = S.player; if (p.dead) return;
     if (DSZ.settings.godmode) return; // admin: take no damage at all
-    const armor = Inv.armor(p.inv), red = type === 'bite' ? Math.min(0.8, armor / 100 * 0.85) : (type === 'blast' || type === 'crash' ? Math.min(0.4, armor / 150) : 0);
+    const armor = Inv.armor(p.inv), red = type === 'bite' ? Math.min(0.8, armor / 100 * 0.85) : (type === 'blast' || type === 'crash' ? Math.min(0.4, armor / 150) : type === 'fire' ? Math.min(0.5, armor / 200) : type === 'poison' ? 0 : 0);
     dmg *= (1 - red);
     p.hp -= dmg; p.hurt = 0.55; S.cam.shake = Math.min(1.2, (S.cam.shake || 0) + 0.35);
-    A.play('hurt', p.x, p.y, 1); if (type === 'bite') A.play('bite', p.x, p.y, 1);
+    A.play('hurt', p.x, p.y, 1); if (type === 'bite') A.play('bite', p.x, p.y, 1); if (type === 'fire') A.play('fire', p.x, p.y, 0.7);
     E.blood(S, p.x, p.y, Math.atan2(p.y - sy, p.x - sx), 6, 0.3);
+    // Apply type effects
     if (type === 'bite') {
       const inf = DSZ.DIFFCUR ? DSZ.DIFFCUR.infect : 1;
       if (Math.random() < 0.3 * (1 - red)) { p.bleed = Math.min(3, p.bleed + 1); Game.toast(S, 'You are bleeding!', 'bad'); }
       if (Math.random() < 0.16 * inf * (1 - red) && p.infection <= 0) { p.infection = 5; Game.toast(S, 'You were bitten... infected.', 'bad'); }
     }
     if (type === 'crash' && dmg > 18 && Math.random() < 0.35 && !p.broken) { p.broken = true; Game.toast(S, 'Your leg is broken!', 'bad'); }
+    if (type === 'fire') { p.onFire = true; p.fireTimer = (p.fireTimer || 0) + 1; }
+    if (type === 'poison') { p.poisonTimer = (p.poisonTimer || 0) + 1; p.hp = Math.max(0, p.hp - dmg * 0.1); } // initial tick
     if (p.hp <= 0) Game.die(S, type);
   };
   Game.die = function (S, cause) {
@@ -234,6 +237,10 @@
         if (d.bleed) p.bleed = Math.max(0, p.bleed - (d.id === 'medkit' ? 3 : 1));
         if (d.heal) p.hp = Math.min(100, p.hp + d.heal);
         if (d.pain) p.hp = Math.min(100, p.hp + 6);
+        // Fire extinguisher: puts out fire
+        if (d.id === 'fireextinguisher') { p.onFire = false; p.fireTimer = 0; Game.toast(S, 'You put out the fire.'); }
+        // Antibiotics: cure poison
+        if (d.id === 'antibiotics' && p.poisonTimer > 0) { p.poisonTimer = 0; Game.toast(S, 'Antibiotics cured the poison.'); }
         A.play(d.snd || 'bandage'); consume(); Game.toast(S, 'Used ' + d.name); return true;
       }
       case 'clothes': case 'bag': case 'light': { Inv.equip(P, it, Game.dropFn(S)); Game.refreshEquipVisuals(S); A.play('click'); return true; }
@@ -923,6 +930,25 @@
       const coldDef = p.thermal === 'cold' ? Math.max(0, (p.warmNeed || 0) - 4 - (p.warmth || 0)) : 0;
       if (coldDef > 0) dmg += 0.035 * (coldDef / Math.max(1, (p.warmNeed || 20) - 4));
       if (dmg > 0) { p.hp -= dmg * dt; if (p.hp <= 0) { Game.die(S, p.water <= 0 ? 'thirst' : (p.food <= 0 ? 'hunger' : (p.bleed > 0 ? 'bleeding' : 'infection'))); return; } }
+      // Fire damage over time: burn if onFire timer active
+      if (p.onFire) {
+        const burnDmg = 0.15 * dt; p.hp = Math.max(0, p.hp - burnDmg);
+        if (p.hp <= 0) { Game.die(S, 'fire'); return; }
+        // chance to extinguish (roll each tick, higher when low HP)
+        if (Math.random() < 0.02 + Math.max(0, (100 - p.hp) / 200)) { p.onFire = false; Game.toast(S, 'The fire went out.'); }
+        // visual/sound feedback
+        A.play('hurt', p.x, p.y, 0.4); E.blood(S, p.x, p.y, Math.random() * 6.28, 2, 0.2);
+      }
+      // Poison damage over time: gradual drain from poison timer
+      if (p.poisonTimer > 0) {
+        const poisonDmg = 0.1 * dt; p.hp = Math.max(0, p.hp - poisonDmg);
+        p.poisonTimer--; // tick down naturally
+        if (p.hp <= 0) { Game.die(S, 'poison'); return; }
+        // chance to cure with antibiotics (each tick)
+        if (Inv.has(p.inv, 'antibiotics') && Math.random() < 0.05) { p.poisonTimer = 0; Game.toast(S, 'Antibiotics cured the poison.'); }
+        // visual/sound feedback
+        A.play('hurt', p.x, p.y, 0.4); E.blood(S, p.x, p.y, Math.random() * 6.28, 2, 0.2);
+      }
       // Waking regeneration for normal players: recover slowly when well fed, hydrated,
       // undamaged this frame and uninfected. Guarded by !S.sleeping so it never stacks
       // with updateSleep()'s faster 3 HP/s recovery.
