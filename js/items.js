@@ -109,7 +109,7 @@
   // wetting rate it blocks, so it holds its warmth in a storm where ordinary cloth soaks.
   it('raincoat', 'Rain Coat', 'clothes', { w: 2, h: 2, slot: 'body', def: 4, warm: 8, rain: 0.8, cols: 2, rows: 2, col: '#c8a828', desc: 'Oilskin slicker. Keeps the rain off.' });
   it('jacket', 'Jacket', 'clothes', { w: 2, h: 2, slot: 'body', def: 8, warm: 10, cols: 3, rows: 2, col: '#4a5a6a', desc: 'Roomy side pockets.' });
-  it('padded', 'Padded Jacket', 'clothes', { w: 2, h: 3, slot: 'body', def: 16, warm: 5, cols: 3, rows: 2, col: '#38414e', desc: 'Best body armour, but bulky and cold.' });
+  it('padded', 'Padded Jacket', 'clothes', { w: 2, h: 3, slot: 'body', def: 16, warm: 5, cols: 3, rows: 2, col: '#38414e', desc: 'Quilted padding throughout. Roomy pockets. Warm.' });
   it('wintercoat', 'Winter Coat', 'clothes', { w: 3, h: 2, slot: 'body', def: 5, warm: 26, cols: 4, rows: 2, col: '#a5602c', desc: 'Warmest coat. Huge pockets.' });
   // police uniform shirt: same torso footprint as other shirts, but a third chest pocket for the
   // radio. Tougher than a jacket, well below a leather or padded coat; navy like the riot helmet.
