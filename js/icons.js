@@ -7,8 +7,8 @@
   const hex = c => c;
   function shade(col, k) { const m = /^#([0-9a-f]{6})$/i.exec(col); if (!m) return col; const n = parseInt(m[1], 16); const r = Math.min(255, (n >> 16 & 255) * k | 0), g = Math.min(255, (n >> 8 & 255) * k | 0), b = Math.min(255, (n & 255) * k | 0); return 'rgb(' + r + ',' + g + ',' + b + ')'; }
   function grad(x, x0, y0, x1, y1, c, a, b) { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, shade(c, a)); g.addColorStop(1, shade(c, b)); return g; }
-  function rr(x, px, py, w, h, r, fill, stroke) { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); x.fillStyle = fill; x.fill(); x.strokeStyle = stroke || 'rgba(0,0,0,0.55)'; x.lineWidth = 1.5; x.stroke(); }
-  function capsule(x, x0, y0, x1, y1, w, col) { x.lineCap = 'round'; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = w + 2.5; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); x.strokeStyle = shade(col, 0.8); x.lineWidth = w; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); x.strokeStyle = shade(col, 1.2); x.lineWidth = w * 0.5; x.beginPath(); x.moveTo(x0 - 0.8, y0 - 0.8); x.lineTo(x1 - 0.8, y1 - 0.8); x.stroke(); }
+  function rr(x, px, py, w, h, r, fill, stroke) { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.closePath(); x.fillStyle = fill; x.fill(); x.strokeStyle = stroke || 'rgba(0,0,0,0.55)'; x.lineWidth = 1.5; x.stroke(); }
+  function capsule(x, x0, y0, x1, y1, w, col) { x.lineCap = 'round'; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = w + 2.5; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); x.strokeStyle = shade(col, 0.8); x.lineWidth = w; x.beginPath(); x.moveTo(x0 - 0.8, y0 - 0.8); x.lineTo(x1 - 0.8, y1 - 0.8); x.stroke(); }
   function circ(x, cx, cy, r, fill) { x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = fill; x.fill(); x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 1.5; x.stroke(); }
   function poly(x, pts, fill) { x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.fillStyle = fill; x.fill(); x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 1.5; x.stroke(); }
   function gloss(x, px, py, w, h) { x.fillStyle = 'rgba(255,255,255,0.22)'; x.fillRect(px, py, w, h); }
@@ -32,7 +32,7 @@
     },
     knife: (x, c) => { poly(x, [[28, 40], [50, 12], [53, 15], [36, 46]], grad(x, 28, 40, 53, 15, '#c8ccd0', 1.2, 0.7)); capsule(x, 26, 44, 14, 56, 6, '#3a2a1e'); x.fillStyle = '#888'; x.fillRect(24, 40, 8, 3); },
     machete: (x, c) => { poly(x, [[22, 44], [52, 8], [58, 16], [34, 50]], grad(x, 22, 44, 58, 16, '#b0b6ba', 1.2, 0.65)); capsule(x, 20, 48, 10, 58, 6, '#2a2018'); },
-    axe: (x, c) => { capsule(x, 14, 54, 46, 16, 5, '#8a6a40'); poly(x, [[34, 8], [54, 14], [50, 34], [40, 26], [32, 22]], grad(x, 34, 8, 54, 34, '#c84034', 1.1, 0.6)); },
+    axe: (x, c) => { capsule(x, 14, 54, 46, 16, 5, '#8a6a40'); poly(x, [[34, 8], [54, 14], [50, 34], [40, 26], [32, 22]], grad(x, 34, 8, 54, 34, '#c84034', 1.2, 0.6)); },
     pipe: (x, c) => { capsule(x, 12, 54, 52, 14, 6.5, '#7c828a'); capsule(x, 10, 56, 14, 52, 8, '#5c626a'); },
     hammer: (x, c) => { capsule(x, 14, 54, 42, 22, 4.5, '#946a3c'); poly(x, [[34, 10], [58, 22], [54, 30], [30, 18]], grad(x, 34, 10, 54, 30, '#8a9096', 1.2, 0.6)); },
     spear: (x, c) => { capsule(x, 10, 56, 48, 14, 3.5, '#a07c48'); poly(x, [[44, 20], [58, 4], [54, 24]], grad(x, 44, 4, 58, 24, '#c0c6ca', 1.2, 0.7)); },
@@ -105,6 +105,167 @@
     rope: (x, c) => { for (let i = 0; i < 4; i++) { x.strokeStyle = shade('#b8a070', 1.1 - i * 0.1); x.lineWidth = 5; x.beginPath(); x.ellipse(32, 34, 20 - i * 3.5, 15 - i * 2.8, 0, 0, 7); x.stroke(); } },
     flashlight: (x, c) => { capsule(x, 18, 46, 40, 24, 11, '#3a3a40'); poly(x, [[38, 14], [58, 28], [48, 40], [30, 26]], grad(x, 30, 14, 58, 40, '#d8c040', 1.25, 0.6)); x.fillStyle = 'rgba(255,255,230,0.9)'; x.beginPath(); x.ellipse(50, 29, 4, 7, 0.9, 0, 7); x.fill(); },
     torch: (x, c) => { capsule(x, 14, 56, 42, 22, 5, '#8a6a3c'); poly(x, [[34, 24], [46, 12], [52, 26], [42, 34]], '#4a3a2a'); x.fillStyle = '#ff9a30'; x.beginPath(); x.ellipse(46, 12, 6, 10, 0.4, 0, 7); x.fill(); x.fillStyle = '#ffe080'; x.beginPath(); x.ellipse(46, 14, 3, 5, 0.4, 0, 7); x.fill(); },
+    // campfire: fire barrel / outdoor firepit icon for the build menu
+    campfire: (x, c) => { const col = c || '#8b5a2b'; x.fillStyle = shade(col, 0.8); x.beginPath(); x.moveTo(32, 2); x.bezierCurveTo(14, 14, 2, 42, 32, 42); x.lineTo(32, 42); x.closePath(); x.fill(); x.fillStyle = shade(col, 0.5); x.beginPath(); x.ellipse(32, 28, 14, 10, 0, 0, 7); x.fill(); x.fillStyle = '#ffb400'; x.beginPath(); x.ellipse(32, 20, 8, 6, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,0.4)'; x.beginPath(); x.arc(24, 24, 3, 0, 7); x.fill(); x.beginPath(); x.arc(40, 24, 3, 0, 7); x.fill(); },
+    // campfire: fire barrel / outdoor firepit icon for the build menu
+    campfire: (x, c) => { const col = c || '#8b5a2b'; x.fillStyle = shade(col, 0.8); x.beginPath(); x.moveTo(32, 2); x.bezierCurveTo(14, 14, 2, 42, 32, 42); x.lineTo(32, 42); x.closePath(); x.fill(); x.fillStyle = shade(col, 0.5); x.beginPath(); x.ellipse(32, 28, 14, 10, 0, 0, 7); x.fill(); x.fillStyle = '#ffb400'; x.beginPath(); x.ellipse(32, 20, 8, 6, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,0.4)'; x.beginPath(); x.arc(24, 24, 3, 0, 7); x.fill(); x.beginPath(); x.arc(40, 24, 3, 0, 7); x.fill(); },
+    // furnace: gray metal wood stove with chimney, dark firebox and orange flames — matches the 3D prop in props.js
+    furnace: (x, c) => {
+      const metal = c || '#78726c';                 // [120,114,108] stove body
+      const pipe = '#64605c';                        // [100,96,92] chimney
+      // chimney pipe rising from the top-right
+      x.fillStyle = pipe; x.fillRect(40, 3, 9, 15);
+      x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1; x.strokeRect(40, 3, 9, 15);
+      x.fillStyle = shade(pipe, 1.15); x.fillRect(40, 3, 9, 2);
+      // stove body
+      x.fillStyle = shade(metal, 0.85); x.fillRect(8, 16, 48, 40);
+      x.fillStyle = shade(metal, 1.25); x.fillRect(8, 16, 48, 3);   // top highlight
+      x.strokeStyle = 'rgba(0,0,0,0.45)'; x.lineWidth = 1.5; x.strokeRect(8, 16, 48, 40);
+      // door frame around the firebox opening
+      x.strokeStyle = shade(metal, 0.55); x.lineWidth = 2; x.strokeRect(13, 23, 38, 28);
+      // dark firebox window
+      x.fillStyle = '#100808'; x.fillRect(16, 26, 32, 22);
+      // orange flames along the bottom of the opening
+      x.fillStyle = 'rgba(255,120,30,0.85)'; x.fillRect(18, 38, 28, 9);
+      x.fillStyle = 'rgba(255,170,50,0.9)'; x.fillRect(22, 41, 20, 5);
+      x.fillStyle = 'rgba(255,210,90,0.8)'; x.fillRect(27, 43, 10, 3);
+      // door handle
+      x.fillStyle = pipe; x.fillRect(48, 33, 4, 7);
+      // legs
+      x.fillStyle = shade(metal, 0.6); x.fillRect(11, 56, 8, 5); x.fillRect(45, 56, 8, 5);
+      // grime specks
+      x.fillStyle = 'rgba(30,20,15,0.25)'; x.fillRect(11, 21, 6, 2); x.fillRect(36, 20, 8, 2); x.fillRect(12, 48, 5, 3);
+    },
+    // storage chest: wooden plank box with metal band and central latch — matches the 3D prop in props.js
+    storagechest: (x, c) => {
+      const wood = c || '#785636';                  // [120,86,54] chest body
+      // lid (lighter top)
+      x.fillStyle = shade(wood, 1.17); rr(x, 8, 10, 48, 12, 2, shade(wood, 1.17));
+      x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(8, 20, 48, 2);
+      // plank body
+      x.fillStyle = wood; x.fillRect(8, 20, 48, 34);
+      // horizontal plank seams with highlights
+      x.fillStyle = 'rgba(0,0,0,0.38)';
+      for (let i = 1; i < 3; i++) x.fillRect(8, 20 + i * 34 / 3, 48, 1.4);
+      x.fillStyle = 'rgba(255,255,255,0.08)';
+      for (let i = 0; i < 3; i++) x.fillRect(8, 20 + i * 34 / 3 + 1.6, 48, 1);
+      // metal band across the body
+      x.fillStyle = 'rgba(180,184,190,0.8)'; x.fillRect(8, 20 + 34 * 0.4, 48, 3);
+      // central latch
+      x.fillRect(29, 20 + 34 * 0.35, 6, 9);
+      x.fillStyle = 'rgba(90,95,100,0.9)'; x.fillRect(30, 20 + 34 * 0.35 + 3, 4, 3);
+      // outline
+      x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.5; x.strokeRect(8, 20, 48, 34);
+    },
+    // bed: wooden frame with green mattress and a white pillow at the head — matches the 3D prop in props.js
+    bed: (x, c) => {
+      const wood = c || '#785a3a';                   // [120,90,58] frame
+      // wooden frame
+      x.fillStyle = shade(wood, 0.85); rr(x, 6, 16, 52, 36, 2, shade(wood, 0.85));
+      x.fillStyle = wood; x.fillRect(10, 20, 44, 28);
+      x.strokeStyle = 'rgba(0,0,0,0.45)'; x.lineWidth = 1.5; x.strokeRect(10, 20, 44, 28);
+      // green mattress
+      x.fillStyle = '#526050';                       // [82,96,80] mattress
+      rr(x, 12, 22, 40, 24, 2, '#526050');
+      x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(12, 22, 40, 2);
+      // white pillow at the head (left side)
+      x.fillStyle = '#dcdad0';                       // [220,218,208] pillow
+      rr(x, 13, 24, 12, 20, 3, '#dcdad0');
+      x.fillStyle = 'rgba(0,0,0,0.1)'; x.fillRect(13, 42, 12, 2);
+      // blanket fold line
+      x.strokeStyle = 'rgba(0,0,0,0.18)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(29, 24); x.lineTo(29, 46); x.stroke();
+    },
+    // wood wall: horizontal planks with nail heads — matches 'bwood' wall art in walls.js
+    woodwall: (x, c) => {
+      const wood = c || '#966c42';                    // [150,108,66] bwood
+      x.fillStyle = shade(wood, 0.85); x.fillRect(6, 10, 52, 44);
+      for (let y = 10; y < 54; y += 11) {
+        x.fillStyle = shade(wood, 0.85 + (y / 11 % 2) * 0.3); x.globalAlpha = 0.4; x.fillRect(6, y + 1, 52, 8); x.globalAlpha = 1;
+        x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(6, y + 9, 52, 2);
+        x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(6, y, 52, 1);
+      }
+      x.fillStyle = 'rgba(40,28,16,0.8)';
+      for (let y = 14; y < 54; y += 11) { x.fillRect(11, y, 2, 2); x.fillRect(51, y, 2, 2); }
+      x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.5; x.strokeRect(6, 10, 52, 44);
+    },
+    // metal wall: corrugated sheets with rust streaks — matches 'bmetal' wall art in walls.js
+    metalwall: (x, c) => {
+      const metal = c || '#767c84';                   // [118,124,132] bmetal
+      x.fillStyle = metal; x.fillRect(6, 10, 52, 44);
+      for (let px = 6; px < 58; px += 4) {
+        x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(px, 10, 1.4, 44);
+        x.fillStyle = 'rgba(255,255,255,0.13)'; x.fillRect(px + 2, 10, 1.2, 44);
+      }
+      for (const px of [15, 31, 46]) {
+        const g = x.createLinearGradient(0, 10, 0, 54);
+        g.addColorStop(0, 'rgba(120,60,24,0)'); g.addColorStop(0.5, 'rgba(120,60,24,0.35)'); g.addColorStop(1, 'rgba(120,60,24,0)');
+        x.fillStyle = g; x.fillRect(px, 10, 3, 44);
+      }
+      x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.5; x.strokeRect(6, 10, 52, 44);
+    },
+    // door: wooden panel door with brass knob — matches doorArt in walls.js
+    door: (x, c) => {
+      const wood = c || '#4a3a2a';
+      x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(9, 12, 46, 44);
+      x.fillStyle = wood; x.fillRect(12, 14, 40, 40);
+      x.fillStyle = 'rgba(0,0,0,0.22)';
+      x.fillRect(16, 19, 14, 12); x.fillRect(34, 19, 14, 12); x.fillRect(16, 37, 14, 12); x.fillRect(34, 37, 14, 12);
+      x.fillStyle = 'rgba(255,255,255,0.14)';
+      x.fillRect(16, 19, 14, 1); x.fillRect(34, 19, 14, 1); x.fillRect(16, 37, 14, 1); x.fillRect(34, 37, 14, 1);
+      x.fillStyle = '#b8a24a'; x.beginPath(); x.arc(46, 34, 2.6, 0, 7); x.fill();
+      x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(12, 48, 40, 6);
+    },
+    // boarded window: dark window with three nailed boards — matches boardedArt in walls.js
+    boardedwindow: (x, c) => {
+      const wood = c || '#6e5032';
+      x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(8, 10, 48, 44);
+      x.fillStyle = '#3a3a38'; x.fillRect(12, 14, 40, 36);
+      const g = x.createLinearGradient(0, 14, 0, 50); g.addColorStop(0, '#121a22'); g.addColorStop(1, '#303e4a');
+      x.fillStyle = g; x.fillRect(12, 14, 40, 36);
+      x.strokeStyle = 'rgba(255,255,255,0.25)'; x.lineWidth = 1; x.beginPath(); x.moveTo(32, 14); x.lineTo(32, 50); x.moveTo(12, 32); x.lineTo(52, 32); x.stroke();
+      for (let i = 0; i < 3; i++) {
+        const y = 18 + i * 13;
+        x.save(); x.translate(32, y + 5); x.rotate((i - 1) * 0.06);
+        x.fillStyle = shade(wood, 0.95 + i * 0.08); x.fillRect(-25, -5, 50, 10);
+        x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(-25, 4, 50, 1.5);
+        x.fillStyle = 'rgba(30,20,10,0.9)'; x.fillRect(-20, -1, 2, 2); x.fillRect(18, -1, 2, 2);
+        x.restore();
+      }
+    },
+    // wood fence: posts, two rails and pointed pickets — matches fenceFaces in props.js
+    woodfence: (x, c) => {
+      const wood = c || '#8c643e';                    // [140,100,62] built fence
+      for (const px of [10, 30, 50]) { x.fillStyle = shade(wood, 0.8); x.fillRect(px - 4, 14, 8, 38); }
+      x.fillStyle = wood; x.fillRect(4, 24, 56, 7); x.fillRect(4, 42, 56, 7);
+      for (let i = 0; i < 8; i++) {
+        const px = 5 + i * 7, top = 16 + (i % 3) * 2;
+        x.fillStyle = shade(wood, 0.9 + (i % 2) * 0.15);
+        x.beginPath(); x.moveTo(px, 54); x.lineTo(px, top + 4); x.lineTo(px + 3, top); x.lineTo(px + 6, top + 4); x.lineTo(px + 6, 54); x.closePath(); x.fill();
+      }
+      x.strokeStyle = 'rgba(0,0,0,0.3)'; x.lineWidth = 1; x.strokeRect(4, 24, 56, 7); x.strokeRect(4, 42, 56, 7);
+    },
+    // gate: wooden gate with an X brace and posts
+    gate: (x, c) => {
+      const wood = c || '#8c643e';
+      x.fillStyle = shade(wood, 0.8); x.fillRect(6, 12, 8, 42); x.fillRect(50, 12, 8, 42);
+      x.fillStyle = wood; x.fillRect(12, 18, 40, 28);
+      x.fillStyle = shade(wood, 0.8); x.fillRect(12, 18, 40, 5); x.fillRect(12, 41, 40, 5);
+      x.strokeStyle = shade(wood, 0.7); x.lineWidth = 4;
+      x.beginPath(); x.moveTo(14, 23); x.lineTo(50, 43); x.moveTo(50, 23); x.lineTo(14, 43); x.stroke();
+      x.fillStyle = '#b8a24a'; x.beginPath(); x.arc(42, 32, 2.4, 0, 7); x.fill();
+      x.strokeStyle = 'rgba(0,0,0,0.4)'; x.lineWidth = 1; x.strokeRect(12, 18, 40, 28);
+    },
+    // spike barricade: horizontal sharpened wooden beams on a post — matches BBARR in props.js
+    spikebarricade: (x, c) => {
+      const wood = c || '#826442';                    // [130,100,66]
+      x.fillStyle = shade(wood, 0.75); x.fillRect(28, 8, 8, 50);
+      for (let i = 0; i < 5; i++) {
+        const y = 12 + i * 10;
+        x.fillStyle = shade(wood, 0.92 + (i % 2) * 0.14);
+        x.beginPath(); x.moveTo(4, y + 4); x.lineTo(12, y); x.lineTo(60, y); x.lineTo(60, y + 7); x.lineTo(12, y + 7); x.closePath(); x.fill();
+        x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 1; x.stroke();
+      }
+    },
     lantern: (x, c) => { rr(x, 18, 18, 28, 34, 4, 'rgba(255,190,90,0.6)'); x.fillStyle = '#3a3a3e'; x.fillRect(16, 14, 32, 6); x.fillRect(16, 50, 32, 6); capsule(x, 20, 14, 32, 4, 2, '#333'); capsule(x, 44, 14, 32, 4, 2, '#333'); x.fillStyle = '#ffc060'; x.beginPath(); x.ellipse(32, 34, 6, 10, 0, 0, 7); x.fill(); },
     map: (x, c) => { poly(x, [[8, 18], [24, 14], [40, 18], [56, 14], [56, 48], [40, 52], [24, 48], [8, 52]], grad(x, 8, 14, 56, 52, '#d4c49a', 1.15, 0.75)); x.strokeStyle = '#6a8a50'; x.lineWidth = 2; x.beginPath(); x.moveTo(14, 38); x.quadraticCurveTo(28, 20, 40, 34); x.quadraticCurveTo(46, 40, 52, 26); x.stroke(); x.fillStyle = '#c03030'; x.beginPath(); x.arc(40, 34, 2.5, 0, 7); x.fill(); },
     radio: (x, c) => { rr(x, 6, 18, 52, 32, 4, grad(x, 6, 18, 58, 50, '#5a5a60', 1.3, 0.6)); circ(x, 22, 34, 9, '#222'); x.fillStyle = '#222'; x.fillRect(36, 24, 16, 8); x.fillStyle = '#4ac860'; x.fillRect(38, 26, 12, 4); capsule(x, 50, 18, 56, 4, 1.5, '#888'); },
@@ -122,7 +283,7 @@
     // wool sweater: chunky knit V-neck with ridges and ribbed hem
     // Wool sweater: full-length sleeves with ribbed cuffs, chunky collar and knit ridges.
     // One continuous outline for body AND sleeves, so the icon never reads as two glued pieces.
-    sweater: (x, c) => { const col = c || '#b8862e'; poly(x, [[20, 13], [27, 13], [37, 13], [44, 13], [53, 17], [59, 25], [56, 47], [49, 50], [45, 32], [46, 54], [18, 54], [19, 32], [15, 50], [8, 47], [5, 25], [11, 17]], grad(x, 5, 13, 59, 54, col, 1.25, 0.62)); x.strokeStyle = shade(col, 1.32); x.lineWidth = 1.5; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(21, 20 + i * 6.5); x.lineTo(43, 20 + i * 6.5); x.stroke(); } rr(x, 26, 10, 12, 6, 3, shade(col, 1.3)); x.fillStyle = 'rgba(0,0,0,0.26)'; x.fillRect(19, 49, 26, 4); rr(x, 8, 45, 8, 5, 2, shade(col, 0.78)); rr(x, 48, 45, 8, 5, 2, shade(col, 0.78)); },
+    sweater: (x, c) => { const col = c || '#b8862e'; poly(x, [[20, 13], [27, 13], [37, 13], [44, 13], [53, 17], [59, 25], [56, 47], [49, 50], [45, 32], [46, 54], [18, 54], [19, 32], [15, 50], [8, 47], [5, 25], [11, 17]], grad(x, 5, 13, 59, 54, col, 1.25, 0.62)); x.strokeStyle = shade(col, 1.32); x.lineWidth = 1.5; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(21, 20 + i * 6.5); x.lineTo(43, 20 + i * 6.5); x.stroke(); } x.fillStyle = 'rgba(0,0,0,0.26)'; x.fillRect(19, 49, 26, 4); rr(x, 8, 45, 8, 5, 2, shade(col, 0.78)); rr(x, 48, 45, 8, 5, 2, shade(col, 0.78)); },
     // leather jacket: shiny dark hide, silver zip + chest zip pockets + collar
     leather: (x, c) => { const col = c || '#3e2e26'; poly(x, [[18, 12], [46, 12], [58, 26], [52, 36], [46, 30], [46, 54], [18, 54], [18, 30], [12, 36], [6, 26]], grad(x, 6, 12, 58, 54, col, 1.6, 0.5)); x.strokeStyle = '#c8ccd2'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(32, 16); x.lineTo(32, 54); x.stroke(); x.beginPath(); x.moveTo(22, 34); x.lineTo(30, 34); x.moveTo(34, 34); x.lineTo(42, 34); x.stroke(); poly(x, [[25, 10], [32, 20], [39, 10], [35, 8], [29, 8]], shade(col, 1.5)); },
     // padded jacket: armoured chest plate + shoulder pads + quilting
@@ -145,7 +306,7 @@
     // Beanie: knitted crown with a folded ribbed cuff, no visor.
     beanie: (x, c) => { const col = c || '#7a4a4a'; x.beginPath(); x.ellipse(31, 34, 17, 20, 0, Math.PI, 2 * Math.PI); x.closePath(); x.fillStyle = grad(x, 14, 14, 48, 52, col, 1.3, 0.62); x.fill(); rr(x, 14, 33, 34, 11, 4, shade(col, 0.78)); x.strokeStyle = shade(col, 1.32); x.lineWidth = 1.4; for (let i = 0; i < 6; i++) { const px = 17 + i * 5.6; x.beginPath(); x.moveTo(px, 18); x.lineTo(px, 31); x.stroke(); x.beginPath(); x.moveTo(px, 35); x.lineTo(px, 42); x.stroke(); } circ(x, 31, 14, 2.6, shade(col, 1.35)); },
     // Bucket hat: soft crown over a wide drooping brim, with stitch rings and a crown band.
-    buckethat: (x, c) => { const col = c || '#6a6a52'; x.beginPath(); x.ellipse(32, 40, 26, 9, 0, 0, 7); x.fillStyle = grad(x, 8, 32, 56, 48, col, 1.08, 0.62); x.fill(); x.beginPath(); x.moveTo(16, 36); x.quadraticCurveTo(15, 15, 32, 15); x.quadraticCurveTo(49, 15, 48, 36); x.quadraticCurveTo(32, 41, 16, 36); x.closePath(); x.fillStyle = grad(x, 16, 14, 48, 38, col, 1.3, 0.68); x.fill(); x.strokeStyle = shade(col, 0.7); x.lineWidth = 2.6; x.beginPath(); x.ellipse(32, 35, 15.5, 4.6, 0, 0, Math.PI); x.stroke(); x.strokeStyle = shade(col, 0.78); x.lineWidth = 1.1; x.beginPath(); x.ellipse(32, 40, 22.5, 7.6, 0, 0.2, Math.PI - 0.2); x.stroke(); x.beginPath(); x.ellipse(32, 40, 18, 6, 0, 0.2, Math.PI - 0.2); x.stroke(); x.strokeStyle = shade(col, 1.35); x.lineWidth = 1.3; x.beginPath(); x.ellipse(32, 40, 26, 9, 0, 0.18, Math.PI - 0.18); x.stroke(); x.strokeStyle = shade(col, 0.82); x.lineWidth = 1; x.beginPath(); x.ellipse(32, 18, 7, 2, 0, 0, 7); x.stroke(); },
+    buckethat: (x, c) => { const col = c || '#6a6a52'; x.beginPath(); x.ellipse(32, 40, 26, 9, 0, 0, 7); x.fillStyle = grad(x, 8, 32, 56, 48, col, 1.08, 0.62); x.fill(); x.beginPath(); x.moveTo(16, 36); x.quadraticCurveTo(15, 15, 32, 15); x.quadraticCurveTo(49, 15, 48, 36); x.closePath(); x.fillStyle = grad(x, 16, 14, 48, 38, col, 1.3, 0.68); x.fill(); x.strokeStyle = shade(col, 0.7); x.lineWidth = 2.6; x.beginPath(); x.ellipse(32, 35, 15.5, 4.6, 0, 0, Math.PI); x.stroke(); x.strokeStyle = shade(col, 0.78); x.lineWidth = 1.1; x.beginPath(); x.ellipse(32, 40, 22.5, 7.6, 0, 0.2, Math.PI - 0.2); x.stroke(); x.strokeStyle = shade(col, 1.35); x.lineWidth = 1; x.beginPath(); x.ellipse(32, 18, 7, 2, 0, 0, 7); x.stroke(); },
     // surgical cap: soft surgical green cloth dome with a straight brow edge and a small tie at the back
     surgicalcap: (x, c) => { const col = c || '#3aaf9c'; x.beginPath(); x.moveTo(13, 39); x.quadraticCurveTo(13, 13, 32, 13); x.quadraticCurveTo(51, 13, 51, 39); x.closePath(); x.fillStyle = grad(x, 13, 13, 51, 39, col, 1.22, 0.7); x.fill(); x.strokeStyle = shade(col, 0.68); x.lineWidth = 2; x.beginPath(); x.moveTo(14, 39); x.lineTo(50, 39); x.stroke(); x.strokeStyle = shade(col, 1.3); x.lineWidth = 1.2; x.beginPath(); x.moveTo(23, 23); x.quadraticCurveTo(32, 16, 41, 23); x.stroke(); circ(x, 52, 34, 2.4, shade(col, 0.8)); x.strokeStyle = shade(col, 0.75); x.lineWidth = 1.4; x.beginPath(); x.moveTo(52, 35); x.lineTo(57, 41); x.moveTo(52, 35); x.lineTo(58, 38); x.stroke(); },
     boots: (x, c) => { poly(x, [[18, 10], [34, 10], [34, 38], [56, 42], [56, 54], [14, 54], [14, 30]], grad(x, 14, 10, 56, 54, '#6a4a2e', 1.3, 0.6)); x.fillStyle = '#222'; x.fillRect(14, 50, 42, 5); },
@@ -196,7 +357,7 @@
     milvest: (x, c) => { const col = c || '#4b5136'; poly(x, [[17, 9], [29, 13], [35, 13], [47, 9], [53, 22], [48, 55], [16, 55], [11, 22]], grad(x, 11, 9, 53, 55, col, 1.4, 0.55)); rr(x, 21, 16, 22, 29, 3, shade(col, 0.7)); x.strokeStyle = shade(col, 2.3); x.lineWidth = 1.8; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(18, 24 + i * 8); x.lineTo(46, 24 + i * 8); x.stroke(); } x.fillStyle = '#968056'; [[14, 27, 9, 8], [41, 27, 9, 8], [15, 40, 9, 8], [40, 40, 9, 8]].forEach(p => x.fillRect(p[0], p[1], p[2], p[3])); x.fillStyle = '#d8c060'; x.fillRect(27, 21, 10, 4); },
     fannypack: (x, c) => { const col = c || '#4a4a52'; rr(x, 8, 24, 48, 22, 10, grad(x, 8, 24, 56, 46, col, 1.3, 0.6)); x.strokeStyle = shade(col, 1.9); x.lineWidth = 2; x.beginPath(); x.moveTo(12, 30); x.lineTo(52, 30); x.stroke(); },
     plank_bundle: (x, c) => { for (let i = 0; i < 4; i++) poly(x, [[8, 22 + i * 8], [56, 14 + i * 8], [56, 20 + i * 8], [8, 28 + i * 8]], grad(x, 8, 0, 56, 0, '#b88852', 1.2 - i * 0.08, 0.7)); },
-    // Workbench: thick plank tabletop on four legs with a lower shelf, a vice clamped to one
+    // Workbench: thick plank tabletop on four legs with a vice clamped to one
     // end and a hammer lying on the top, so it reads as a workbench at a glance, not a crate.
     bbench: (x, c) => {
       const wood = c || '#a87848';
