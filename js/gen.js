@@ -465,18 +465,19 @@
     // repairProps runs last and can relocate furniture (or clear a neighbour of an unusable piece),
     // so adding the screen earlier could leave a panel removed or a room sealed afterwards.
     if (startHouse) Bld.addStartHousePartition(DSZ, startHouse, Gen.playerSpawn);
-    // A small screened bathroom is fitted into the living room after the zone screen exists, so
-    // both dividers see the final furniture layout and the bathroom can never overwrite the
-    // kitchen/living opening. Old saves predate the bathroom: `allowBathroom` lets them reload the
-    // exact house they were saved with, while new worlds (and saves made from them) get it.
+    // Then give the rest of the start house the same treatment: every piece against a sensible
+    // wall (kitchen fixtures in one run, beds toward corners, chairs tucked at the table).
+    if (startHouse) Bld.arrangeStartHouseFurniture(startHouse, Gen.playerSpawn, Gen.zombieSpawns);
+    // A small screened bathroom is fitted into the living room after the zone screen exists and
+    // the start house furniture has settled, so both dividers see the final furniture layout and
+    // the bathroom can never overwrite the kitchen/living opening. Old saves predate the bathroom:
+    // `allowBathroom` lets them reload the exact house they were saved with, while new worlds (and
+    // saves made from them) get it.
     if (startHouse && DSZ.Gen.allowBathroom !== false) Gen.hasBathroom = Bld.addStartHouseBathroom(DSZ, startHouse, Gen.playerSpawn);
     // Last of all, keep every TV screen readable and seat each couch in front of it. The
     // bathroom pass can relocate a couch/TV or add a screen in front of a set, so this has to
     // run after it; it only rewrites positions/facings, never touches the RNG.
     Bld.arrangeTvRooms(Gen.playerSpawn);
-    // Then give the rest of the start house the same treatment: every piece against a sensible
-    // wall (kitchen fixtures in one run, beds toward corners, chairs tucked at the table).
-    if (startHouse) Bld.arrangeStartHouseFurniture(startHouse, Gen.playerSpawn, Gen.zombieSpawns);
     return Gen;
   };
 

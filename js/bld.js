@@ -1290,7 +1290,7 @@
       // The start house (rooms: 2) keeps its kitchen the smaller zone: the split is biased so
       // the second room is at most ~40% of the side, hence smaller than the living/bedroom zone.
       const startHouse = o.rooms === 2;
-      const kitchenCap = n => startHouse ? Math.max(3, Math.min(n - 4, Math.floor(n * 0.4))) : n - 4;
+      const kitchenCap = n => startHouse ? Math.max(2, Math.min(n - 5, Math.floor(n * 0.4))) : n - 4;
       if (vertical) {
         const cap = kitchenCap(rw);
         const s = inner.x0 + (rw - 1 - cap) + ((rng() * Math.max(1, cap - 2)) | 0);
