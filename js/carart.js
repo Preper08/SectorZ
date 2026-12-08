@@ -42,6 +42,36 @@
   CarArt.name = function (kind) { return NAMES[kind] || 'Vehicle'; };
   CarArt.kinds = KINDS;
 
+  // A wheel is a short cylinder with its axis along y (the axle direction), not a box.
+  // Round sidewalls + a faceted tread read as a tire; the bottom sits at z0 so it rests on
+  // the road instead of looking like a square block sunk into it.
+  function wheelGeom(cx, cy, z0, r, width, seg, col, flat) {
+    const faces = [], zc = z0 + r, cen = [cx, cy, zc], K = G3.K;
+    for (const sign of [1, -1]) {
+      const pts = [];
+      for (let i = 0; i < seg; i++) {
+        const a = (i + 0.5) / seg * Math.PI * 2;
+        pts.push([cx + Math.cos(a) * r, cy + sign * width / 2, zc + Math.sin(a) * r]);
+      }
+      const side = G3.poly(pts, col, cen, { role: sign > 0 ? 'py' : 'ny', noEdge: true });
+      // hub cap drawn in the face's own (dw,dh) space
+      side.dw = r * 2 * K; side.dh = r * 2 * K;
+      side.d = (x, w, h) => {
+        x.fillStyle = 'rgba(90,92,98,0.85)'; x.beginPath(); x.arc(w / 2, h / 2, w * 0.26, 0, 7); x.fill();
+        x.fillStyle = 'rgba(30,30,34,0.9)'; x.beginPath(); x.arc(w / 2, h / 2, w * 0.12, 0, 7); x.fill();
+      };
+      faces.push(side);
+    }
+    for (let i = 0; i < seg; i++) {
+      if (flat && i % 2) continue; // wreck wheels: lose alternating tread blocks
+      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+      const x0 = cx + Math.cos(a0) * r, zA = zc + Math.sin(a0) * r;
+      const x1 = cx + Math.cos(a1) * r, zB = zc + Math.sin(a1) * r;
+      faces.push(G3.poly([[x0, cy - width / 2, zA], [x1, cy - width / 2, zB], [x1, cy + width / 2, zB], [x0, cy + width / 2, zA]], col, cen, { role: 'tread', noEdge: true }));
+    }
+    return faces;
+  }
+
   function body(kind, col, state) {
     const K = KINDS[kind], faces = [], L = K.L / 2, Wd = K.W / 2, S = CAR_SCALE;
     let c = K.fixed || COLORS[col % COLORS.length];
@@ -49,19 +79,18 @@
     else if (state === 'wreck') c = [c[0] * 0.78, c[1] * 0.76, c[2] * 0.72];
     const dark = [20, 20, 22], rust = [120, 62, 30], glassCol = state === 'burnt' ? [8, 8, 8] : (state === 'wreck' ? [38, 48, 52] : [26, 38, 50]);
     const wr = state === 'wreck' || state === 'burnt', seed = (kind.length * 977 + col * 131) | 0;
-    // wheels — the top face sits inside the body (body bottom 0.1*S, wheel top wz=0.3*S)
-    // and at some headings the painter's-algorithm depth sort draws it over the hood, making
-    // a black wheel patch appear on top of it. Drop that hidden top face entirely.
+    // wheels — round tires resting on the road, pinned behind the body so they can never
+    // be painted over the hood (the earlier flat-top boxes had a hidden face that sometimes
+    // appeared on the hood at certain headings).
     const wy = Wd + 0.02 * S, ww = 0.13 * S, wl = 0.3 * S, wz = (state === 'wreck' ? 0.28 : 0.3) * S, wb = K.wb;
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
       const flat = wr && ((sx + sy + seed) & 1);
-      const wf = G3.box(sx * wb - wl / 2, sy > 0 ? wy - ww : -wy, 0, sx * wb + wl / 2, sy > 0 ? wy : -wy + ww, flat ? wz * 0.6 : wz, [16, 16, 18], { top: [30, 30, 34], noEdge: true });
-      // layer -1 pins wheels behind the body: only the parts that genuinely stick out
-      // (below the sill, outside the fender) survive the body+cabin painted over them.
-      for (const f of wf) if (f.role !== 'top') { f.layer = -1; faces.push(f); }
+      const cy = sy > 0 ? wy - ww / 2 : -wy + ww / 2;
+      const wf = wheelGeom(sx * wb, cy, 0, wz / 2, ww, 8, [16, 16, 18], flat);
+      for (const f of wf) { f.layer = -1; faces.push(f); }
     }
     // lower body
-    const lb = G3.box(-L, -Wd, 0.1 * S, L, Wd, K.hh, c, { top: [c[0] * 1.12, c[1] * 1.12, c[2] * 1.12] });
+    const lb = G3.box(-L, -Wd, 0.16 * S, L, Wd, K.hh, c, { top: [c[0] * 1.12, c[1] * 1.12, c[2] * 1.12] });
     const trim = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(0, h * 0.62, w, 1.5); x.fillStyle = 'rgba(255,255,255,0.14)'; x.fillRect(0, h * 0.62 + 1.5, w, 1); };
     const stains = (x, w, h) => {
       if (!wr) return; const r = U.mulberry32(seed + w);
