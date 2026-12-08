@@ -183,6 +183,44 @@
     out.length = 3;
     return out;
   };
+  // A car's collision capsule spans three circles. If any circle ends up overlapping a solid
+  // tile (a shove into a wall or traffic light, a door closing, a built prop), the axis-separated
+  // mover rejects every direction and the car is frozen forever. The player has W.unstick() and
+  // the dog has its own rescue, but cars had nothing. Resolve it by searching outward for the
+  // nearest heading-preserving pose where all three circles are clear.
+  const unstickDirs = [];
+  for (let ring = 1; ring <= 12; ring++) for (let a = 0; a < 8; a++) {
+    const ang = a * Math.PI / 4, d = ring * 0.4;
+    unstickDirs.push([Math.cos(ang) * d, Math.sin(ang) * d]);
+  }
+  E.unstickCar = function (S, c) {
+    if (c.dead || c.kind === undefined) return false;
+    const K = DSZ.CarArt.kinds[c.kind], cp = [];
+    E.carCircles(c, cp);
+    let embedded = false;
+    for (const q of cp) if (W.hitCircle(q[0], q[1], K.wcol)) { embedded = true; break; }
+    if (!embedded) return false;
+    const ox = c.x, oy = c.y, ang = c.ang;
+    for (const d of unstickDirs) {
+      const nx = ox + d[0], ny = oy + d[1];
+      E.carCircles({ x: nx, y: ny, ang }, cp);
+      let ok = true;
+      for (const q of cp) if (W.hitCircle(q[0], q[1], K.wcol)) { ok = false; break; }
+      if (!ok) continue;
+      // Prefer not to land on top of another car, but take the spot if nothing better exists.
+      let clash = false;
+      for (const o of S.cars) {
+        if (o === c || Math.abs(o.x - nx) > 5 || Math.abs(o.y - ny) > 5) continue;
+        const B = E.carCircles(o, []);
+        for (const q of cp) for (const b of B) if (Math.hypot(q[0] - b[0], q[1] - b[1]) < q[2] + b[2] - 0.1) { clash = true; break; }
+        if (clash) break;
+      }
+      if (clash) continue;
+      c.x = nx; c.y = ny; c.vx = 0; c.vy = 0; c.speed = 0;
+      return true;
+    }
+    return false;
+  };
   const tmpC = [];
   const CAR_CELL = 8, carCells = new Map(), carEntries = new WeakMap(), noCars = [];
   let indexedCars = null, indexedCarCount = 0;
@@ -510,6 +548,9 @@
         if (c.fireT <= 0) { c.fire = false; if (!c.dead) E.destroyCar(S, c); }
         if (c.drivable && !c.dead && c.fireT < 3) E.destroyCar(S, c);
       } else if (c.smoke && Math.random() < dt * 5) E.smoke(S, c.x + Math.cos(c.ang) * 0.9, c.y + Math.sin(c.ang) * 0.9, 0.8, 34, 0.5, 1.6);
+      // A stationary car is normally skipped below, so resolve any embed first - otherwise a
+      // car shoved into a traffic light/wall by another car can never recover on its own.
+      E.unstickCar(S, c);
       const driven = p.driving === c;
       if (!driven && Math.abs(c.speed) < 0.05 && !c.vx && !c.vy) { if (c.engineOn && !driven) c.engineOn = false; continue; }
       if (!driven) { c.throttle = 0; }
@@ -547,8 +588,32 @@
     }
     // rotation collision (stuck against walls)
     E.carCircles(c, cp); let pen = false; for (const q of cp) if (W.hitCircle(q[0], q[1], K.wcol * 0.95)) pen = true; if (pen) { c.x -= c.vx * dt * 1.3; c.y -= c.vy * dt * 1.3; c.vx *= 0.5; c.vy *= 0.5; }
-    // cars vs cars
-    for (const o of S.cars) { if (o === c || Math.abs(o.x - c.x) > 5 || Math.abs(o.y - c.y) > 5) continue; const A1 = E.carCircles(c, []), B1 = E.carCircles(o, []); for (const a of A1) for (const b of B1) { const dx = a[0] - b[0], dy = a[1] - b[1], d = Math.hypot(dx, dy), m = a[2] + b[2]; if (d < m && d > 1e-4) { const f = (m - d) / d * 0.5; c.x += dx * f; c.y += dy * f; o.x -= dx * f * 0.4; o.y -= dy * f * 0.4; const rel = Math.hypot(c.vx - o.vx, c.vy - o.vy); if (rel > 2.5) { hit = Math.max(hit, rel); o.vx += c.vx * 0.3; o.vy += c.vy * 0.3; E.damageCar(S, o, rel * 2, c.x, c.y); } c.vx *= 0.7; c.vy *= 0.7; } } }
+    // cars vs cars — only apply a shove if it lands both cars in clear space. The old code
+    // teleported unconditionally, which could bury a car inside a traffic light or wall and
+    // freeze it permanently (the axis-separated mover then blocks every direction).
+    for (const o of S.cars) {
+      if (o === c || o.kind === undefined || Math.abs(o.x - c.x) > 5 || Math.abs(o.y - c.y) > 5) continue;
+      const A1 = E.carCircles(c, []), B1 = E.carCircles(o, []), oK = DSZ.CarArt.kinds[o.kind];
+      for (const a of A1) for (const b of B1) {
+        const dx = a[0] - b[0], dy = a[1] - b[1], d = Math.hypot(dx, dy), m = a[2] + b[2];
+        if (d >= m || d <= 1e-4) continue;
+        const f = (m - d) / d * 0.5;
+        const nx = c.x + dx * f, ny = c.y + dy * f;
+        const ox = o.x - dx * f * 0.4, oy = o.y - dy * f * 0.4;
+        let clear = true;
+        E.carCircles({ x: nx, y: ny, ang: c.ang }, cp);
+        for (const q of cp) if (W.hitCircle(q[0], q[1], K.wcol)) { clear = false; break; }
+        if (clear) {
+          E.carCircles({ x: ox, y: oy, ang: o.ang }, cp);
+          for (const q of cp) if (W.hitCircle(q[0], q[1], oK.wcol)) { clear = false; break; }
+        }
+        if (clear) { c.x = nx; c.y = ny; o.x = ox; o.y = oy; }
+        const rel = Math.hypot(c.vx - o.vx, c.vy - o.vy);
+        if (rel > 2.5) { hit = Math.max(hit, rel); o.vx += c.vx * 0.3; o.vy += c.vy * 0.3; E.damageCar(S, o, rel * 2, c.x, c.y); }
+        c.vx *= 0.7; c.vy *= 0.7;
+      }
+    }
+    E.unstickCar(S, c);
     if (hit > 3.2) { const dmg = (hit - 2.5) * 6; E.damageCar(S, c, dmg, c.x, c.y); S.cam.shake = Math.min(1.2, (S.cam.shake || 0) + hit * 0.06); A.play('carHit', c.x, c.y, Math.min(1.4, hit * 0.15)); E.noise(S, c.x, c.y, 24); E.sparks(S, c.x + nfx, c.y + nfy, 0.5, 8); E.debris(S, c.x + nfx, c.y + nfy, 0.5, 5, '#888'); if (driven && hit > 6) G.hurtPlayer(S, (hit - 5) * 2.2, c.x, c.y, 'crash'); }
     // run over zombies
     if (Math.abs(vf) > 2.2) for (const z of S.zombies) {
