@@ -147,13 +147,25 @@
           stains(x, w, h);
         };
         else if (f.role === 'py' || f.role === 'ny') f.d = (x, w, h) => {
+          // two side doors: slit windows, a central seam and a handle on each door
           x.fillStyle = 'rgba(0,0,0,0.45)';
-          for (const sx of [0.12, 0.58]) x.fillRect(w * sx, h * 0.18, w * 0.3, h * 0.2);
+          for (const sx of [0.10, 0.54]) x.fillRect(w * sx, h * 0.16, w * 0.32, h * 0.24);
           x.fillStyle = glassCol;
-          for (const sx of [0.14, 0.6]) x.fillRect(w * sx, h * 0.21, w * 0.26, h * 0.14);
-          x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(0, h * 0.64, w, h * 0.09); // armour belt
+          for (const sx of [0.12, 0.56]) x.fillRect(w * sx, h * 0.19, w * 0.28, h * 0.17);
+          // door seams
+          x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.2;
+          x.beginPath();
+          x.moveTo(w * 0.05, 0); x.lineTo(w * 0.05, h);
+          x.moveTo(w * 0.50, 0); x.lineTo(w * 0.50, h);
+          x.moveTo(w * 0.95, 0); x.lineTo(w * 0.95, h);
+          x.stroke();
+          // handles
+          x.fillStyle = 'rgba(210,210,216,0.55)';
+          x.fillRect(w * 0.38, h * 0.47, 8, 3);
+          x.fillRect(w * 0.84, h * 0.47, 8, 3);
+          x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(0, h * 0.70, w, h * 0.09); // armour belt
           x.fillStyle = 'rgba(255,255,255,0.12)';
-          for (let i = 0; i < 6; i++) x.fillRect(w * (0.08 + i * 0.15), h * 0.78, 2, 2); // bolts
+          for (let i = 0; i < 6; i++) x.fillRect(w * (0.08 + i * 0.15), h * 0.84, 2, 2); // bolts
           stains(x, w, h);
         };
         faces.push(f);
