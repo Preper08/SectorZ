@@ -395,6 +395,10 @@
       z.vx += (tvx - z.vx) * Math.min(1, dt * 7); z.vy += (tvy - z.vy) * Math.min(1, dt * 7);
       let sp = Math.hypot(z.vx, z.vy);
       if (sp > 0.05) {
+        // The patient may rest on (or have been placed in) solid furniture like the operating
+        // table; resolve any overlap before moving so a waking zombie is never frozen by it.
+        const u = W.unstick(z.x, z.y, z.r);
+        z.x = u[0]; z.y = u[1];
         const r = W.moveCircle(z.x, z.y, z.vx * dt, z.vy * dt, z.r);
         z.x = r.x; z.y = r.y;
         if (r.hitX && r.hitY) z.stuck += dt; else z.stuck = Math.max(0, z.stuck - dt);
