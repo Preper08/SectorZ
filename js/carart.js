@@ -268,10 +268,10 @@
       // sloped front shield for the gun
       faces.push(...G3.box(rx + 0.20 * S, -0.10 * S, bz + 0.04 * S, rx + 0.28 * S, 0.10 * S, bz + 0.20 * S, [74, 80, 68], { top: [94, 100, 86] }));
       // gun cradle + barrel (points forward along +x)
-      faces.push(...G3.box(rx + 0.26 * S, -0.055 * S, bz + 0.10 * S, rx + 0.34 * S, 0.055 * S, bz + 0.18 * S, steel));
-      faces.push(...G3.box(rx + 0.34 * S, -0.022 * S, bz + 0.125 * S, rx + 1.32 * S, 0.022 * S, bz + 0.169 * S, [30, 32, 32], { top: [46, 48, 48] }));
+      faces.push(...G3.box(rx + 0.18 * S, -0.055 * S, bz + 0.10 * S, rx + 0.30 * S, 0.055 * S, bz + 0.18 * S, steel));
+      faces.push(...G3.box(rx + 0.30 * S, -0.022 * S, bz + 0.125 * S, rx + 1.20 * S, 0.022 * S, bz + 0.169 * S, [30, 32, 32], { top: [46, 48, 48] }));
       // muzzle brake at the tip
-      faces.push(...G3.box(rx + 1.26 * S, -0.035 * S, bz + 0.115 * S, rx + 1.34 * S, 0.035 * S, bz + 0.179 * S, [38, 40, 40]));
+      faces.push(...G3.box(rx + 1.14 * S, -0.035 * S, bz + 0.115 * S, rx + 1.22 * S, 0.035 * S, bz + 0.179 * S, [38, 40, 40]));
       // sensor optic block beside the gun
       faces.push(...G3.box(rx + 0.02 * S, 0.09 * S, bz + 0.24 * S, rx + 0.16 * S, 0.16 * S, bz + 0.34 * S, [30, 36, 40], { top: [56, 66, 74] }));
       // ammo box on the back of the turret
