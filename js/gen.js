@@ -214,6 +214,8 @@
     lampAt(bx + 4, by + 18, true, [200, 220, 255]); lampAt(bx + 22, by + 18, true, [200, 220, 255]);
     for (let i = 0; i < 9; i++) zAdd(bx + 2 + rng() * 22, by + 18 + rng() * 7);
     if (kind === 'police') { put(bx + 12, by + 16, O.BARRIER); put(bx + 14, by + 16, O.BARRIER); }
+    // an abandoned operating room ends with a patient left lying on the steel table
+    if (kind === 'hospital' && b.otable) Gen.zombieSpawns.push([b.otable[0] + 0.5, b.otable[1] + 0.5, 'doctor', { lie: true, lf: 5 }]);
     Gen.poi.push({ name: b.name, x: b.x + b.w / 2, y: b.y + b.h / 2 });
   }
 
@@ -442,7 +444,7 @@
     for (let i = 0; i < 22; i++) { const x = rng() < 0.5 ? 2 + rng() * 9 : C.W - 11 + rng() * 9, y = 20 + rng() * (C.H - 40); if (!W.isSolid(Math.floor(x), Math.floor(y))) addZ(x, y); }
     // remove cars overlapping solid tiles / buildings
     Gen.carSpecs = Gen.carSpecs.filter(c => { const tx = Math.floor(c.x), ty = Math.floor(c.y); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (W.isSolid(tx + dx, ty + dy) || W.room[W.idx(tx + dx, ty + dy)]) return false; return W.inb(tx, ty); });
-    Gen.zombieSpawns = Gen.zombieSpawns.filter(z => W.inb(Math.floor(z[0]), Math.floor(z[1])) && !W.isSolid(Math.floor(z[0]), Math.floor(z[1])));
+    Gen.zombieSpawns = Gen.zombieSpawns.filter(z => (z[3] && z[3].lie) || (W.inb(Math.floor(z[0]), Math.floor(z[1])) && !W.isSolid(Math.floor(z[0]), Math.floor(z[1]))));
     // difficulty: scale the world's zombie population. Density 1 leaves the list exactly
     // as generated (so Normal and old saves are byte-for-byte the same). Below 1 we drop a
     // deterministic subset; above 1 we add jittered copies of existing spots. Uses the same

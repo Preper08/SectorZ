@@ -47,7 +47,7 @@
     }
     P.sel = -1;
     // world population (Gen.generate already scaled the list by difficulty density)
-    for (const z of Gn.zombieSpawns) E.spawnZombie(S, z[0], z[1], z[2]);
+    for (const z of Gn.zombieSpawns) E.spawnZombie(S, z[0], z[1], z[2], undefined, z[3]);
     for (const c of Gn.carSpecs) E.spawnCar(S, c);
     // guarantee a drivable car near the start
     let best = null, bd = 1e9; for (const c of S.cars) { const d = Math.hypot(c.x - sp[0], c.y - sp[1]); if (d < bd && d > 4 && c.kind !== 'police' && !W.insideBuilding(c.x, c.y)) { bd = d; best = c; } }

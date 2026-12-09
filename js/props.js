@@ -854,6 +854,24 @@
   };
   B3[O.BED] = (o) => { if (o.prison) return prisonCot(); const m = FAB[o.v % FAB.length]; const f = B(-0.5, -0.46, 0, 0.5, 0.46, 0.22, [98, 72, 48]); f.push(...B(-0.47, -0.43, 0.22, 0.47, 0.43, 0.38, m), ...B(-0.46, -0.3, 0.38, -0.22, 0.3, 0.46, [226, 224, 216]), ...B(-0.52, -0.46, 0, -0.45, 0.46, 0.72, [86, 62, 40])); f.push(...B(-0.0, -0.43, 0.38, 0.47, 0.43, 0.42, mul(m, 0.85))); return f; };
   B3[O.TABLE] = (o) => { const f = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.38 - 0.04, sy * 0.38 - 0.04, 0, sx * 0.38 + 0.04, sy * 0.38 + 0.04, 0.7, [84, 62, 42])); f.push(...B(-0.46, -0.46, 0.7, 0.46, 0.46, 0.78, PALETTE[o.v & 3], { top: mul(PALETTE[o.v & 3], 1.12) })); return f; };
+  // Operating table: a stainless-steel gurney with a padded green mattress and a small
+  // instrument tray at the head. The patient zombie is placed on the same tile by gen.js.
+  B3[O.OTABLE] = () => {
+    const steel = [150, 156, 162], steelDk = [96, 102, 108], pad = [86, 122, 116], padLt = [112, 150, 142];
+    const f = [];
+    // four legs and a crossbar
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.4 - 0.035, sy * 0.36 - 0.035, 0, sx * 0.4 + 0.035, sy * 0.36 + 0.035, 0.72, steelDk));
+    f.push(...B(-0.4, -0.05, 0.18, 0.4, 0.05, 0.24, steelDk));
+    // steel frame under the padded top
+    f.push(...B(-0.48, -0.42, 0.72, 0.48, 0.42, 0.8, steel, { top: mul(steel, 1.12) }));
+    // green pad with a thin pillow at the head
+    f.push(...B(-0.46, -0.4, 0.8, 0.44, 0.4, 0.92, pad, { top: padLt }));
+    f.push(...B(0.22, -0.3, 0.92, 0.42, 0.3, 1.0, [196, 200, 192], { top: [220, 224, 216] }));
+    // instrument tray with a few tools on the side
+    f.push(...B(-0.46, -0.5, 0.8, -0.16, -0.34, 0.86, steel, { top: mul(steel, 1.15) }));
+    for (let i = 0; i < 3; i++) f.push(...B(-0.43 + i * 0.08, -0.47, 0.86, -0.4 + i * 0.08, -0.38, 0.9, [190, 194, 200]));
+    return f;
+  };
   B3[O.CHAIR] = () => { const f = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.15 - 0.025, sy * 0.15 - 0.025, 0, sx * 0.15 + 0.025, sy * 0.15 + 0.025, 0.4, [80, 58, 40])); f.push(...B(-0.19, -0.19, 0.4, 0.19, 0.19, 0.45, [120, 90, 60]), ...B(-0.19, -0.19, 0.45, -0.15, 0.19, 0.9, [110, 82, 56])); return f; };
   B3[O.COUCH] = (o) => { const m = FAB[o.v % FAB.length]; const f = B(-0.4, -0.5, 0, 0.4, 0.5, 0.38, m); f.push(...B(-0.4, -0.5, 0.38, -0.2, 0.5, 0.82, mul(m, 0.9)), ...B(-0.4, -0.5, 0.3, 0.4, -0.36, 0.58, mul(m, 0.8)), ...B(-0.4, 0.36, 0.3, 0.4, 0.5, 0.58, mul(m, 0.8))); for (const s of f) if (s.role === 'top') s.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(w / 2, 0, 1.5, h); grime(x, w, h, 0.2); }; return f; };
   B3[O.WARDROBE] = () => { const f = B(-0.25, -0.46, 0, 0.25, 0.46, 1.7, [112, 80, 52]); for (const s of f) if (s.role === 'px') s.d = doors2; return f; };

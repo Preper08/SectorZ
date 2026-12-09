@@ -1565,11 +1565,21 @@
     } else if (kind === 'hospital') {
       rooms.forEach(r => r.area = (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1));
       const sorted = rooms.slice().sort((a, c) => c.area - a.area);
-      sorted.forEach((r, i) => { r.type = i === 0 ? 'waiting' : (i === 1 ? 'pharmacy' : 'ward'); });
+      sorted.forEach((r, i) => { r.type = i === 0 ? 'waiting' : (i === 1 ? 'pharmacy' : (i === 2 ? 'operating' : 'ward')); });
       for (const r of rooms) {
         floorRect(r, G.TILE);
         if (r.type === 'waiting') { put(b, r, rng, O.BENCH); put(b, r, rng, O.BENCH); put(b, r, rng, O.DESK, { loot: 'office' }); put(b, r, rng, O.MEDCAB, { loot: 'medical' }); }
         else if (r.type === 'pharmacy') { for (let i = 0; i < 3; i++) put(b, r, rng, O.MEDCAB, { loot: 'hospital' }); put(b, r, rng, O.SHELF, { loot: 'pharmacy' }); put(b, r, rng, O.FRIDGE, { loot: 'hospital' }); }
+        else if (r.type === 'operating') {
+          // Abandoned operating room: steel table, instrument/medicine cabinets, sink and a
+          // stool. gen.js lays a "patient" zombie on the table for the scene.
+          const table = put(b, r, rng, O.OTABLE, { loot: 'medical' });
+          if (table) { b.otable = [table.x, table.y]; table.opTable = true; }
+          put(b, r, rng, O.MEDCAB, { loot: 'medical' });
+          put(b, r, rng, O.MEDCAB, { loot: 'medical' });
+          put(b, r, rng, O.SINK);
+          put(b, r, rng, O.CHAIR);
+        }
         else { put(b, r, rng, O.BED, { loot: 'ward' }); if (rng() < 0.6) put(b, r, rng, O.BED, { loot: 'ward' }); put(b, r, rng, O.MEDCAB, { loot: 'medical' }); put(b, r, rng, O.SINK); }
       }
     } else if (kind === 'warehouse') {
