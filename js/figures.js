@@ -297,6 +297,16 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // the existing capsule renderer, so no new asset or drawing path is needed. The tiny depth
     // nudge keeps it in front of the forearm that ends at the same joint.
     for (const h of [J.handL, J.handR]) cap(h, h, rb * 1.05, spec.glove || skin, { d: pr(h).d + 0.02 });
+    // Injured patients wear dirty, blood-stained field bandages. One wrap per arm drawn over
+    // the sleeve, with fresh red seepage along the cloth toward the hands.
+    if (spec.bandages) {
+      const rr = U.mulberry32((spec.seed || 1) * 7919 + 7);
+      const bc = [196 + ((rr() * 22) | 0), 182 + ((rr() * 18) | 0), 156 + ((rr() * 16) | 0)];
+      const bleed = [150 + ((rr() * 40) | 0), 30 + ((rr() * 30) | 0), 24];
+      const wrap = (sh, hd) => cap(sh, hd, rb + 0.035, bc, { kind: 'bandage' });
+      wrap(J.shL, J.handL); wrap(J.shR, J.handR);
+      for (const [el, hd] of [[J.elL, J.handL], [J.elR, J.handR]]) cap(el, hd, rb * 0.92, bleed, { kind: 'gore' });
+    }
   }
 
   // bag: distinct shapes per bag type. The pack sits on the back, so its pieces must sort by
@@ -585,6 +595,16 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         const y = i ? 0.1 : -0.1;
         cap([J.pel[0] + 0.01, y, J.pel[2] + 0.02], [J.pel[0] + 0.01, y, J.pel[2] - 0.09], 0.05, shirt, { d: hipD[i] });
       }
+    },
+    // hospital gown: a long, torn patient gown reaching the thighs - the former patient's
+    // nightclothes. The base torso already draws the hip-to-neck body, so the garment adds the
+    // long lower cloth down to thigh level plus a ragged darker hem where it ripped.
+    hospitalgown: (J, cap, shirt, covered, pr, quad) => {
+      const hem = lerp3(J.pel, J.neck, 0.24);
+      cap(J.pel, hem, 0.104, shirt); // long lower gown reaching the thigh
+      cap(J.pel, hem, 0.12, [shirt[0] * 0.62, shirt[1] * 0.62, shirt[2] * 0.62]); // torn hem
+      const slit = [shirt[0] * 0.4, shirt[1] * 0.4, shirt[2] * 0.4];
+      for (const y of [-0.05, 0.05]) cap([J.pel[0] + 0.015, y, J.pel[2] + 0.02], [J.pel[0] + 0.015, y, hem[2] + 0.03], 0.016, slit);
     }
   };
 
@@ -893,6 +913,17 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       cap(J.hipL, J.kneeL, legR * 0.96, col); cap(J.kneeL, J.footL, 0.068, col);
       cap(J.hipR, J.kneeR, legR * 0.96, col); cap(J.kneeR, J.footR, 0.068, col);
       const waist = col.map(v => v * 0.92);
+      cap([J.pel[0] + 0.005, 0, J.pel[2]], [J.pel[0] + 0.005, 0, J.pel[2] - 0.03], 0.055, waist); // elastic waist
+    },
+    // hospital night trousers: loose pale cotton like the gown, long to the ankle with a torn
+    // ragged hem, no pockets - the patient's own nightclothes.
+    pajampants: (J, cap, pr, skin, col, legR) => {
+      cap(J.hipL, J.kneeL, legR * 0.96, col); cap(J.kneeL, J.footL, 0.068, col);
+      cap(J.hipR, J.kneeR, legR * 0.96, col); cap(J.kneeR, J.footR, 0.068, col);
+      const hemL = lerp3(J.hipL, J.kneeL, 0.88), hemR = lerp3(J.hipR, J.kneeR, 0.88);
+      const hemC = [col[0] * 0.62, col[1] * 0.62, col[2] * 0.62];
+      cap(hemL, J.kneeL, 0.072, hemC); cap(hemR, J.kneeR, 0.072, hemC);
+      const waist = col.map(v => v * 0.9);
       cap([J.pel[0] + 0.005, 0, J.pel[2]], [J.pel[0] + 0.005, 0, J.pel[2] - 0.03], 0.055, waist); // elastic waist
     },
     // jeans: denim blue, baggy thick legs to the ankle with a rolled cuff
@@ -1347,12 +1378,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
   };
   Fig.zombieSpec = function (seed, type) {
     const r = U.mulberry32(seed * 7919 + 13);
-    const isBrute = type === 'brute' || type === 'prisonerBrute' || type === 'policeBrute' || type === 'militaryBrute' || type === 'doctorBrute';
+    const isBrute = type === 'brute' || type === 'prisonerBrute' || type === 'policeBrute' || type === 'militaryBrute' || type === 'doctorBrute' || type === 'patientBrut';
     const isInmate = type === 'prisoner' || type === 'prisonerBrute';
     const isPolice = type === 'police' || type === 'policeBrute';
     const isMilitary = type === 'military' || type === 'militaryBrute';
     const isDoctor = type === 'doctor' || type === 'doctorBrute';
     const isWorker = type === 'worker';
+    const isPatientBrut = type === 'patientBrut';
     const sk = SKIN[(r() * SKIN.length) | 0], dead = [sk[0] * 0.78 - 6, sk[1] * 0.92 + 6, sk[2] * 0.78];
     const sh = SHIRTS[(r() * SHIRTS.length) | 0].map(v => v * (0.45 + r() * 0.3)), pn = PANTS[(r() * PANTS.length) | 0].map(v => v * 0.6);
     const spec = { id: 'Z' + type + seed, seed, skin: dead, hair: HAIR[(r() * HAIR.length) | 0], shirt: sh, pants: pn, shoes: [28, 24, 22], eye: 'rgba(120,20,16,0.95)', bald: r() < 0.22, blood: 3 + ((r() * 8) | 0), armR: 0.062 };
@@ -1379,6 +1411,18 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.bodyId = 'surgicalcoat'; spec.legsId = 'scrubpants';
       spec.worn = ['surgicalcoat', 'scrubpants'];
       spec.blood = (isBrute ? 9 : 6) + ((r() * 6) | 0);
+    }
+    if (isPatientBrut) {
+      // The hospital's worst patient: a former patient who refused (or failed) to be discharged.
+      // The Brut's mass and charge, wrapped in torn, neglected hospital pajamas - dirty cotton
+      // with a ragged hem - plus blood-soaked cloth and dirty field bandages on the arms.
+      const gown = [196 + ((r() * 26) | 0), 188 + ((r() * 14) | 0), 158 + ((r() * 12) | 0)].map(v => v * (0.78 + r() * 0.22));
+      spec.shirt = gown; // gown body
+      spec.pants = gown.map(v => v * 0.88); // same cotton, long
+      spec.armR = 0.09; // the Brut's heavy arms
+      spec.bodyId = 'hospitalgown'; spec.legsId = 'pajampants';
+      spec.bandages = true;
+      spec.blood = 12 + ((r() * 8) | 0); // heavy gore across the gown
     }
     if (isInmate) {
       // The holding cell's dead still wear the bright orange issued jumpsuit: thin cotton,
@@ -1436,6 +1480,10 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     } else if (isWorker) {
       spec.legsId = 'cargopants'; spec.pants = [96, 92, 72].map(v => v * (0.7 + r() * 0.15));
       spec.feetId = 'boots'; spec.shoes = [54, 44, 34];
+    } else if (isPatientBrut) {
+      // Torn hospital night trousers, same cotton as the gown. No issued boots - a patient's
+      // nightclothes came off the bed, not the supply closet.
+      spec.legsId = 'pajampants';
     } else if (isInmate) {
       // Issued cells did not come with boots: most inmates are barefoot, some still have the
       // cheap shoes they were arrested in. The orange trousers cover the whole leg either way.
@@ -1481,7 +1529,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     }
     // Civilian dead wear real player clothing ids, so the figure and a corpse's possible loot
     // describe the same outfit. Common shirts are weighted heavily; coats and armour stay rare.
-    if (!isPolice && !isMilitary && !isDoctor && !isInmate && !isWorker) {
+    if (!isPolice && !isMilitary && !isDoctor && !isInmate && !isWorker && !isPatientBrut) {
       const body = U.weighted(r, [['tshirt', 5], ['flannel', 4], ['hoodie', 3], ['sweater', 3], ['jacket', 3], ['leather', 1.2], ['raincoat', 1], ['padded', 0.7], ['wintercoat', 0.6]]);
       spec.bodyId = body;
       spec.fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'hoodie', 'sweater', 'padded'].indexOf(body) >= 0;

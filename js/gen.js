@@ -214,8 +214,9 @@
     lampAt(bx + 4, by + 18, true, [200, 220, 255]); lampAt(bx + 22, by + 18, true, [200, 220, 255]);
     for (let i = 0; i < 9; i++) zAdd(bx + 2 + rng() * 22, by + 18 + rng() * 7);
     if (kind === 'police') { put(bx + 12, by + 16, O.BARRIER); put(bx + 14, by + 16, O.BARRIER); }
-    // an abandoned operating room ends with a patient left lying on the steel table
-    if (kind === 'hospital' && b.otable) Gen.zombieSpawns.push([b.otable[0] + 0.5, b.otable[1] + 0.5, 'doctor', { lie: true, lf: 5 }]);
+    // an abandoned operating room ends with a patient left lying on the steel table - the
+    // hospital's worst: a brutal, heavily injured former patient in torn pajamas
+    if (kind === 'hospital' && b.otable) Gen.zombieSpawns.push([b.otable[0] + 0.5, b.otable[1] + 0.5, 'patientBrut', { lie: true, lf: 5 }]);
     Gen.poi.push({ name: b.name, x: b.x + b.w / 2, y: b.y + b.h / 2 });
   }
 

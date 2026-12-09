@@ -26,12 +26,15 @@
     // Brute builds of the uniformed dead: same kit, much more mass and no stagger.
     policeBrute: { speed: 1.25, hp: 230, dmg: 24, r: 0.4, sc: 1.17, rate: 1.35 },
     militaryBrute: { speed: 1.15, hp: 260, dmg: 28, r: 0.43, sc: 1.22, rate: 1.45 },
-    doctorBrute: { speed: 1.15, hp: 210, dmg: 22, r: 0.4, sc: 1.16, rate: 1.35 }
+    doctorBrute: { speed: 1.15, hp: 210, dmg: 22, r: 0.4, sc: 1.16, rate: 1.35 },
+    // The hospital's worst patient: the same Brut strength and mass as the walking brute, worn
+    // in torn, neglected hospital pajamas with blood and bandages instead of a uniform.
+    patientBrut: { speed: 1.05, hp: 240, dmg: 26, r: 0.42, sc: 1.2, rate: 1.5 }
   };
   E.ZT = ZT;
   // One shared check for everything that makes a brute a brute: no stagger, a short-range
   // charge and enough mass to damage a car on contact.
-  const BRUTE_TYPES = { brute: 1, prisonerBrute: 1, policeBrute: 1, militaryBrute: 1, doctorBrute: 1 };
+  const BRUTE_TYPES = { brute: 1, prisonerBrute: 1, policeBrute: 1, militaryBrute: 1, doctorBrute: 1, patientBrut: 1 };
   const isBruteType = type => !!BRUTE_TYPES[type];
 
   // ------------------------------------------------------------ particles & decals
