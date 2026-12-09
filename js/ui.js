@@ -903,13 +903,16 @@
 
   // ------------------------------------------------------------------ per-frame HUD
   const vrows = {};
-  // Rozika's panel. Hidden until a dog exists, so the HUD is unchanged for anyone without one.
-  // The bar is bond itself; the note line carries the one thing the player actually needs to act
-  // on - whether she will eat right now - rather than repeating the number twice.
+  // Rozika's panel. Hidden until a dog exists, so the HUD is unchanged for anyone without one,
+  // and hidden again while she is not around (left behind on stay, or otherwise far away): a
+  // status panel for a companion you cannot see is noise. 12 tiles is beyond the heel range of
+  // every tier but inside the 16-tile recall, so in follow mode it practically never hides her.
+  const DOG_HUD_RANGE = 12;
   let dogSig = '';
   function renderDogHud(S) {
     const d = S && S.dog, el = els.doghud; if (!el) return;
-    if (!d) {
+    const near = d && S.player && Math.hypot(d.x - S.player.x, d.y - S.player.y) <= DOG_HUD_RANGE;
+    if (!near) {
       if (!el.classList.contains('hidden')) { el.classList.add('hidden'); dogSig = ''; }
       return;
     }
