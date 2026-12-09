@@ -784,7 +784,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       const fv = pr([1, 0, 0]).d;
       if (fv > 0.02) {
         const P = (dx, dy, dz) => pr([J.head[0] + dx, J.head[1] + dy, J.head[2] + dz]);
-        const a = P(0.04, -0.13, 0.09), b = P(0.16, -0.13, 0.09), c = P(0.16, 0.13, 0.09), d = P(0.04, 0.13, 0.09);
+        const a = P(0.05, -0.08, 0.09), b = P(0.11, -0.08, 0.09), c = P(0.11, 0.08, 0.09), d = P(0.05, 0.08, 0.09);
         x.globalAlpha = Math.min(1, fv * 2);
         x.fillStyle = rgb(dk, 1); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.lineTo(c.x, c.y); x.lineTo(d.x, d.y); x.closePath(); x.fill();
         x.strokeStyle = rgb(lt, 1); x.lineWidth = 1.4; x.stroke();
