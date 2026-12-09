@@ -148,8 +148,12 @@
         const py = f.role === 'py';
         // Livery first, so the door seams and handles stay visible on top of it.
         if (K.taxi) {
-          // two-row black/cream checker band across the middle of the side
-          const cx = w * 0.18, cy = h * 0.46, sz = 6, cols = Math.floor((w * 0.64) / sz);
+          // two-row black/cream checker band, kept between the wheel arches so it never
+          // spills onto the tires
+          const wheelR = wl * G3.K * 0.68, wheelX = K.wb * G3.K;
+          const cx = w / 2 - wheelX + wheelR + 2, cy = h * 0.46, sz = 6;
+          const maxRight = w / 2 + wheelX - wheelR - 2;
+          const cols = Math.max(0, Math.floor((maxRight - cx) / sz));
           x.fillStyle = 'rgba(248,244,226,0.92)'; x.fillRect(cx, cy, cols * sz, sz * 2);
           x.fillStyle = 'rgba(0,0,0,0.85)';
           for (let r = 0; r < 2; r++) for (let i = 0; i < cols; i++) if ((i + r) & 1) x.fillRect(cx + i * sz, cy + r * sz, sz, sz);
