@@ -897,7 +897,7 @@
     row('God mode (admin)', tog('godmode', () => { if (S && s.godmode && DSZ.Game.godKit) DSZ.Game.godKit(S); els['tab-admin-btn'].classList.toggle('hidden', !s.godmode); if (S) DSZ.Game.toast(S, s.godmode ? 'God mode ON - immortal, empty pack, all items in admin.' : 'God mode OFF.'); }));
   }
   function buildControls() {
-    const rows = [['W A S D', 'Move'], ['Mouse', 'Aim'], ['Left click', 'Attack / fire / use'], ['Right click', 'Steady aim'], ['Shift', 'Run (toggle)'], ['Z', 'Sneak (toggle)'], ['Ctrl', 'Crouch (toggle)'], ['E', 'Interact · search · open · enter car'], ['T', 'Search nearest vehicle (trunk)'], ['Hold E', 'Pry locked door (crowbar/axe)'], ['1 – 6', 'Select hotbar item'], ['Tab / I / P', 'Player screen'], ['C', 'Crafting'], ['B', 'Base building'], ['F', 'Toggle flashlight'], ['R', 'Reload · rotate'], ['G', 'Refuel vehicle'], ['V', 'Rozika: stay / follow'], ['Q', 'Drop selected item'], ['M', 'Map (needs a Town Map)'], ['Mouse wheel', 'Zoom'], ['Car: W/S A/D', 'Drive · steer'], ['Car: Space', 'Handbrake'], ['Car: L / H', 'Headlights · horn'], ['Car: N', 'Police siren (toggle)'], ['Esc', 'Pause']];
+    const rows = [['W A S D', 'Move'], ['Mouse', 'Aim'], ['Left click', 'Attack / fire / use'], ['Right click', 'Steady aim'], ['Shift', 'Run (toggle)'], ['Z', 'Sneak (toggle)'], ['Ctrl', 'Crouch (toggle)'], ['E', 'Interact · search · open · enter car'], ['T', 'Search nearest vehicle (trunk)'], ['Hold E', 'Pry locked door (crowbar/axe)'], ['1 – 6', 'Select hotbar item'], ['Tab / I / P', 'Player screen'], ['C', 'Crafting'], ['B', 'Base building'], ['F', 'Toggle flashlight'], ['R', 'Reload · rotate'], ['G', 'Refuel vehicle'], ['V', 'Rozika: stay / follow'], ['Q', 'Drop selected item'], ['M', 'Map (needs a Town Map)'], ['Mouse wheel', 'Zoom'], ['Car: W/S A/D', 'Drive · steer'], ['Car: Space', 'Handbrake'], ['Car: L / H', 'Headlights · horn'], ['Car: N', 'Siren (police/ambulance)'], ['Esc', 'Pause']];
     els.ctlbody.innerHTML = '<div class="ctl">' + rows.map(r => '<b>' + r[0] + '</b><span>' + r[1] + '</span>').join('') + '</div>';
   }
 
@@ -951,13 +951,13 @@
     if (els.carkmh.textContent !== String(kmh)) els.carkmh.textContent = kmh;
     const hp = Math.max(0, Math.round(c.hp)), maxhp = Math.max(1, Math.round(c.maxhp || 140));
     const fuel = Math.max(0, Math.round(c.fuel)), maxfuel = Math.max(1, Math.round(c.maxfuel || 60));
-    const police = !!(DSZ.CarArt.K(c.kind).police), siren = !!c.sirenOn;
+    const hasSiren = !!(DSZ.CarArt.K(c.kind).hasSiren), siren = !!c.sirenOn;
     const sig = c.kind + '|' + hp + '|' + fuel + '|' + (siren ? 1 : 0);
     if (sig === carSig) return;
     carSig = sig;
     els.carname.textContent = DSZ.CarArt.name(c.kind);
-    els.carsirenrow.classList.toggle('hidden', !police);
-    if (police) { els.carsiren.textContent = siren ? 'ON' : 'OFF'; els.carsiren.classList.toggle('on', siren); }
+    els.carsirenrow.classList.toggle('hidden', !hasSiren);
+    if (hasSiren) { els.carsiren.textContent = siren ? 'ON' : 'OFF'; els.carsiren.classList.toggle('on', siren); }
     const hf = hp / maxhp, ff = fuel / maxfuel;
     els.carhp.style.width = (hf * 100) + '%';
     els.carhp.className = hf > 0.55 ? 'ok' : hf > 0.25 ? 'mid' : 'low';

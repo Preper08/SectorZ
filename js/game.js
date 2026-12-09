@@ -472,7 +472,7 @@
   }
   Game.enterCar = function (S, c) {
     const p = S.player; p.driving = c; c.engineOn = c.fuel > 0; p.x = c.x; p.y = c.y; A.play('door', c.x, c.y, 0.8);
-    Game.toast(S, c.fuel > 0 ? 'W/S drive   A/D steer   Space handbrake   L lights   H horn' + (DSZ.CarArt.K(c.kind).police ? '   N siren' : '') + '   E exit' : 'No fuel. Find a gas can.');
+    Game.toast(S, c.fuel > 0 ? 'W/S drive   A/D steer   Space handbrake   L lights   H horn' + (DSZ.CarArt.K(c.kind).hasSiren ? '   N siren' : '') + '   E exit' : 'No fuel. Find a gas can.');
     if (c.fuel > 0) { A.play('click'); E.noise(S, c.x, c.y, 14); }
   };
   Game.exitCar = function (S, eject) {
@@ -519,9 +519,9 @@
       if (In.pressed('KeyL')) { c.lightsOn = !c.lightsOn; A.play('click'); }
       if (In.pressed('KeyH')) { A.play('horn', c.x, c.y, 1.2, 70); E.noise(S, c.x, c.y, 45); }
       if (In.pressed('KeyG')) Game.refuelNearby(S);
-      // Siren only exists on the police cruiser. N toggles it; while on it wails continuously
-      // and keeps drawing zombies from a long way off, just like the horn but without holding a key.
-      if (In.pressed('KeyN') && DSZ.CarArt.K(c.kind).police) {
+      // Siren exists on police cruisers and ambulances. N toggles it; while on it wails
+      // continuously and keeps drawing zombies from a long way off.
+      if (In.pressed('KeyN') && DSZ.CarArt.K(c.kind).hasSiren) {
         c.sirenOn = !c.sirenOn; c.sirenT = 0; A.play('click');
         if (c.sirenOn) E.noise(S, c.x, c.y, 55);
       }

@@ -25,6 +25,8 @@
   for (const k in RAW) {
     const r = RAW[k], o = { L: r.L * CAR_SCALE, W: r.W * CAR_SCALE, hh: r.hh * CAR_SCALE, ch: r.ch * CAR_SCALE, wb: r.wb * CAR_SCALE, cab: r.cab.map(v => v * CAR_SCALE) };
     if (r.taxi) o.taxi = true; if (r.police) o.police = true; if (r.van) o.van = true; if (r.pickup) o.pickup = true; if (r.armored) o.armored = true; if (r.ambulance) o.ambulance = true;
+    // police cruisers and ambulances carry a siren
+    o.hasSiren = !!(o.police || o.ambulance);
     if (r.fixed) o.fixed = r.fixed;
     // derived collision capsule (used for walls, entities and car-vs-car):
     // col  = circle radius for physics/entities, wcol = circle radius for tile collision,
@@ -153,6 +155,12 @@
     if (K.van) {
       const cf = G3.box(cb[0], -Wd * 0.96, cz, 1.0 * S, Wd * 0.96, ch, c, { top: [c[0] * 1.08, c[1] * 1.08, c[2] * 1.08] });
       for (const f of cf) { if (f.role === 'px') { f.glass = true; f.glassCol = glassCol; f.inset = 0.86; if (state === 'wreck') f.crack = seed + 5; } else if (f.role === 'py' || f.role === 'ny') { f.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(w * 0.7, h * 0.18, w * 0.26, h * 0.5); x.fillStyle = glassCol.length ? G3.shade(glassCol, 1.4) : '#222'; x.fillRect(w * 0.72, h * 0.22, w * 0.22, h * 0.42); if (K.ambulance) { const cx = w * 0.32, cy = h * 0.5, s = Math.min(w * 0.1, h * 0.26); x.fillStyle = '#c02020'; x.fillRect(cx - s * 0.28, cy - s, s * 0.56, s * 2); x.fillRect(cx - s, cy - s * 0.28, s * 2, s * 0.56); } stains(x, w, h); }; } else if (f.role === 'nx') { f.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(w * 0.1, h * 0.1, w * 0.36, h * 0.3); x.fillRect(w * 0.54, h * 0.1, w * 0.36, h * 0.3); x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(w / 2 - 1, 0, 2, h); if (K.ambulance) { const s = Math.min(w * 0.07, h * 0.16); x.fillStyle = '#c02020'; x.fillRect(w / 2 - s * 0.28, h * 0.5 - s, s * 0.56, s * 2); x.fillRect(w / 2 - s, h * 0.5 - s * 0.28, s * 2, s * 0.56); } stains(x, w, h); }; } faces.push(f); }
+      // ambulance roof siren bar: twin red/blue emergency lights
+      if (K.ambulance) {
+        const sx = (cb[2] + cb[3]) / 2;
+        faces.push(...G3.box(sx - 0.1 * S, -0.28 * S, ch, sx + 0.1 * S, 0.0, ch + 0.12 * S, [200, 40, 40]),
+                   ...G3.box(sx - 0.1 * S, 0.0, ch, sx + 0.1 * S, 0.28 * S, ch + 0.12 * S, [50, 80, 220]));
+      }
     } else if (K.armored) {
       // Boxed armoured cabin: narrow slit windows, bolted armour belts and a roof hatch.
       const cf = G3.box(cb[0], -Wd * 0.96, cz, 1.05 * S, Wd * 0.96, ch, c, { top: [c[0] * 1.08, c[1] * 1.08, c[2] * 1.08] });
