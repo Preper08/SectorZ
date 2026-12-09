@@ -256,26 +256,27 @@
       }
       // Remote controlled weapon station on the roof: a low armoured turret with a
       // forward-pointing machine gun, a sensor optic and an ammo box, but no gunner —
-      // it reads as an RWS seen on military armoured cars.
+      // it reads as an RWS seen on military armoured cars. Layer 1 ensures it draws on top
+      // of the car body regardless of heading.
       const rx = (cb[2] + cb[3]) / 2;
       const tz = ch;                       // roof level
       const arm = [64, 70, 60], armTop = [82, 88, 76], steel = [40, 44, 42];
       // mounting ring / pedestal
-      faces.push(...G3.box(rx - 0.22 * S, -0.22 * S, tz, rx + 0.22 * S, 0.22 * S, tz + 0.08 * S, [58, 64, 56], { top: [76, 82, 70] }));
+      faces.push(...G3.box(rx - 0.22 * S, -0.22 * S, tz, rx + 0.22 * S, 0.22 * S, tz + 0.08 * S, [58, 64, 56], { top: [76, 82, 70], layer: 1 }));
       // armoured turret housing
       const bz = tz + 0.08 * S;
-      faces.push(...G3.box(rx - 0.20 * S, -0.16 * S, bz, rx + 0.24 * S, 0.16 * S, bz + 0.24 * S, arm, { top: armTop }));
+      faces.push(...G3.box(rx - 0.20 * S, -0.16 * S, bz, rx + 0.24 * S, 0.16 * S, bz + 0.24 * S, arm, { top: armTop, layer: 1 }));
       // sloped front shield for the gun
-      faces.push(...G3.box(rx + 0.20 * S, -0.10 * S, bz + 0.04 * S, rx + 0.28 * S, 0.10 * S, bz + 0.20 * S, [74, 80, 68], { top: [94, 100, 86] }));
+      faces.push(...G3.box(rx + 0.20 * S, -0.10 * S, bz + 0.04 * S, rx + 0.28 * S, 0.10 * S, bz + 0.20 * S, [74, 80, 68], { top: [94, 100, 86], layer: 1 }));
       // gun cradle + barrel (points forward along +x)
-      faces.push(...G3.box(rx + 0.18 * S, -0.055 * S, bz + 0.10 * S, rx + 0.30 * S, 0.055 * S, bz + 0.18 * S, steel));
-      faces.push(...G3.box(rx + 0.30 * S, -0.022 * S, bz + 0.125 * S, rx + 1.20 * S, 0.022 * S, bz + 0.169 * S, [30, 32, 32], { top: [46, 48, 48] }));
+      faces.push(...G3.box(rx + 0.18 * S, -0.055 * S, bz + 0.10 * S, rx + 0.30 * S, 0.055 * S, bz + 0.18 * S, steel, { layer: 1 }));
+      faces.push(...G3.box(rx + 0.30 * S, -0.022 * S, bz + 0.125 * S, rx + 1.20 * S, 0.022 * S, bz + 0.169 * S, [30, 32, 32], { top: [46, 48, 48], layer: 1 }));
       // muzzle brake at the tip
-      faces.push(...G3.box(rx + 1.14 * S, -0.035 * S, bz + 0.115 * S, rx + 1.22 * S, 0.035 * S, bz + 0.179 * S, [38, 40, 40]));
+      faces.push(...G3.box(rx + 1.14 * S, -0.035 * S, bz + 0.115 * S, rx + 1.22 * S, 0.035 * S, bz + 0.179 * S, [38, 40, 40], { layer: 1 }));
       // sensor optic block beside the gun
-      faces.push(...G3.box(rx + 0.02 * S, 0.09 * S, bz + 0.24 * S, rx + 0.16 * S, 0.16 * S, bz + 0.34 * S, [30, 36, 40], { top: [56, 66, 74] }));
+      faces.push(...G3.box(rx + 0.02 * S, 0.09 * S, bz + 0.24 * S, rx + 0.16 * S, 0.16 * S, bz + 0.34 * S, [30, 36, 40], { top: [56, 66, 74], layer: 1 }));
       // ammo box on the back of the turret
-      faces.push(...G3.box(rx - 0.32 * S, -0.11 * S, bz + 0.03 * S, rx - 0.20 * S, 0.11 * S, bz + 0.19 * S, [56, 60, 52], { top: [72, 76, 66] }));
+      faces.push(...G3.box(rx - 0.32 * S, -0.11 * S, bz + 0.03 * S, rx - 0.20 * S, 0.11 * S, bz + 0.19 * S, [56, 60, 52], { top: [72, 76, 66], layer: 1 }));
     } else if (K.pickup) {
       const cab = G3.frustum([cb[0], cb[1], -Wd * 0.94, Wd * 0.94, cz], [cb[2], cb[3], -Wd * 0.84, Wd * 0.84, ch], c, { top: [c[0] * 1.1, c[1] * 1.1, c[2] * 1.1], glassF: true, glassB: true, glassS: true });
       for (const f of cab) if (f.glass) { f.glassCol = glassCol; if (state === 'wreck') f.crack = seed + f.role.length; }
