@@ -75,6 +75,29 @@
     return faces;
   }
 
+  // Door span on a body side face (texture 0..1), aligned under the cabin windows.
+  // `py` faces map texture left-to-right front-to-back; `ny` faces are mirrored.
+  function doorSpan(K, py) {
+    const S = CAR_SCALE, L = K.L / 2;
+    const toU = wx => py ? (wx + L) / (2 * L) : (L - wx) / (2 * L);
+    if (K.van) {
+      // van/ambulance: the cabin window is painted at the same texture coordinate
+      // (0.7..0.96) on BOTH side faces, so the door uses that same span on both.
+      return [0.66, 0.90];
+    }
+    if (K.armored) {
+      // armoured: cabin door seams are at 0.05 / 0.50 / 0.95 of the cabin face
+      const x0 = K.cab[0], x1 = 1.05 * S;
+      const a = toU(py ? x0 + 0.05 * (x1 - x0) : x1 - 0.05 * (x1 - x0));
+      const b = toU(py ? x0 + 0.95 * (x1 - x0) : x1 - 0.95 * (x1 - x0));
+      return [Math.min(a, b), Math.max(a, b)];
+    }
+    // frustum cabins: glass spans cb[0]..cb[1], inset 0.8 shrinks the visible pane
+    const a = toU(K.cab[0]), b = toU(K.cab[1]);
+    const mid = (a + b) / 2, half = Math.abs(b - a) / 2 * 0.84;
+    return [mid - half, mid + half];
+  }
+
   function body(kind, col, state) {
     const K = KINDS[kind], faces = [], L = K.L / 2, Wd = K.W / 2, S = CAR_SCALE;
     let c = K.fixed || COLORS[col % COLORS.length];
@@ -118,22 +141,23 @@
       };
       else if (f.role === 'py' || f.role === 'ny') f.d = (x, w, h) => {
         trim(x, w, h);
-        // doors: sedan/taxi/police/hatch have two doors per side (three seams, two handles);
-        // pickup and van have one door per side (two seams, one handle). Pickup door is aligned
-        // under the cabin window (py and ny map the texture in opposite directions).
+        // Doors are aligned under the cabin windows. Pickup keeps its hand-tuned placement.
+        const py = f.role === 'py';
         const twoDoors = !K.pickup && !K.van;
+        let a, b;
+        if (K.pickup) { a = py ? 0.48 : 0.35; b = py ? 0.66 : 0.53; }
+        else { [a, b] = doorSpan(K, py); }
+        const mid = (a + b) / 2;
+        const d1 = w * a, d2 = w * mid, d3 = w * b;
         x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.2;
-        let d1, d2;
-        if (K.pickup) { const py = f.role === 'py'; d1 = w * (py ? 0.48 : 0.35); d2 = w * (py ? 0.66 : 0.53); }
-        else { d1 = w * (K.van ? 0.4 : 0.3); d2 = w * (K.van ? 0.62 : 0.56); }
         x.beginPath();
-        x.moveTo(d1, 0); x.lineTo(d1, h * 0.86); x.moveTo(d2, 0); x.lineTo(d2, h * 0.86);
-        if (twoDoors) { x.moveTo(w * 0.94, 0); x.lineTo(w * 0.94, h * 0.86); }
+        x.moveTo(d1, 0); x.lineTo(d1, h * 0.86);
+        if (twoDoors) x.moveTo(d2, 0), x.lineTo(d2, h * 0.86);
+        x.moveTo(d3, 0); x.lineTo(d3, h * 0.86);
         x.stroke();
         x.fillStyle = 'rgba(210,210,216,0.5)';
-        if (K.pickup) x.fillRect(d2 - 10, h * 0.3, 7, 2); // handle under the window
-        else x.fillRect(d1 + 4, h * 0.3, 7, 2);
-        if (twoDoors) x.fillRect(d2 + 4, h * 0.3, 7, 2);
+        if (twoDoors) { x.fillRect(d1 + 4, h * 0.3, 7, 2); x.fillRect(d2 + 4, h * 0.3, 7, 2); }
+        else x.fillRect(d3 - 10, h * 0.3, 7, 2); // single door: handle near the front seam
         // wheel arches
         x.fillStyle = 'rgba(0,0,0,0.85)'; for (const sx of [-1, 1]) { const cx = w / 2 + sx * K.wb * G3.K * (f.role === 'py' ? 1 : -1); x.beginPath(); x.arc(cx, h, wl * G3.K * 0.68, Math.PI, 0); x.fill(); }
         if (K.taxi) { x.fillStyle = 'rgba(0,0,0,0.75)'; for (let i = 0; i < 9; i++) if (i & 1) x.fillRect(w * 0.18 + i * 6, h * 0.5, 6, 6); }
