@@ -84,7 +84,7 @@
     const hp = Math.round(T.hp * pw), dmg = T.dmg * pw;
     const lying = !!(opts && opts.lie);
     const z = { x, y, vx: 0, vy: 0, ang: Math.random() * 6.28, type, hp, maxhp: hp, speed: T.speed * (0.85 + Math.random() * 0.3), dmg, r: T.r, sc: T.sc, rate: T.rate, seed, state: 'idle', alert: 0, tx: x, ty: y, wander: Math.random() * 4, cool: 0, atkT: 0, ph: Math.random() * 6.28, dead: false, deadT: 0, alpha: 1, flash: 0, burn: 0, groan: 3 + Math.random() * 12, limp: Math.random() < 0.3, sleeper: Math.random() < 0.35, bash: 0, lostT: 0, stuck: 0, spikeT: 0, id: ++E.zid };
-    if (lying) { z.sleeper = false; z.alert = 4; }
+    if (lying) { z.sleeper = false; z.alert = 4; z.lie = true; }
     z.spec = DSZ.Fig.zombieSpec(seed, type);
     z.pose = { arms: 'down', af: 0, legs: lying ? 'dead' : (type === 'crawler' ? 'crawl' : 'idle'), lf: lying ? Math.min(6, Math.max(2, opts.lf || 5)) : 0, limp: z.limp };
     S.zombies.push(z); return z;
@@ -369,9 +369,7 @@
         else { spd = z.speed * 0.8; if (W.los(z.x, z.y, z.tx, z.ty) || td < 3) { mx = tdx / td; my = tdy / td; } else { // greedy around obstacles using temporary flow to player if near
               const f = flowDir(z); if (f && dist < 38) { mx = f[0]; my = f[1]; } else { mx = tdx / td; my = tdy / td; } } }
       } else { // idle wander
-        z.wander -= dt;
-        if (z.wander <= 0) { z.wander = 2 + Math.random() * 5; if (z.sleeper || Math.random() < 0.45) { z.dirx = 0; z.diry = 0; } else { const a = Math.random() * 6.28; z.dirx = Math.cos(a); z.diry = Math.sin(a); } }
-        if (z.dirx || z.diry) { mx = z.dirx; my = z.diry; spd = z.speed * 0.35; }
+        if (!z.lie) { z.wander -= dt; if (z.wander <= 0) { z.wander = 2 + Math.random() * 5; if (z.sleeper || Math.random() < 0.45) { z.dirx = 0; z.diry = 0; } else { const a = Math.random() * 6.28; z.dirx = Math.cos(a); z.diry = Math.sin(a); } } if (z.dirx || z.diry) { mx = z.dirx; my = z.diry; spd = z.speed * 0.35; } }
       }
       // --- door handling / bashing
       if (bashTarget && spd > 0) {
@@ -422,6 +420,7 @@
       sp = Math.hypot(z.vx, z.vy);
       if (z.type === 'crawler') { z.pose.legs = 'crawl'; z.ph += sp * dt * 5; z.pose.lf = ((z.ph | 0) & 7); z.pose.arms = 'zreach'; }
       else if (z.atkT > 0) { z.pose.arms = 'zatk'; z.pose.legs = sp > 0.3 ? gait : 'idle'; z.ph += sp * dt * 3; z.pose.lf = (z.ph | 0) & 7; }
+      else if (z.lie && z.state === 'idle') { z.pose.legs = 'dead'; z.pose.lf = Math.min(6, Math.max(2, z.pose.lf || 5)); z.pose.arms = 'down'; }
       else if (sp > 0.15) { z.ph += sp * dt * (z.type === 'runner' ? 2.0 : 3.3); z.pose.legs = gait; z.pose.lf = (z.ph | 0) & 7; z.pose.arms = z.state === 'chase' ? 'zreach' : (z.state === 'investigate' ? 'zreach' : 'down'); }
       else { z.pose.legs = 'idle'; z.pose.lf = 0; z.pose.arms = z.state === 'chase' ? 'zreach' : 'down'; }
       z.pose.limp = z.limp;
