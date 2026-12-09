@@ -95,6 +95,10 @@
     // frustum cabins: glass spans cb[0]..cb[1], inset 0.8 shrinks the visible pane
     const a = toU(K.cab[0]), b = toU(K.cab[1]);
     const mid = (a + b) / 2, half = Math.abs(b - a) / 2 * 0.84;
+    if (K.hatch) {
+      // hatchback has a single front door: use only the front half of the window span
+      return py ? [mid, mid + half] : [mid - half, mid];
+    }
     return [mid - half, mid + half];
   }
 
