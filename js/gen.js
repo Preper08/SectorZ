@@ -231,7 +231,9 @@
     fill(bx, by, 26, 26, G.CONCRETE);
     const b = Bld.make({ x: bx + 1, y: by + 1, w: 24, h: 12, kind: 'warehouse', door: 'S', rng, floor: G.CONC_IN, name: 'Warehouse', mat: 'metal', imat: 'int_conc', roof: '#4a4e52', locked: true });
     b.flat = true; b.big = true;
-    for (let i = 0; i < 6; i++) { const p = Bld.randomInterior(b, rng); if (p) addZ(p[0], p[1]); }
+    // Some of the warehouse dead are still in their work gear - hi-vis vest and hard hat
+    // (visual only). The rest are ordinary walkers.
+    for (let i = 0; i < 6; i++) { const p = Bld.randomInterior(b, rng); if (p) addZ(p[0], p[1], i < 3 ? 'worker' : undefined); }
     // container yard
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { if (rng() < 0.2) continue; const x = bx + 2 + c * 6, y = by + 16 + r * 3; for (let k = 0; k < 4; k++) put(x + k, y, O.CONTAINER, { v: (c + r) % 4 }); }
     for (let i = 0; i < 10; i++) put(bx + R(26), by + 14 + R(12), rng() < 0.5 ? O.BARREL : O.PALLET, { loot: 'industrial' });
@@ -240,7 +242,7 @@
     lampAt(bx + 4, by + 14, true, [255, 220, 150]); lampAt(bx + 21, by + 14, rng() < 0.6, [255, 220, 150]);
     put(bx + 14, by + 20, O.WRECKFIRE, {});
     const wf = W.getObj(bx + 14, by + 20); if (wf) wf.light = W.addLight({ x: bx + 14.5, y: by + 20.5, r: 7, col: [255, 140, 50], a: 1.0, kind: 'fire', flick: 2, seed: rng() * 100, h: 1 });
-    for (let i = 0; i < 8; i++) addZ(bx + 2 + rng() * 22, by + 14 + rng() * 11);
+    for (let i = 0; i < 8; i++) addZ(bx + 2 + rng() * 22, by + 14 + rng() * 11, i < 4 ? 'worker' : undefined);
     Gen.poi.push({ name: 'Warehouse', x: b.x + b.w / 2, y: b.y + b.h / 2 });
   }
 

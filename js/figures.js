@@ -619,6 +619,22 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       for (const y of [-0.09, -0.02, 0.05]) cap([J.pel[0] + 0.17, y, J.pel[2] + 0.11], [J.pel[0] + 0.17, y, J.neck[2] - 0.12], 0.012, tan); // MOLLE
       for (const y of [-0.11, 0.11]) for (const z of [J.pel[2] + 0.16, J.pel[2] + 0.26]) cap([J.pel[0] + 0.2, y, z], [J.pel[0] + 0.2, y, z + 0.06], 0.038, dk); // pouches
       cap([J.pel[0] + 0.11, -0.17, J.pel[2] + 0.02], [J.pel[0] + 0.11, 0.17, J.pel[2] + 0.02], 0.06, lt); // waist belt
+    },
+    // High-visibility warehouse vest: bright yellow/orange tabard with silver reflective bands.
+    // It sits over the shirt like a real hi-vis vest, not rigid body armour.
+    hivisvest: (J, cap, shirt, vc) => {
+      const bright = vc, refl = [210, 214, 208];
+      cap([J.neck[0] + 0.03, 0, J.neck[2] - 0.02], [J.pel[0] + 0.03, 0, J.pel[2] + 0.08], 0.12, bright, { plate: true });
+      const mid = lerp3(J.pel, J.neck, 0.5);
+      cap([mid[0] + 0.03, -0.14, mid[2] - 0.02], [mid[0] + 0.03, -0.14, mid[2] + 0.14], 0.065, bright); // side panels
+      cap([mid[0] + 0.03, 0.14, mid[2] - 0.02], [mid[0] + 0.03, 0.14, mid[2] + 0.14], 0.065, bright);
+      cap([J.shL[0] + 0.02, -0.13, J.shL[2]], [J.shL[0] + 0.04, -0.03, J.shL[2] + 0.03], 0.08, bright); // shoulder straps
+      cap([J.shR[0] + 0.02, 0.13, J.shR[2]], [J.shR[0] + 0.04, 0.03, J.shR[2] + 0.03], 0.08, bright);
+      // two reflective horizontal bands across the chest and belly
+      for (const t of [0.38, 0.72]) {
+        const p = lerp3(J.pel, J.neck, t);
+        cap([p[0] + 0.05, -0.15, p[2] + 0.0], [p[0] + 0.05, 0.15, p[2] + 0.0], 0.022, refl);
+      }
     }
   };
 
@@ -750,6 +766,33 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         x.moveTo(knot.x, knot.y); x.lineTo(t2.x, t2.y); x.stroke();
         x.globalAlpha = 1;
       }
+    },
+    // hard hat: glossy yellow safety helmet with a rounded dome, front peak and a ridge.
+    hardhat: (x, spec, hp, ht, hr, rgb, pr, J) => {
+      const dk = spec.hat.map(v => v * 0.7), lt = spec.hat.map(v => Math.min(255, v * 1.22));
+      const base = hp.y + hr * 0.02, r = hr * 1.06;
+      // dome
+      x.fillStyle = rgb(spec.hat, 1); x.beginPath();
+      x.moveTo(hp.x - r, base);
+      x.quadraticCurveTo(hp.x - r, hp.y - r * 1.02, hp.x, hp.y - r * 1.02);
+      x.quadraticCurveTo(hp.x + r, hp.y - r * 1.02, hp.x + r, base);
+      x.closePath(); x.fill();
+      // crown ridge and highlight
+      x.strokeStyle = rgb(lt, 1); x.lineWidth = 2;
+      x.beginPath(); x.moveTo(hp.x, hp.y - r * 0.98); x.quadraticCurveTo(hp.x + r * 0.1, hp.y - r * 0.5, hp.x + r * 0.06, base); x.stroke();
+      // brim/peak toward the front (+x), only when the face is toward the camera
+      const fv = pr([1, 0, 0]).d;
+      if (fv > 0.02) {
+        const P = (dx, dy, dz) => pr([J.head[0] + dx, J.head[1] + dy, J.head[2] + dz]);
+        const a = P(0.04, -0.13, 0.09), b = P(0.16, -0.13, 0.09), c = P(0.16, 0.13, 0.09), d = P(0.04, 0.13, 0.09);
+        x.globalAlpha = Math.min(1, fv * 2);
+        x.fillStyle = rgb(dk, 1); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.lineTo(c.x, c.y); x.lineTo(d.x, d.y); x.closePath(); x.fill();
+        x.strokeStyle = rgb(lt, 1); x.lineWidth = 1.4; x.stroke();
+        x.globalAlpha = 1;
+      }
+      // lower rim
+      x.strokeStyle = rgb(dk, 1); x.lineWidth = 1.6;
+      x.beginPath(); x.moveTo(hp.x - r, base); x.lineTo(hp.x + r, base); x.stroke();
     },
     // beanie: knitted wool hat - soft round crown, vertical ribs and a folded cuff, no visor.
     beanie: (x, spec, hp, ht, hr, rgb) => {
@@ -1309,6 +1352,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const isPolice = type === 'police' || type === 'policeBrute';
     const isMilitary = type === 'military' || type === 'militaryBrute';
     const isDoctor = type === 'doctor' || type === 'doctorBrute';
+    const isWorker = type === 'worker';
     const sk = SKIN[(r() * SKIN.length) | 0], dead = [sk[0] * 0.78 - 6, sk[1] * 0.92 + 6, sk[2] * 0.78];
     const sh = SHIRTS[(r() * SHIRTS.length) | 0].map(v => v * (0.45 + r() * 0.3)), pn = PANTS[(r() * PANTS.length) | 0].map(v => v * 0.6);
     const spec = { id: 'Z' + type + seed, seed, skin: dead, hair: HAIR[(r() * HAIR.length) | 0], shirt: sh, pants: pn, shoes: [28, 24, 22], eye: 'rgba(120,20,16,0.95)', bald: r() < 0.22, blood: 3 + ((r() * 8) | 0), armR: 0.062 };
@@ -1365,6 +1409,19 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.bagId = 'milpack'; spec.bagCol = [74, 80, 54];
       spec.blood = (isBrute ? 7 : 4) + ((r() * 6) | 0);
     }
+    if (isWorker) {
+      // Warehouse staff in a dirty hi-vis tabard and a scuffed hard hat. Workwear is
+      // figure-only right now: no armour stats or loot are granted by these visual pieces.
+      const hiVis = [232 + ((r() * 20) | 0), 168 + ((r() * 20) | 0), 18 + ((r() * 12) | 0)];
+      const dirt = 0.72 + r() * 0.18;
+      spec.shirt = [92, 96, 100].map(v => v * dirt);          // grey work shirt
+      spec.pants = [86, 80, 64].map(v => v * dirt);          // khaki work trousers
+      spec.shoes = [46, 40, 34];
+      spec.armR = 0.062;
+      spec.vestId = 'hivisvest'; spec.vestCol = hiVis.map(v => v * (0.82 + r() * 0.16));
+      spec.hat = hiVis.map(v => v * dirt); spec.headId = 'hardhat';
+      spec.blood = 4 + ((r() * 6) | 0);
+    }
     // Legs and footwear. drawLegs falls back to shorts + barefoot when these are unset, which
     // made every zombie look like it was in summer shorts with no shoes. Uniformed dead keep
     // full-length duty trousers and boots; civilians get a believable mix of long trousers,
@@ -1376,6 +1433,9 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.legsId = 'milpants'; spec.feetId = 'milboots'; spec.shoes = [122, 98, 70];
     } else if (isDoctor) {
       spec.feetId = 'sneakers'; spec.shoes = [210, 212, 205];
+    } else if (isWorker) {
+      spec.legsId = 'cargopants'; spec.pants = [96, 92, 72].map(v => v * (0.7 + r() * 0.15));
+      spec.feetId = 'boots'; spec.shoes = [54, 44, 34];
     } else if (isInmate) {
       // Issued cells did not come with boots: most inmates are barefoot, some still have the
       // cheap shoes they were arrested in. The orange trousers cover the whole leg either way.
@@ -1421,7 +1481,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     }
     // Civilian dead wear real player clothing ids, so the figure and a corpse's possible loot
     // describe the same outfit. Common shirts are weighted heavily; coats and armour stay rare.
-    if (!isPolice && !isMilitary && !isDoctor && !isInmate) {
+    if (!isPolice && !isMilitary && !isDoctor && !isInmate && !isWorker) {
       const body = U.weighted(r, [['tshirt', 5], ['flannel', 4], ['hoodie', 3], ['sweater', 3], ['jacket', 3], ['leather', 1.2], ['raincoat', 1], ['padded', 0.7], ['wintercoat', 0.6]]);
       spec.bodyId = body;
       spec.fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'hoodie', 'sweater', 'padded'].indexOf(body) >= 0;

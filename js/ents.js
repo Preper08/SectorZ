@@ -6,6 +6,9 @@
 
   const ZT = {
     walker: { speed: 1.25, hp: 60, dmg: 12, r: 0.3, sc: 1, rate: 1.1 },
+    // Warehouse staff who turned. Same stats as a walker - the hi-vis vest and hard hat are
+    // visual only for now; no extra protection or behaviour is granted by the workwear.
+    worker: { speed: 1.25, hp: 60, dmg: 12, r: 0.3, sc: 1, rate: 1.1 },
     runner: { speed: 3.9, hp: 42, dmg: 9, r: 0.3, sc: 1, rate: 0.8 },
     brute: { speed: 1.05, hp: 240, dmg: 26, r: 0.42, sc: 1.2, rate: 1.5 },
     crawler: { speed: 0.7, hp: 38, dmg: 8, r: 0.27, sc: 1, rate: 1.1 },
