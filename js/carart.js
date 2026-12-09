@@ -115,12 +115,11 @@
       };
       else if (f.role === 'py' || f.role === 'ny') f.d = (x, w, h) => {
         trim(x, w, h);
-        // doors
+        // doors: regular cars have two doors; pickup and van have one door per side (two seams, one handle).
         x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.2; const d1 = w * (K.van ? 0.4 : 0.3), d2 = w * (K.van ? 0.62 : 0.56);
-        // A pickup has one front door (two seams) with a single handle; other cars have two doors.
         x.beginPath(); x.moveTo(d1, 0); x.lineTo(d1, h * 0.86); x.moveTo(d2, 0); x.lineTo(d2, h * 0.86); x.stroke();
         x.fillStyle = 'rgba(210,210,216,0.5)'; x.fillRect(d1 + 4, h * 0.3, 7, 2);
-        if (!K.pickup) x.fillRect(d2 + 4, h * 0.3, 7, 2);
+        if (!K.pickup && !K.van) x.fillRect(d2 + 4, h * 0.3, 7, 2);
         // wheel arches
         x.fillStyle = 'rgba(0,0,0,0.85)'; for (const sx of [-1, 1]) { const cx = w / 2 + sx * K.wb * G3.K * (f.role === 'py' ? 1 : -1); x.beginPath(); x.arc(cx, h, wl * G3.K * 0.68, Math.PI, 0); x.fill(); }
         if (K.taxi) { x.fillStyle = 'rgba(0,0,0,0.75)'; for (let i = 0; i < 9; i++) if (i & 1) x.fillRect(w * 0.18 + i * 6, h * 0.5, 6, 6); }
