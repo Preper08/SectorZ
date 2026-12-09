@@ -860,16 +860,16 @@
     const steel = [150, 156, 162], steelDk = [96, 102, 108], pad = [86, 122, 116], padLt = [112, 150, 142];
     const f = [];
     // four legs and a crossbar
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.4 - 0.035, sy * 0.36 - 0.035, 0, sx * 0.4 + 0.035, sy * 0.36 + 0.035, 0.9, steelDk));
-    f.push(...B(-0.4, -0.05, 0.26, 0.4, 0.05, 0.32, steelDk));
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.4 - 0.035, sy * 0.36 - 0.035, 0, sx * 0.4 + 0.035, sy * 0.36 + 0.035, 1.05, steelDk));
+    f.push(...B(-0.4, -0.05, 0.38, 0.4, 0.05, 0.44, steelDk));
     // steel frame under the padded top
-    f.push(...B(-0.52, -0.44, 0.95, 0.52, 0.44, 1.05, steel, { top: mul(steel, 1.12) }));
+    f.push(...B(-0.52, -0.44, 1.25, 0.52, 0.44, 1.38, steel, { top: mul(steel, 1.12) }));
     // green pad with a thin pillow at the head
-    f.push(...B(-0.48, -0.42, 1.05, 0.46, 0.42, 1.22, pad, { top: padLt }));
-    f.push(...B(0.24, -0.3, 1.22, 0.44, 0.3, 1.34, [196, 200, 192], { top: [220, 224, 216] }));
+    f.push(...B(-0.48, -0.42, 1.32, 0.46, 0.42, 1.5, pad, { top: padLt }));
+    f.push(...B(0.24, -0.3, 1.5, 0.44, 0.3, 1.62, [196, 200, 192], { top: [220, 224, 216] }));
     // instrument tray with a few tools on the side
-    f.push(...B(-0.48, -0.52, 1.05, -0.16, -0.34, 1.12, steel, { top: mul(steel, 1.15) }));
-    for (let i = 0; i < 3; i++) f.push(...B(-0.45 + i * 0.08, -0.48, 1.12, -0.42 + i * 0.08, -0.4, 1.16, [190, 194, 200]));
+    f.push(...B(-0.48, -0.52, 1.3, -0.16, -0.34, 1.44, steel, { top: mul(steel, 1.15) }));
+    for (let i = 0; i < 3; i++) f.push(...B(-0.45 + i * 0.08, -0.48, 1.44, -0.42 + i * 0.08, -0.4, 1.56, [190, 194, 200]));
     return f;
   };
   B3[O.CHAIR] = () => { const f = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.15 - 0.025, sy * 0.15 - 0.025, 0, sx * 0.15 + 0.025, sy * 0.15 + 0.025, 0.4, [80, 58, 40])); f.push(...B(-0.19, -0.19, 0.4, 0.19, 0.19, 0.45, [120, 90, 60]), ...B(-0.19, -0.19, 0.45, -0.15, 0.19, 0.9, [110, 82, 56])); return f; };

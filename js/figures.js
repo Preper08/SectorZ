@@ -297,16 +297,6 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // the existing capsule renderer, so no new asset or drawing path is needed. The tiny depth
     // nudge keeps it in front of the forearm that ends at the same joint.
     for (const h of [J.handL, J.handR]) cap(h, h, rb * 1.05, spec.glove || skin, { d: pr(h).d + 0.02 });
-    // Injured patients wear dirty, blood-stained field bandages. One wrap per arm drawn over
-    // the sleeve, with fresh red seepage along the cloth toward the hands.
-    if (spec.bandages) {
-      const rr = U.mulberry32((spec.seed || 1) * 7919 + 7);
-      const bc = [196 + ((rr() * 22) | 0), 182 + ((rr() * 18) | 0), 156 + ((rr() * 16) | 0)];
-      const bleed = [150 + ((rr() * 40) | 0), 30 + ((rr() * 30) | 0), 24];
-      const wrap = (sh, hd) => cap(sh, hd, rb + 0.035, bc, { kind: 'bandage' });
-      wrap(J.shL, J.handL); wrap(J.shR, J.handR);
-      for (const [el, hd] of [[J.elL, J.handL], [J.elR, J.handR]]) cap(el, hd, rb * 0.92, bleed, { kind: 'gore' });
-    }
   }
 
   // bag: distinct shapes per bag type. The pack sits on the back, so its pieces must sort by
@@ -1421,7 +1411,6 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.pants = gown.map(v => v * 0.88); // same cotton, long
       spec.armR = 0.09; // the Brut's heavy arms
       spec.bodyId = 'hospitalgown'; spec.legsId = 'pajampants';
-      spec.bandages = true;
       spec.blood = 12 + ((r() * 8) | 0); // heavy gore across the gown
     }
     if (isInmate) {
