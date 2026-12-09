@@ -17,13 +17,14 @@
     taxi: { L: 2.3, W: 0.98, hh: 0.5, cab: [-0.62, 0.5, -0.4, 0.2], ch: 0.82, wb: 0.72, taxi: true, fixed: [226, 184, 40] },
     police: { L: 2.35, W: 1.0, hh: 0.5, cab: [-0.62, 0.52, -0.4, 0.22], ch: 0.82, wb: 0.74, police: true, fixed: [32, 40, 56] },
     van: { L: 2.6, W: 1.04, hh: 0.64, cab: [-1.2, 0.95, -1.18, 0.55], ch: 1.18, wb: 0.84, van: true },
+    ambulance: { L: 2.6, W: 1.04, hh: 0.64, cab: [-1.2, 0.95, -1.18, 0.55], ch: 1.18, wb: 0.84, van: true, ambulance: true, fixed: [238, 238, 234] },
     pickup: { L: 2.55, W: 1.04, hh: 0.56, cab: [-0.15, 0.78, -0.02, 0.5], ch: 0.92, wb: 0.82, pickup: true },
     armored: { L: 2.7, W: 1.1, hh: 0.62, cab: [-1.0, 0.92, -0.95, 0.5], ch: 1.16, wb: 0.86, armored: true, fixed: [64, 106, 74] }
   };
   const KINDS = {};
   for (const k in RAW) {
     const r = RAW[k], o = { L: r.L * CAR_SCALE, W: r.W * CAR_SCALE, hh: r.hh * CAR_SCALE, ch: r.ch * CAR_SCALE, wb: r.wb * CAR_SCALE, cab: r.cab.map(v => v * CAR_SCALE) };
-    if (r.taxi) o.taxi = true; if (r.police) o.police = true; if (r.van) o.van = true; if (r.pickup) o.pickup = true; if (r.armored) o.armored = true;
+    if (r.taxi) o.taxi = true; if (r.police) o.police = true; if (r.van) o.van = true; if (r.pickup) o.pickup = true; if (r.armored) o.armored = true; if (r.ambulance) o.ambulance = true;
     if (r.fixed) o.fixed = r.fixed;
     // derived collision capsule (used for walls, entities and car-vs-car):
     // col  = circle radius for physics/entities, wcol = circle radius for tile collision,
@@ -38,7 +39,7 @@
   CarArt.halfW = function (kind) { return (KINDS[kind] || KINDS.sedan).W / 2; };
   // Human-readable names for the driving HUD. Unknown kinds fall back rather than
   // leaking a raw id into the interface.
-  const NAMES = { sedan: 'Sedan', hatch: 'Hatchback', taxi: 'Taxi', police: 'Police Cruiser', van: 'Van', pickup: 'Pickup', armored: 'Armoured Car' };
+  const NAMES = { sedan: 'Sedan', hatch: 'Hatchback', taxi: 'Taxi', police: 'Police Cruiser', van: 'Van', ambulance: 'Ambulance', pickup: 'Pickup', armored: 'Armoured Car' };
   CarArt.name = function (kind) { return NAMES[kind] || 'Vehicle'; };
   CarArt.kinds = KINDS;
 
@@ -136,6 +137,13 @@
         if (K.taxi) { x.fillStyle = 'rgba(0,0,0,0.75)'; for (let i = 0; i < 9; i++) if (i & 1) x.fillRect(w * 0.18 + i * 6, h * 0.5, 6, 6); }
         if (K.police) { x.fillStyle = '#e8e8ee'; x.fillRect(w * 0.2, h * 0.1, w * 0.62, h * 0.36); x.fillStyle = '#2a3042'; x.fillRect(w * 0.26, h * 0.18, w * 0.5, 3); }
         if (K.van) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(w * 0.12, h * 0.1, w * 0.2, h * 0.4); }
+        if (K.ambulance) {
+          // red horizontal stripe and a red cross on the cargo panel
+          x.fillStyle = '#c02020'; x.fillRect(0, h * 0.42, w, h * 0.09);
+          const cx = w * 0.2, cy = h * 0.3, s = Math.min(w * 0.07, h * 0.14);
+          x.fillRect(cx - s * 0.28, cy - s, s * 0.56, s * 2);
+          x.fillRect(cx - s, cy - s * 0.28, s * 2, s * 0.56);
+        }
         stains(x, w, h);
       };
       faces.push(f);
@@ -144,7 +152,7 @@
     const cb = K.cab, cz = K.hh, ch = K.ch;
     if (K.van) {
       const cf = G3.box(cb[0], -Wd * 0.96, cz, 1.0 * S, Wd * 0.96, ch, c, { top: [c[0] * 1.08, c[1] * 1.08, c[2] * 1.08] });
-      for (const f of cf) { if (f.role === 'px') { f.glass = true; f.glassCol = glassCol; f.inset = 0.86; if (state === 'wreck') f.crack = seed + 5; } else if (f.role === 'py' || f.role === 'ny') { f.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(w * 0.7, h * 0.18, w * 0.26, h * 0.5); x.fillStyle = glassCol.length ? G3.shade(glassCol, 1.4) : '#222'; x.fillRect(w * 0.72, h * 0.22, w * 0.22, h * 0.42); stains(x, w, h); }; } else if (f.role === 'nx') { f.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(w * 0.1, h * 0.1, w * 0.36, h * 0.3); x.fillRect(w * 0.54, h * 0.1, w * 0.36, h * 0.3); x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(w / 2 - 1, 0, 2, h); stains(x, w, h); }; } faces.push(f); }
+      for (const f of cf) { if (f.role === 'px') { f.glass = true; f.glassCol = glassCol; f.inset = 0.86; if (state === 'wreck') f.crack = seed + 5; } else if (f.role === 'py' || f.role === 'ny') { f.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(w * 0.7, h * 0.18, w * 0.26, h * 0.5); x.fillStyle = glassCol.length ? G3.shade(glassCol, 1.4) : '#222'; x.fillRect(w * 0.72, h * 0.22, w * 0.22, h * 0.42); if (K.ambulance) { const cx = w * 0.32, cy = h * 0.5, s = Math.min(w * 0.1, h * 0.26); x.fillStyle = '#c02020'; x.fillRect(cx - s * 0.28, cy - s, s * 0.56, s * 2); x.fillRect(cx - s, cy - s * 0.28, s * 2, s * 0.56); } stains(x, w, h); }; } else if (f.role === 'nx') { f.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(w * 0.1, h * 0.1, w * 0.36, h * 0.3); x.fillRect(w * 0.54, h * 0.1, w * 0.36, h * 0.3); x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(w / 2 - 1, 0, 2, h); if (K.ambulance) { const s = Math.min(w * 0.07, h * 0.16); x.fillStyle = '#c02020'; x.fillRect(w / 2 - s * 0.28, h * 0.5 - s, s * 0.56, s * 2); x.fillRect(w / 2 - s, h * 0.5 - s * 0.28, s * 2, s * 0.56); } stains(x, w, h); }; } faces.push(f); }
     } else if (K.armored) {
       // Boxed armoured cabin: narrow slit windows, bolted armour belts and a roof hatch.
       const cf = G3.box(cb[0], -Wd * 0.96, cz, 1.05 * S, Wd * 0.96, ch, c, { top: [c[0] * 1.08, c[1] * 1.08, c[2] * 1.08] });

@@ -561,7 +561,7 @@
     const K = DSZ.CarArt.kinds[c.kind], G = DSZ.Game; const inp = driven ? S.carInput : { thr: 0, str: 0, hand: true };
     const fx = Math.cos(c.ang), fy = Math.sin(c.ang), lx = -fy, ly = fx;
     let vf = c.vx * fx + c.vy * fy, vl = c.vx * lx + c.vy * ly;
-    const hasFuel = c.fuel > 0 && c.hp > 0, max = (c.kind === 'taxi' ? 12.5 : c.kind === 'van' ? 10 : c.kind === 'pickup' ? 11 : c.kind === 'armored' ? 9.5 : 12) * (c.hp < 40 ? 0.7 : 1);
+    const hasFuel = c.fuel > 0 && c.hp > 0, max = (c.kind === 'taxi' ? 12.5 : (c.kind === 'van' || c.kind === 'ambulance') ? 10 : c.kind === 'pickup' ? 11 : c.kind === 'armored' ? 9.5 : 12) * (c.hp < 40 ? 0.7 : 1);
     let thr = driven && hasFuel && c.engineOn ? inp.thr : 0;
     c.braking = false; c.rev = vf < -0.5 && thr < 0;
     if (thr > 0) { if (vf < -0.3) { vf += 30 * dt; c.braking = true; } else vf += 10.5 * dt * (1 - Math.max(0, vf) / max); }

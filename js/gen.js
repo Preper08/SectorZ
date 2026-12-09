@@ -203,8 +203,9 @@
     for (let i = 0; i < 10; i++) { const p = Bld.randomInterior(b, rng); if (p) zAdd(p[0], p[1]); }
     for (let x = bx + 2; x < bx + 24; x += 4) {
       mark(x, by + 19, 0.08, 4, '#d8d8d0', 0.6);
-      // the first bay of a police lot is a drivable police car, parked in front of the station
+      // the first bay of a police lot is a drivable police car; the hospital gets a drivable ambulance
       if (kind === 'police' && x === bx + 2) { Gen.addCar(x + 2, by + 21.5, Math.PI / 2, 'ok', 'police'); continue; }
+      if (kind === 'hospital' && x === bx + 2) { Gen.addCar(x + 2, by + 21.5, Math.PI / 2, 'ok', 'ambulance'); continue; }
       // addCar(x, y, ang, state, kind): the state comes before the kind, so the old call put
       // 'police' in the state slot and left the kind random. A non-ok state is a wreck.
       if (rng() < 0.6) Gen.addCar(x + 2, by + 21.5, Math.PI / 2, 'wreck', kind === 'police' ? 'police' : 'van');
