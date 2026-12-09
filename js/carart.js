@@ -145,35 +145,42 @@
       };
       else if (f.role === 'py' || f.role === 'ny') f.d = (x, w, h) => {
         trim(x, w, h);
-        // Doors are aligned under the cabin windows. Pickup keeps its hand-tuned placement.
         const py = f.role === 'py';
+        // Livery first, so the door seams and handles stay visible on top of it.
+        if (K.taxi) {
+          // two-row black/cream checker band across the middle of the side
+          const cx = w * 0.18, cy = h * 0.46, sz = 6, cols = Math.floor((w * 0.64) / sz);
+          x.fillStyle = 'rgba(248,244,226,0.92)'; x.fillRect(cx, cy, cols * sz, sz * 2);
+          x.fillStyle = 'rgba(0,0,0,0.85)';
+          for (let r = 0; r < 2; r++) for (let i = 0; i < cols; i++) if ((i + r) & 1) x.fillRect(cx + i * sz, cy + r * sz, sz, sz);
+        }
+        if (K.police) { x.fillStyle = '#e8e8ee'; x.fillRect(w * 0.2, h * 0.1, w * 0.62, h * 0.36); x.fillStyle = '#2a3042'; x.fillRect(w * 0.26, h * 0.18, w * 0.5, 3); }
+        if (K.van) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(w * 0.12, h * 0.1, w * 0.2, h * 0.4); }
+        if (K.ambulance) {
+          x.fillStyle = '#c02020'; x.fillRect(0, h * 0.42, w, h * 0.09);
+          const ccx = w * 0.2, ccy = h * 0.3, s = Math.min(w * 0.07, h * 0.14);
+          x.fillRect(ccx - s * 0.28, ccy - s, s * 0.56, s * 2);
+          x.fillRect(ccx - s, ccy - s * 0.28, s * 2, s * 0.56);
+        }
+        // Doors aligned under the cabin windows. Sedan/taxi/police have two per side;
+        // pickup, van and hatchback have one front door per side.
         const twoDoors = !K.pickup && !K.van && !K.hatch;
         let a, b;
         if (K.pickup) { a = py ? 0.48 : 0.35; b = py ? 0.66 : 0.53; }
         else { [a, b] = doorSpan(K, py); }
         const mid = (a + b) / 2;
         const d1 = w * a, d2 = w * mid, d3 = w * b;
-        x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.2;
+        x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = 1.4;
         x.beginPath();
         x.moveTo(d1, 0); x.lineTo(d1, h * 0.86);
         if (twoDoors) x.moveTo(d2, 0), x.lineTo(d2, h * 0.86);
         x.moveTo(d3, 0); x.lineTo(d3, h * 0.86);
         x.stroke();
-        x.fillStyle = 'rgba(210,210,216,0.5)';
+        x.fillStyle = 'rgba(210,210,216,0.85)';
         if (twoDoors) { x.fillRect(d1 + 4, h * 0.3, 7, 2); x.fillRect(d2 + 4, h * 0.3, 7, 2); }
-        else x.fillRect(d3 - 10, h * 0.3, 7, 2); // single door: handle near the front seam
-        // wheel arches
+        else x.fillRect(d3 - 10, h * 0.3, 7, 2);
+        // wheel arches on top of the lower door edges
         x.fillStyle = 'rgba(0,0,0,0.85)'; for (const sx of [-1, 1]) { const cx = w / 2 + sx * K.wb * G3.K * (f.role === 'py' ? 1 : -1); x.beginPath(); x.arc(cx, h, wl * G3.K * 0.68, Math.PI, 0); x.fill(); }
-        if (K.taxi) { x.fillStyle = 'rgba(0,0,0,0.75)'; for (let i = 0; i < 9; i++) if (i & 1) x.fillRect(w * 0.18 + i * 6, h * 0.5, 6, 6); }
-        if (K.police) { x.fillStyle = '#e8e8ee'; x.fillRect(w * 0.2, h * 0.1, w * 0.62, h * 0.36); x.fillStyle = '#2a3042'; x.fillRect(w * 0.26, h * 0.18, w * 0.5, 3); }
-        if (K.van) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(w * 0.12, h * 0.1, w * 0.2, h * 0.4); }
-        if (K.ambulance) {
-          // red horizontal stripe and a red cross on the cargo panel
-          x.fillStyle = '#c02020'; x.fillRect(0, h * 0.42, w, h * 0.09);
-          const cx = w * 0.2, cy = h * 0.3, s = Math.min(w * 0.07, h * 0.14);
-          x.fillRect(cx - s * 0.28, cy - s, s * 0.56, s * 2);
-          x.fillRect(cx - s, cy - s * 0.28, s * 2, s * 0.56);
-        }
         stains(x, w, h);
       };
       faces.push(f);
