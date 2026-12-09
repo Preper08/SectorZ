@@ -119,11 +119,10 @@
         // pickup and van have one door per side (two seams, one handle).
         const twoDoors = !K.pickup && !K.van;
         x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.2;
-        const d0 = w * 0.06, d1 = w * (K.van ? 0.4 : 0.3), d2 = w * (K.van ? 0.62 : 0.56), d3 = w * 0.94;
+        const d1 = w * (K.van ? 0.4 : 0.3), d2 = w * (K.van ? 0.62 : 0.56);
         x.beginPath();
-        x.moveTo(d0, 0); x.lineTo(d0, h * 0.86);
         x.moveTo(d1, 0); x.lineTo(d1, h * 0.86); x.moveTo(d2, 0); x.lineTo(d2, h * 0.86);
-        if (twoDoors) { x.moveTo(d3, 0); x.lineTo(d3, h * 0.86); }
+        if (twoDoors) { x.moveTo(w * 0.94, 0); x.lineTo(w * 0.94, h * 0.86); }
         x.stroke();
         x.fillStyle = 'rgba(210,210,216,0.5)'; x.fillRect(d1 + 4, h * 0.3, 7, 2);
         if (twoDoors) x.fillRect(d2 + 4, h * 0.3, 7, 2);
