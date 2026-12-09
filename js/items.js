@@ -129,6 +129,9 @@
   // The hospital staff cap: no visor, soft cloth gathered at the back. Matches the lab coat
   // and scrub pants, and is the same headpiece the infected ward staff wear.
   it('surgicalcap', 'Surgical Cap', 'clothes', { slot: 'head', def: 2, warm: 4, col: '#3aaf9c', desc: 'Surgical green scrub cap. No visor.' });
+  // Construction hard hat: a glossy yellow safety helmet. Modest protection, but a proper
+  // head slot item - the same piece the infected warehouse workers still wear.
+  it('hardhat', 'Hard Hat', 'clothes', { slot: 'head', def: 12, warm: 2, col: '#e8b418', desc: 'Yellow safety helmet. Light protection from falling debris.' });
   // legs (LEGS slot): pocket capacity differs per item (cols/rows like bags).
   // The ladder follows how much cloth and how many seams an item has, from nothing but a
   // waistband up to proper cargo trousers: 2, 3, 4, 5, 6. Leg length alone is not the whole
@@ -245,7 +248,7 @@
     cell: { n: [1, 2], t: [['rags', 4], ['cloth', 3], ['candy', 2], ['prisonertop', 2.5], ['prisonerpants', 2.5]] },
     locker: { n: [0, 2], t: [['jacket', 3], ['flannel', 3], ['leather', 1.5], ['boots', 2], ['flashlight', 3], ['cap', 3], ['buckethat', 2], ['battery', 3], ['bandage', 2], ['crowbar', 2], ['mre', 0.8], ['water', 3], ['policepack', 0.2]] },
     office: { n: [0, 2], t: [['tape', 3], ['battery', 3], ['candy', 3], ['soda', 3], ['painkillers', 2], ['keys', 1.2], ['map', 1.5], ['water', 2]] },
-    industrial: { n: [1, 3], t: [['scrap', 8], ['metalplate', 3], ['wire', 4], ['nails', 4], ['gascan', 3], ['pipe', 3], ['tape', 3], ['wood', 4], ['sheetmetal', 3], ['chemicals', 2], ['cement', 2], ['tire', 2]] },
+    industrial: { n: [1, 3], t: [['scrap', 8], ['metalplate', 3], ['wire', 4], ['nails', 4], ['gascan', 3], ['pipe', 3], ['tape', 3], ['wood', 4], ['sheetmetal', 3], ['chemicals', 2], ['cement', 2], ['tire', 2], ['hardhat', 2]] },
     tools: { n: [1, 3], t: [['hammer', 5], ['nails', 7], ['crowbar', 3], ['wire', 4], ['pipe', 3], ['axe', 1.2], ['battery', 3], ['scrap', 4], ['tape', 3]] },
     storage: { n: [1, 3], t: [['scrap', 4], ['nails', 3], ['wood', 3], ['tape', 3], ['rags', 3], ['beans', 3], ['water', 3], ['battery', 3]] },
     attic: { n: [0, 2], t: [['rags', 5], ['cloth', 5], ['wood', 3], ['rope', 2], ['tape', 2], ['nails', 2], ['lantern', 0.8], ['jacket', 1.5], ['raincoat', 1], ['wintercoat', 1], ['beanie', 1.5], ['buckethat', 1]] },
@@ -258,6 +261,8 @@
     // a runner was fleeing and dropped most of it; a brute still carries the tools and supplies
     // that made them heavy; a crawler lost nearly everything. Weights, not new items, so the
     // loot stays in the existing item set.
+    // Warehouse workers still carry their safety gear and a few tools from the floor.
+    zombieWorker: { n: [1, 2], t: [['hardhat', 3], ['tape', 3], ['wire', 3], ['nails', 3], ['scrap', 3], ['rags', 3], ['keys', 1], ['bandage', 1.5], ['water', 2], ['candy', 2], ['boots', 1]], none: 0.32 },
     zombieRunner: { n: [1, 1], t: [['candy', 5], ['water', 4], ['rags', 4], ['keys', 2], ['lighter', 3], ['bandage', 2], ['soda', 3], ['runners', 1.2]], none: 0.4 },
     zombieBrute: { n: [1, 3], t: [['rags', 4], ['scrap', 5], ['nails', 4], ['pipe', 4], ['tape', 3], ['beans', 3], ['bandage', 2], ['painkillers', 2], ['ammo9', 2], ['hammer', 1.5], ['wire', 3], ['machete', 0.6]], none: 0.2 },
     zombieCrawler: { n: [1, 1], t: [['rags', 6], ['cloth', 4], ['candy', 2], ['keys', 1], ['bandage', 1.5]], none: 0.45 },
@@ -286,7 +291,7 @@
     cartrunk: { n: [0, 3], t: [['scrap', 3], ['tire', 2], ['gascan', 2.5], ['wire', 2], ['rags', 3], ['tape', 2], ['water', 2], ['beans', 2], ['backpack', 0.8], ['crowbar', 1.5], ['policeboots', 0.4], ['policepack', 0.35]] }
   };
   // Which corpse table a zombie type rolls. game.js uses this when a body is searched.
-  DSZ.ZOMBIE_LOOT = { walker: 'zombie', worker: 'zombie', runner: 'zombieRunner', brute: 'zombieBrute', crawler: 'zombieCrawler', military: 'zombieMilitary', police: 'zombiePolice', doctor: 'zombieDoctor', prisoner: 'zombiePrisoner', prisonerBrute: 'zombiePrisonerBrute', policeBrute: 'zombiePolice', militaryBrute: 'zombieMilitary', doctorBrute: 'zombieDoctor' };
+  DSZ.ZOMBIE_LOOT = { walker: 'zombie', worker: 'zombieWorker', runner: 'zombieRunner', brute: 'zombieBrute', crawler: 'zombieCrawler', military: 'zombieMilitary', police: 'zombiePolice', doctor: 'zombieDoctor', prisoner: 'zombiePrisoner', prisonerBrute: 'zombiePrisonerBrute', policeBrute: 'zombiePolice', militaryBrute: 'zombieMilitary', doctorBrute: 'zombieDoctor' };
   // One roll of a stackable item. Ammo and nails come by the handful, everything else that
   // stacks by the one-to-three. The item's own stack limit caps it, so a roll can never ask
   // for more than one legal stack no matter what a table lists.
