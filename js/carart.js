@@ -116,15 +116,20 @@
       else if (f.role === 'py' || f.role === 'ny') f.d = (x, w, h) => {
         trim(x, w, h);
         // doors: sedan/taxi/police/hatch have two doors per side (three seams, two handles);
-        // pickup and van have one door per side (two seams, one handle).
+        // pickup and van have one door per side (two seams, one handle). Pickup door is aligned
+        // under the cabin window (py and ny map the texture in opposite directions).
         const twoDoors = !K.pickup && !K.van;
         x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.2;
-        const d1 = w * (K.van ? 0.4 : 0.3), d2 = w * (K.van ? 0.62 : 0.56);
+        let d1, d2;
+        if (K.pickup) { const py = f.role === 'py'; d1 = w * (py ? 0.48 : 0.35); d2 = w * (py ? 0.66 : 0.53); }
+        else { d1 = w * (K.van ? 0.4 : 0.3); d2 = w * (K.van ? 0.62 : 0.56); }
         x.beginPath();
         x.moveTo(d1, 0); x.lineTo(d1, h * 0.86); x.moveTo(d2, 0); x.lineTo(d2, h * 0.86);
         if (twoDoors) { x.moveTo(w * 0.94, 0); x.lineTo(w * 0.94, h * 0.86); }
         x.stroke();
-        x.fillStyle = 'rgba(210,210,216,0.5)'; x.fillRect(d1 + 4, h * 0.3, 7, 2);
+        x.fillStyle = 'rgba(210,210,216,0.5)';
+        if (K.pickup) x.fillRect(d2 - 10, h * 0.3, 7, 2); // handle under the window
+        else x.fillRect(d1 + 4, h * 0.3, 7, 2);
         if (twoDoors) x.fillRect(d2 + 4, h * 0.3, 7, 2);
         // wheel arches
         x.fillStyle = 'rgba(0,0,0,0.85)'; for (const sx of [-1, 1]) { const cx = w / 2 + sx * K.wb * G3.K * (f.role === 'py' ? 1 : -1); x.beginPath(); x.arc(cx, h, wl * G3.K * 0.68, Math.PI, 0); x.fill(); }
