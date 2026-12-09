@@ -13,7 +13,7 @@
   CarArt.SCALE = CAR_SCALE;
   const RAW = {
     sedan: { L: 2.3, W: 0.98, hh: 0.5, cab: [-0.62, 0.5, -0.4, 0.2], ch: 0.82, wb: 0.72 },
-    hatch: { L: 2.0, W: 0.94, hh: 0.5, cab: [-0.86, 0.46, -0.66, 0.22], ch: 0.86, wb: 0.62 },
+    hatch: { L: 2.0, W: 0.94, hh: 0.5, cab: [-0.86, 0.46, -0.66, 0.22], ch: 0.86, wb: 0.62, hatch: true },
     taxi: { L: 2.3, W: 0.98, hh: 0.5, cab: [-0.62, 0.5, -0.4, 0.2], ch: 0.82, wb: 0.72, taxi: true, fixed: [226, 184, 40] },
     police: { L: 2.35, W: 1.0, hh: 0.5, cab: [-0.62, 0.52, -0.4, 0.22], ch: 0.82, wb: 0.74, police: true, fixed: [32, 40, 56] },
     van: { L: 2.6, W: 1.04, hh: 0.64, cab: [-1.2, 0.95, -1.18, 0.55], ch: 1.18, wb: 0.84, van: true },
@@ -24,7 +24,7 @@
   const KINDS = {};
   for (const k in RAW) {
     const r = RAW[k], o = { L: r.L * CAR_SCALE, W: r.W * CAR_SCALE, hh: r.hh * CAR_SCALE, ch: r.ch * CAR_SCALE, wb: r.wb * CAR_SCALE, cab: r.cab.map(v => v * CAR_SCALE) };
-    if (r.taxi) o.taxi = true; if (r.police) o.police = true; if (r.van) o.van = true; if (r.pickup) o.pickup = true; if (r.armored) o.armored = true; if (r.ambulance) o.ambulance = true;
+    if (r.taxi) o.taxi = true; if (r.police) o.police = true; if (r.van) o.van = true; if (r.pickup) o.pickup = true; if (r.armored) o.armored = true; if (r.ambulance) o.ambulance = true; if (r.hatch) o.hatch = true;
     // police cruisers and ambulances carry a siren
     o.hasSiren = !!(o.police || o.ambulance);
     if (r.fixed) o.fixed = r.fixed;
@@ -143,7 +143,7 @@
         trim(x, w, h);
         // Doors are aligned under the cabin windows. Pickup keeps its hand-tuned placement.
         const py = f.role === 'py';
-        const twoDoors = !K.pickup && !K.van;
+        const twoDoors = !K.pickup && !K.van && !K.hatch;
         let a, b;
         if (K.pickup) { a = py ? 0.48 : 0.35; b = py ? 0.66 : 0.53; }
         else { [a, b] = doorSpan(K, py); }
