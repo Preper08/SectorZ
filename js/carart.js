@@ -81,9 +81,9 @@
     const S = CAR_SCALE, L = K.L / 2;
     const toU = wx => py ? (wx + L) / (2 * L) : (L - wx) / (2 * L);
     if (K.van) {
-      // van/ambulance: the cabin window is painted at the same texture coordinate
-      // (0.7..0.96) on BOTH side faces, so the door uses that same span on both.
-      return [0.66, 0.90];
+      // py faces map texture 0=rear→1=front; ny faces are mirrored (0=front→1=rear).
+      // The door belongs at the FRONT of the van on both sides.
+      return py ? [0.66, 0.90] : [0.10, 0.34];
     }
     if (K.armored) {
       // armoured: cabin door seams are at 0.05 / 0.50 / 0.95 of the cabin face
@@ -178,7 +178,26 @@
     const cb = K.cab, cz = K.hh, ch = K.ch;
     if (K.van) {
       const cf = G3.box(cb[0], -Wd * 0.96, cz, 1.0 * S, Wd * 0.96, ch, c, { top: [c[0] * 1.08, c[1] * 1.08, c[2] * 1.08] });
-      for (const f of cf) { if (f.role === 'px') { f.glass = true; f.glassCol = glassCol; f.inset = 0.86; if (state === 'wreck') f.crack = seed + 5; } else if (f.role === 'py' || f.role === 'ny') { f.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(w * 0.7, h * 0.18, w * 0.26, h * 0.5); x.fillStyle = glassCol.length ? G3.shade(glassCol, 1.4) : '#222'; x.fillRect(w * 0.72, h * 0.22, w * 0.22, h * 0.42); if (K.ambulance) { const cx = w * 0.32, cy = h * 0.5, s = Math.min(w * 0.1, h * 0.26); x.fillStyle = '#c02020'; x.fillRect(cx - s * 0.28, cy - s, s * 0.56, s * 2); x.fillRect(cx - s, cy - s * 0.28, s * 2, s * 0.56); } stains(x, w, h); }; } else if (f.role === 'nx') { f.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(w * 0.1, h * 0.1, w * 0.36, h * 0.3); x.fillRect(w * 0.54, h * 0.1, w * 0.36, h * 0.3); x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(w / 2 - 1, 0, 2, h); if (K.ambulance) { const s = Math.min(w * 0.07, h * 0.16); x.fillStyle = '#c02020'; x.fillRect(w / 2 - s * 0.28, h * 0.5 - s, s * 0.56, s * 2); x.fillRect(w / 2 - s, h * 0.5 - s * 0.28, s * 2, s * 0.56); } stains(x, w, h); }; } faces.push(f); }
+      for (const f of cf) {
+        if (f.role === 'px') { f.glass = true; f.glassCol = glassCol; f.inset = 0.86; if (state === 'wreck') f.crack = seed + 5; }
+        else if (f.role === 'py' || f.role === 'ny') f.d = (x, w, h) => {
+          // t: 0 = front edge of the cabin, 1 = rear. py and ny mirror each other.
+          const py = f.role === 'py', fx = t => py ? w * (1 - t) : w * t;
+          const rectT = (t0, t1, y, hh) => { const a = fx(t0), b = fx(t1); x.fillRect(Math.min(a, b), y, Math.abs(b - a), hh); };
+          // front windshield: an angled pane at the front of the side face
+          x.fillStyle = 'rgba(0,0,0,0.35)';
+          x.beginPath(); x.moveTo(fx(0.03), h * 0.12); x.lineTo(fx(0.27), h * 0.12); x.lineTo(fx(0.31), h * 0.68); x.lineTo(fx(0.01), h * 0.68); x.closePath(); x.fill();
+          x.fillStyle = glassCol.length ? G3.shade(glassCol, 1.4) : '#222';
+          x.beginPath(); x.moveTo(fx(0.06), h * 0.17); x.lineTo(fx(0.25), h * 0.17); x.lineTo(fx(0.28), h * 0.63); x.lineTo(fx(0.04), h * 0.63); x.closePath(); x.fill();
+          // cargo side window behind the windshield
+          x.fillStyle = 'rgba(0,0,0,0.3)'; rectT(0.40, 0.70, h * 0.22, h * 0.42);
+          x.fillStyle = glassCol.length ? G3.shade(glassCol, 1.25) : '#222'; rectT(0.43, 0.67, h * 0.25, h * 0.36);
+          if (K.ambulance) { const cx = fx(0.78), cy = h * 0.5, s = Math.min(w * 0.1, h * 0.26); x.fillStyle = '#c02020'; x.fillRect(cx - s * 0.28, cy - s, s * 0.56, s * 2); x.fillRect(cx - s, cy - s * 0.28, s * 2, s * 0.56); }
+          stains(x, w, h);
+        };
+        else if (f.role === 'nx') { f.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(w * 0.1, h * 0.1, w * 0.36, h * 0.3); x.fillRect(w * 0.54, h * 0.1, w * 0.36, h * 0.3); x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(w / 2 - 1, 0, 2, h); if (K.ambulance) { const s = Math.min(w * 0.07, h * 0.16); x.fillStyle = '#c02020'; x.fillRect(w / 2 - s * 0.28, h * 0.5 - s, s * 0.56, s * 2); x.fillRect(w / 2 - s, h * 0.5 - s * 0.28, s * 2, s * 0.56); } stains(x, w, h); }; }
+        faces.push(f);
+      }
       // ambulance roof siren bar: twin red/blue emergency lights above the front windshield
       if (K.ambulance) {
         const sx = 1.0 * S - 0.14 * S; // front edge of the cabin roof, just behind the windshield
