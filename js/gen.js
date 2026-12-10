@@ -229,6 +229,19 @@
       }
       for (let i = 0; i < 2; i++) { const p = Bld.randomInterior(b, rng); if (p) Gen.decals.push({ type: 'blood', x: p[0], y: p[1], r: 0.25 + rng() * 0.2, a: 0.6 }); }
     }
+    if (kind === 'hospital' && b.otable) {
+      // the surgical lamp still works: a steady pool of light over the table in the dark theatre
+      W.addLight({ x: b.otable[0] + 0.5, y: b.otable[1] + 0.5, r: 7, col: [255, 240, 214], a: 0.9, kind: 'lamp', flick: 0, seed: rng() * 100, h: 2 });
+    }
+    if (kind === 'police') {
+      // a crime scene in the cells: pooled blood and a spatter trail where someone went down
+      const c = Bld.randomInterior(b, rng);
+      if (c) {
+        Gen.decals.push({ type: 'blood', x: c[0], y: c[1], r: 0.5, a: 0.85 });
+        Gen.decals.push({ type: 'blood', x: c[0] + (rng() - 0.5) * 1.6, y: c[1] + (rng() - 0.5) * 1.6, r: 0.28, a: 0.65 });
+        Gen.decals.push({ type: 'blood', x: c[0] + (rng() - 0.5) * 2.6, y: c[1] + (rng() - 0.5) * 2.6, r: 0.18, a: 0.5 });
+      }
+    }
     Gen.poi.push({ name: b.name, x: b.x + b.w / 2, y: b.y + b.h / 2 });
   }
 

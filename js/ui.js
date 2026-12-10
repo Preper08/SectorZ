@@ -856,6 +856,7 @@
     for (const z of S.zombies) { if (z.dead || Math.abs(z.x - p.x) > 30 || Math.abs(z.y - p.y) > 30) continue; if (Math.hypot(z.x - p.x, z.y - p.y) > 22 && z.state !== 'chase') continue; x.fillStyle = z.state === 'chase' ? '#ff4a3a' : 'rgba(200,70,60,0.65)'; x.fillRect(z.x - p.x - 0.5, z.y - p.y - 0.5, 1.1, 1.1); }
     for (const c of S.cars) { if (Math.abs(c.x - p.x) > 30 || Math.abs(c.y - p.y) > 30) continue; x.fillStyle = c.drivable ? '#7ad0ff' : 'rgba(180,180,190,0.7)'; x.fillRect(c.x - p.x - 0.8, c.y - p.y - 0.8, 1.6, 1.6); }
     for (const dr of S.drops) { if (Math.abs(dr.x - p.x) > 30 || Math.abs(dr.y - p.y) > 30) continue; x.fillStyle = '#ffd070'; x.fillRect(dr.x - p.x - 0.4, dr.y - p.y - 0.4, 0.9, 0.9); }
+    if (S.dog && Math.abs(S.dog.x - p.x) <= 30 && Math.abs(S.dog.y - p.y) <= 30) { x.fillStyle = '#f5e6c8'; x.fillRect(S.dog.x - p.x - 0.45, S.dog.y - p.y - 0.45, 0.9, 0.9); }
     x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); const a = (p.aimAng) + Math.PI / 4 - Math.PI / 2 + Math.PI / 2; x.moveTo(100 + Math.cos(a - 0.0) * 6, 100 + Math.sin(a) * 6); x.lineTo(100 + Math.cos(a + 2.5) * 5, 100 + Math.sin(a + 2.5) * 5); x.lineTo(100 + Math.cos(a - 2.5) * 5, 100 + Math.sin(a - 2.5) * 5); x.closePath(); x.fill(); x.stroke();
     x.fillStyle = 'rgba(255,255,255,0.5)'; x.font = 'bold 11px Rajdhani, sans-serif'; x.fillText('N', 94, 190 - 178 + 12); // approximate orientation marker
   }
@@ -869,6 +870,7 @@
       stroke: 'rgba(0,0,0,0.9)', strokeW: 3, plate: 'rgba(6,10,14,0.68)'
     });
     for (const c of S.cars) if (c.drivable) { x.fillStyle = '#7ad0ff'; x.fillRect(c.x * k - 3, c.y * k - 3, 6, 6); }
+    if (S.dog) { x.fillStyle = '#f5e6c8'; x.fillRect(S.dog.x * k - 3, S.dog.y * k - 3, 6, 6); }
     x.fillStyle = '#ffdd55'; x.beginPath(); x.arc(p.x * k, p.y * k, 5, 0, 7); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 2; x.stroke();
   }
 
