@@ -856,6 +856,10 @@
   B3[O.TABLE] = (o) => { const f = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.38 - 0.04, sy * 0.38 - 0.04, 0, sx * 0.38 + 0.04, sy * 0.38 + 0.04, 0.7, [84, 62, 42])); f.push(...B(-0.46, -0.46, 0.7, 0.46, 0.46, 0.78, PALETTE[o.v & 3], { top: mul(PALETTE[o.v & 3], 1.12) })); return f; };
   // Operating table: a stainless-steel gurney with a padded green mattress and a small
   // instrument tray at the head. The patient zombie is placed on the same tile by gen.js.
+  // Operating table: a stainless-steel gurney with a padded green mattress and an instrument
+  // tray at the foot, a surgical lamp arcing over the patient from a floor pole behind the
+  // head, an IV pole with a hanging bag at the foot, and a vital-signs monitor on a stand at
+  // the head showing a flatlining trace. The patient zombie is placed on the same tile by gen.js.
   B3[O.OTABLE] = () => {
     const steel = [150, 156, 162], steelDk = [96, 102, 108], pad = [86, 122, 116], padLt = [112, 150, 142];
     const f = [];
@@ -867,9 +871,35 @@
     // green pad with a thin pillow at the head
     f.push(...B(-0.54, -0.42, 0.8, 0.54, 0.42, 0.92, pad, { top: padLt }));
     f.push(...B(0.24, -0.3, 0.92, 0.48, 0.3, 1.0, [196, 200, 192], { top: [220, 224, 216] }));
-    // instrument tray with a few tools on the side
+    // instrument tray with a few tools on the foot end
     f.push(...B(-0.54, -0.5, 0.8, -0.18, -0.34, 0.86, steel, { top: mul(steel, 1.15) }));
     for (let i = 0; i < 3; i++) f.push(...B(-0.48 + i * 0.08, -0.47, 0.86, -0.42 + i * 0.08, -0.38, 0.9, [190, 194, 200]));
+    // surgical lamp: floor pole behind the head, arm reaching over the table, lit head above the patient
+    f.push(...B(0.58, -0.36, 0, 0.65, -0.28, 2.05, steelDk));
+    f.push(...B(0.02, -0.35, 1.98, 0.65, -0.27, 2.06, steel));
+    f.push(...B(0.08, -0.15, 1.7, 0.15, -0.08, 1.98, steelDk));
+    f.push(...B(-0.14, -0.32, 1.6, 0.3, 0.08, 1.7, [188, 194, 200], { top: [222, 228, 232] }));
+    f.push(...B(-0.08, -0.26, 1.53, 0.24, 0.02, 1.6, [255, 244, 205]));
+    // IV pole at the foot: thin stand, hook arm, a pale fluid bag and its tube down to the table
+    f.push(...B(-0.68, 0.3, 0, -0.62, 0.36, 1.78, steelDk));
+    f.push(...B(-0.68, 0.3, 1.7, -0.44, 0.36, 1.76, steel));
+    f.push(...B(-0.55, 0.31, 1.3, -0.47, 0.35, 1.68, [185, 212, 224], { top: [208, 230, 240] }));
+    f.push(...B(-0.525, 0.325, 0.98, -0.505, 0.345, 1.3, [140, 160, 170]));
+    // vital-signs monitor on a stand at the head: dark housing with a flatlining trace on the screen
+    f.push(...B(0.6, 0.34, 0, 0.67, 0.41, 1.12, steelDk));
+    const mon = B(0.4, 0.2, 1.02, 0.8, 0.52, 1.48, [28, 32, 36], { top: [42, 48, 54] });
+    for (const s2 of mon) if (s2.role === 'py') s2.d = (x, w, h) => {
+      x.fillStyle = '#04120a'; x.fillRect(0, 0, w, h);
+      x.strokeStyle = '#37e08b'; x.lineWidth = Math.max(1, h * 0.07); x.beginPath();
+      const y0 = h * 0.44, seg = w / 6;
+      x.moveTo(0, y0);
+      for (let i = 0; i < 6; i++) { x.lineTo(seg * (i + 0.35), y0); x.lineTo(seg * (i + 0.5), y0 - h * 0.24); x.lineTo(seg * (i + 0.65), y0 + h * 0.1); x.lineTo(seg * (i + 1), y0); }
+      x.stroke();
+      x.font = 'bold ' + Math.max(5, Math.round(h * 0.3)) + 'px sans-serif';
+      x.fillStyle = '#37e08b'; x.fillText('72', w * 0.05, h * 0.94);
+      x.fillStyle = '#57c8e8'; x.fillText('98', w * 0.56, h * 0.94);
+    };
+    f.push(...mon);
     return f;
   };
   B3[O.CHAIR] = () => { const f = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.15 - 0.025, sy * 0.15 - 0.025, 0, sx * 0.15 + 0.025, sy * 0.15 + 0.025, 0.4, [80, 58, 40])); f.push(...B(-0.19, -0.19, 0.4, 0.19, 0.19, 0.45, [120, 90, 60]), ...B(-0.19, -0.19, 0.45, -0.15, 0.19, 0.9, [110, 82, 56])); return f; };

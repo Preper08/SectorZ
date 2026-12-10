@@ -1373,6 +1373,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const isPolice = type === 'police' || type === 'policeBrute';
     const isMilitary = type === 'military' || type === 'militaryBrute';
     const isDoctor = type === 'doctor' || type === 'doctorBrute';
+    const isNurse = type === 'nurse';
     const isWorker = type === 'worker';
     const isPatientBrut = type === 'patientBrut';
     const sk = SKIN[(r() * SKIN.length) | 0], dead = [sk[0] * 0.78 - 6, sk[1] * 0.92 + 6, sk[2] * 0.78];
@@ -1402,6 +1403,20 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.worn = ['surgicalcoat', 'scrubpants'];
       spec.blood = (isBrute ? 9 : 6) + ((r() * 6) | 0);
     }
+    if (isNurse) {
+      // Ward nurses in pale-blue scrubs and a white cap: quicker and lighter than the doctors,
+      // the staff who ran the halls while the doctors worked the theatre.
+      const dirt = 0.78 + r() * 0.14;
+      const uniform = [146, 196, 209];
+      spec.shirt = uniform.map(v => v * dirt);
+      spec.pants = uniform.map(v => v * dirt * 0.92); // pale-blue scrubs, stained like the coat
+      spec.shoes = [214, 214, 206]; spec.armR = 0.058;
+      spec.hat = [235, 235, 228].map(v => v * dirt); spec.headId = 'surgicalcap';
+      spec.legsId = 'scrubpants';
+      spec.worn = ['scrubpants'];
+      spec.blood = 5 + ((r() * 5) | 0);
+    }
+
     if (isPatientBrut) {
       // The hospital's worst patient: a former patient who refused (or failed) to be discharged.
       // The Brut's mass and charge, wrapped in torn, neglected hospital pajamas - dirty cotton
@@ -1466,6 +1481,8 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.legsId = 'milpants'; spec.feetId = 'milboots'; spec.shoes = [122, 98, 70];
     } else if (isDoctor) {
       spec.feetId = 'sneakers'; spec.shoes = [210, 212, 205];
+    } else if (isNurse) {
+      spec.feetId = 'sneakers'; spec.shoes = [214, 214, 206];
     } else if (isWorker) {
       spec.legsId = 'cargopants'; spec.pants = [96, 92, 72].map(v => v * (0.7 + r() * 0.15));
       spec.feetId = 'boots'; spec.shoes = [54, 44, 34];

@@ -23,6 +23,8 @@
     prisonerBrute: { speed: 1.1, hp: 220, dmg: 24, r: 0.4, sc: 1.18, rate: 1.4 },
     // The hospital's own staff: the infection got them too, and they still carry the ward's stock.
     doctor: { speed: 1.35, hp: 80, dmg: 13, r: 0.3, sc: 1, rate: 1.05 },
+    // Nurses: quicker on their feet and lighter than the doctors - the ward staff who ran the halls.
+    nurse: { speed: 1.45, hp: 85, dmg: 12, r: 0.3, sc: 1, rate: 1.0 },
     // Brute builds of the uniformed dead: same kit, much more mass and no stagger.
     policeBrute: { speed: 1.25, hp: 230, dmg: 24, r: 0.4, sc: 1.17, rate: 1.35 },
     militaryBrute: { speed: 1.15, hp: 260, dmg: 28, r: 0.43, sc: 1.22, rate: 1.45 },

@@ -48,6 +48,8 @@
     P.sel = -1;
     // world population (Gen.generate already scaled the list by difficulty density)
     for (const z of Gn.zombieSpawns) E.spawnZombie(S, z[0], z[1], z[2], undefined, z[3]);
+    // static scene dressing queued by the generator (hospital blood pools)
+    for (const d of Gn.decals || []) E.decal(S, d);
     for (const c of Gn.carSpecs) E.spawnCar(S, c);
     // guarantee a drivable car near the start
     let best = null, bd = 1e9; for (const c of S.cars) { const d = Math.hypot(c.x - sp[0], c.y - sp[1]); if (d < bd && d > 4 && c.kind !== 'police' && !W.insideBuilding(c.x, c.y)) { bd = d; best = c; } }
@@ -789,7 +791,7 @@
   // themed building has a 50% chance of one extra item from that building's stock, so a
   // hospital corpse can hold bandages and a gun-shop corpse a handful of rounds. fillLootGrid
   // starts from a per-type grid and widens it if the rolls do not fit.
-  const CORPSE_GRID = { walker: [4, 3], runner: [4, 3], brute: [5, 3], crawler: [3, 2], military: [5, 3], police: [5, 3], doctor: [4, 3], prisoner: [4, 3], prisonerBrute: [5, 3], policeBrute: [5, 3], militaryBrute: [5, 3], doctorBrute: [5, 3], patientBrut: [5, 3] };
+  const CORPSE_GRID = { walker: [4, 3], runner: [4, 3], brute: [5, 3], crawler: [3, 2], military: [5, 3], police: [5, 3], doctor: [4, 3], nurse: [4, 3], prisoner: [4, 3], prisonerBrute: [5, 3], policeBrute: [5, 3], militaryBrute: [5, 3], doctorBrute: [5, 3], patientBrut: [5, 3] };
   function corpseTheme(z) {
     const b = W.buildingAt(Math.floor(z.x), Math.floor(z.y)); if (!b) return null;
     if (b.kind === 'military') return 'zombieMilitary';

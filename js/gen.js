@@ -217,6 +217,18 @@
     // an abandoned operating room ends with a patient left lying on the steel table - the
     // hospital's worst: a brutal, heavily injured former patient in torn pajamas
     if (kind === 'hospital' && b.otable) Gen.zombieSpawns.push([b.otable[0] + 0.5, b.otable[1] + 0.5, 'patientBrut', { lie: true, lf: 5 }]);
+    if (kind === 'hospital') {
+      // ward nurses in pale scrubs, drifting the halls
+      for (let i = 0; i < 2; i++) { const p = Bld.randomInterior(b, rng); if (p) addZ(p[0], p[1], 'nurse'); }
+      // old blood: a pool at the table, a spatter trail around it, and spots deeper in the wings
+      if (b.otable) {
+        const ox = b.otable[0] + 0.5, oy = b.otable[1] + 0.5;
+        Gen.decals.push({ type: 'blood', x: ox, y: oy, r: 0.55, a: 0.85 });
+        Gen.decals.push({ type: 'blood', x: ox + (rng() - 0.5) * 1.8, y: oy + (rng() - 0.5) * 1.8, r: 0.3, a: 0.65 });
+        Gen.decals.push({ type: 'blood', x: ox + (rng() - 0.5) * 3, y: oy + (rng() - 0.5) * 3, r: 0.2, a: 0.5 });
+      }
+      for (let i = 0; i < 2; i++) { const p = Bld.randomInterior(b, rng); if (p) Gen.decals.push({ type: 'blood', x: p[0], y: p[1], r: 0.25 + rng() * 0.2, a: 0.6 }); }
+    }
     Gen.poi.push({ name: b.name, x: b.x + b.w / 2, y: b.y + b.h / 2 });
   }
 
@@ -358,7 +370,7 @@
 
   Gen.generate = function (seed) {
     rng = U.mulberry32(seed);
-    Gen.carSpecs = []; Gen.zombieSpawns = []; Gen.marks = new Map(); Gen.poi = [];
+    Gen.carSpecs = []; Gen.zombieSpawns = []; Gen.marks = new Map(); Gen.poi = []; Gen.decals = [];
     Gen.hasBathroom = false;
     W.init(seed);
     terrain();
