@@ -23,7 +23,7 @@
 
   // ------------------------------------------------------------------ init
   UI.init = function () {
-    for (const id of ['hud', 'win', 'tip', 'dragghost', 'mapwin', 'pause', 'settings', 'controls', 'death', 'title', 'loading', 'cursor', 'vitals', 'clk', 'dayl', 'wx', 'nightw', 'toasts', 'prompt', 'progress', 'proglabel', 'hotbar', 'buildbar', 'fps', 'equip', 'condition', 'gridcol', 'g-loot', 'lootcol', 'loottitle', 'crafttabs', 'craftlist', 'craftdetail', 'tab-build', 'buildtabs', 'buildlist', 'builddetail', 'tab-inv', 'tab-craft', 'tab-char', 'tab-admin', 'tab-player', 'pcharhost', 'peqhost', 'pinvhost', 'pcondhost', 'chardollcol', 'chareqcol', 'charlookcol', 'condition', 'admin-search', 'admin-list', 'tab-admin-btn', 'char-preview', 'charequip', 'skin-sw', 'hair-sw', 'char-bald', 'char-rot', 'char-pose', 'bigmap', 'mm', 'setbody', 'ctlbody', 'lbar', 'ltxt', 'deathwhy', 'deathstats', 'takeall', 'ver', 'tvwin', 'tvx', 'tvclose', 'tvscreen', 'tvch', 'diffbtns', 'dlab', 'pcwin', 'pcx', 'pcclose', 'pcscreen', 'pcmode', 'pctabs', 'doghud', 'dogtier', 'dogbond', 'dognote', 'carhud', 'carname', 'carkmh', 'carhp', 'carhpv', 'carfuel', 'carfuelv', 'carsirenrow', 'carsiren', 'tvttl']) els[id] = $(id);
+    for (const id of ['hud', 'win', 'tip', 'dragghost', 'mapwin', 'pause', 'settings', 'controls', 'death', 'title', 'loading', 'cursor', 'vitals', 'clk', 'dayl', 'wx', 'nightw', 'toasts', 'prompt', 'progress', 'proglabel', 'hotbar', 'buildbar', 'fps', 'equip', 'condition', 'gridcol', 'g-loot', 'lootcol', 'loottitle', 'crafttabs', 'craftlist', 'craftdetail', 'tab-build', 'buildtabs', 'buildlist', 'builddetail', 'tab-inv', 'tab-craft', 'tab-char', 'tab-admin', 'tab-player', 'pcharhost', 'peqhost', 'pinvhost', 'pcondhost', 'chardollcol', 'chareqcol', 'charlookcol', 'condition', 'admin-search', 'admin-list', 'tab-admin-btn', 'char-preview', 'charequip', 'skin-sw', 'hair-sw', 'char-bald', 'char-rot', 'char-pose', 'bigmap', 'mm', 'setbody', 'ctlbody', 'lbar', 'ltxt', 'deathwhy', 'deathstats', 'takeall', 'ver', 'tvwin', 'tvx', 'tvclose', 'tvscreen', 'tvch', 'diffbtns', 'dlab', 'pcwin', 'pcx', 'pcclose', 'pcscreen', 'pcmode', 'pctabs', 'doghud', 'dogtier', 'dogbond', 'dognote', 'dogfar', 'dogarrow', 'dogdist', 'carhud', 'carname', 'carkmh', 'carhp', 'carhpv', 'carfuel', 'carfuelv', 'carsirenrow', 'carsiren', 'tvttl']) els[id] = $(id);
     vitalNodes = Array.from(els.vitals.querySelectorAll('.vrow'), row => ({ row, key: row.dataset.k, bar: row.querySelector('i'), value: row.querySelector('b') }));
     els.status = $('status'); els.progressBar = els.progress.querySelector('i');
     els.eqcol = $('eqcol');
@@ -904,18 +904,28 @@
   // ------------------------------------------------------------------ per-frame HUD
   const vrows = {};
   // Rozika's panel. Hidden until a dog exists, so the HUD is unchanged for anyone without one,
-  // and hidden again while she is not around (left behind on stay, or otherwise far away): a
-  // status panel for a companion you cannot see is noise. 12 tiles is beyond the heel range of
-  // every tier but inside the 16-tile recall, so in follow mode it practically never hides her.
+  // and the full panel hides again while she is not around (left behind on stay, or otherwise
+  // far away): a status panel for a companion you cannot see is noise. 12 tiles is beyond the
+  // heel range of every tier but inside the 16-tile recall, so in follow mode it practically
+  // never hides her - instead a small chip top-right shows which way she went and how far.
   const DOG_HUD_RANGE = 12;
   let dogSig = '';
   function renderDogHud(S) {
-    const d = S && S.dog, el = els.doghud; if (!el) return;
-    const near = d && S.player && Math.hypot(d.x - S.player.x, d.y - S.player.y) <= DOG_HUD_RANGE;
-    if (!near) {
+    const d = S && S.dog, el = els.doghud, far = els.dogfar; if (!el) return;
+    const p = S && S.player;
+    const dist = d && p ? Math.hypot(d.x - p.x, d.y - p.y) : Infinity;
+    if (!d || dist > DOG_HUD_RANGE) {
       if (!el.classList.contains('hidden')) { el.classList.add('hidden'); dogSig = ''; }
+      if (d && p && far && els.dogarrow && els.dogdist) {
+        far.classList.remove('hidden');
+        const dx = d.x - p.x, dy = d.y - p.y;
+        const deg = Math.atan2((dx + dy) * 0.5, dx - dy) * 180 / Math.PI;
+        els.dogarrow.style.transform = 'rotate(' + deg.toFixed(0) + 'deg)';
+        els.dogdist.textContent = 'Rozika · ' + Math.round(dist) + ' m';
+      } else if (far) far.classList.add('hidden');
       return;
     }
+    if (far) far.classList.add('hidden');
     el.classList.remove('hidden');
     const bond = Math.round(d.bond || 0);
     const tName = DSZ.Dog.tierName(bond);
