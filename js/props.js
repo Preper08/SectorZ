@@ -854,46 +854,45 @@
   };
   B3[O.BED] = (o) => { if (o.prison) return prisonCot(); const m = FAB[o.v % FAB.length]; const f = B(-0.5, -0.46, 0, 0.5, 0.46, 0.22, [98, 72, 48]); f.push(...B(-0.47, -0.43, 0.22, 0.47, 0.43, 0.38, m), ...B(-0.46, -0.3, 0.38, -0.22, 0.3, 0.46, [226, 224, 216]), ...B(-0.52, -0.46, 0, -0.45, 0.46, 0.72, [86, 62, 40])); f.push(...B(-0.0, -0.43, 0.38, 0.47, 0.43, 0.42, mul(m, 0.85))); return f; };
   B3[O.TABLE] = (o) => { const f = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.38 - 0.04, sy * 0.38 - 0.04, 0, sx * 0.38 + 0.04, sy * 0.38 + 0.04, 0.7, [84, 62, 42])); f.push(...B(-0.46, -0.46, 0.7, 0.46, 0.46, 0.78, PALETTE[o.v & 3], { top: mul(PALETTE[o.v & 3], 1.12) })); return f; };
-  // Operating table: a stainless-steel gurney with a padded green mattress and a small
-  // instrument tray at the head. The patient zombie is placed on the same tile by gen.js.
-  // Operating table: a stainless-steel gurney with a padded green mattress and an instrument
-  // tray at the foot, a surgical lamp arcing over the patient from a floor pole behind the
-  // head, an IV pole with a hanging bag at the foot, and a vital-signs monitor on a stand at
-  // the head showing a flatlining trace. The patient zombie is placed on the same tile by gen.js.
+  // Operating table: ONE object spanning two tiles. A stainless gurney with a padded green
+  // mattress, an instrument tray at the foot, a surgical lamp arcing over the patient from
+  // a floor pole behind the head, an IV pole and a vital-signs monitor. The patient zombie
+  // lies at the centre of the pair (gen.js), and render.js draws this object once from its
+  // anchor tile - exactly like the church altar.
   B3[O.OTABLE] = () => {
     const steel = [150, 156, 162], steelDk = [96, 102, 108], pad = [86, 122, 116], padLt = [112, 150, 142];
     const f = [];
-    // four legs and a crossbar
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.45 - 0.04, sy * 0.38 - 0.035, 0, sx * 0.45 + 0.04, sy * 0.38 + 0.035, 0.72, steelDk));
-    f.push(...B(-0.45, -0.06, 0.18, 0.45, 0.06, 0.24, steelDk));
+    // four legs and a crossbar across the full two-tile span
+    for (const lx of [-0.42, 1.42]) for (const sy of [-1, 1]) f.push(...B(lx - 0.04, sy * 0.38 - 0.035, 0, lx + 0.04, sy * 0.38 + 0.035, 0.72, steelDk));
+    f.push(...B(-0.42, -0.06, 0.18, 1.42, 0.06, 0.24, steelDk));
     // steel frame under the padded top
-    f.push(...B(-0.56, -0.44, 0.72, 0.56, 0.44, 0.8, steel, { top: mul(steel, 1.12) }));
-    // green pad with a thin pillow at the head
-    f.push(...B(-0.54, -0.42, 0.8, 0.54, 0.42, 0.92, pad, { top: padLt }));
-    f.push(...B(0.24, -0.3, 0.92, 0.48, 0.3, 1.0, [196, 200, 192], { top: [220, 224, 216] }));
-    // instrument tray with a few tools on the foot end
-    f.push(...B(-0.54, -0.5, 0.8, -0.18, -0.34, 0.86, steel, { top: mul(steel, 1.15) }));
-    for (let i = 0; i < 3; i++) f.push(...B(-0.48 + i * 0.08, -0.47, 0.86, -0.42 + i * 0.08, -0.38, 0.9, [190, 194, 200]));
-    // surgical lamp: floor pole behind the head, arm reaching over the table, lit head above the patient
-    f.push(...B(0.58, -0.36, 0, 0.65, -0.28, 2.05, steelDk));
-    f.push(...B(0.02, -0.35, 1.98, 0.65, -0.27, 2.06, steel));
-    f.push(...B(0.08, -0.15, 1.7, 0.15, -0.08, 1.98, steelDk));
-    f.push(...B(-0.14, -0.32, 1.6, 0.3, 0.08, 1.7, [188, 194, 200], { top: [222, 228, 232] }));
-    f.push(...B(-0.08, -0.26, 1.53, 0.24, 0.02, 1.6, [255, 244, 205]));
-    // IV pole at the foot: thin stand, hook arm, a pale fluid bag and its tube down to the table
-    f.push(...B(-0.68, 0.3, 0, -0.62, 0.36, 1.78, steelDk));
-    f.push(...B(-0.68, 0.3, 1.7, -0.44, 0.36, 1.76, steel));
-    f.push(...B(-0.55, 0.31, 1.3, -0.47, 0.35, 1.68, [185, 212, 224], { top: [208, 230, 240] }));
-    f.push(...B(-0.525, 0.325, 0.98, -0.505, 0.345, 1.3, [140, 160, 170]));
-    // vital-signs monitor on a stand at the head: dark housing with a flatlining trace on the screen
-    f.push(...B(0.6, 0.34, 0, 0.67, 0.41, 1.12, steelDk));
-    const mon = B(0.4, 0.2, 1.02, 0.8, 0.52, 1.48, [28, 32, 36], { top: [42, 48, 54] });
+    f.push(...B(-0.5, -0.44, 0.72, 1.5, 0.44, 0.8, steel, { top: mul(steel, 1.12) }));
+    // green pad with a thin pillow at the head (east end)
+    f.push(...B(-0.48, -0.42, 0.8, 1.48, 0.42, 0.92, pad, { top: padLt }));
+    f.push(...B(1.04, -0.3, 0.92, 1.44, 0.3, 1.0, [196, 200, 192], { top: [220, 224, 216] }));
+    // instrument tray with a few tools at the foot
+    f.push(...B(-0.48, -0.5, 0.8, -0.1, -0.34, 0.86, steel, { top: mul(steel, 1.15) }));
+    for (let i = 0; i < 3; i++) f.push(...B(-0.44 + i * 0.08, -0.47, 0.86, -0.38 + i * 0.08, -0.38, 0.9, [190, 194, 200]));
+    // surgical lamp: floor pole behind the head, arm reaching over the patient, lit head
+    f.push(...B(1.25, -0.36, 0, 1.33, -0.28, 2.05, steelDk));
+    f.push(...B(0.45, -0.35, 1.98, 1.33, -0.27, 2.06, steel));
+    f.push(...B(0.55, -0.15, 1.7, 0.62, -0.08, 1.98, steelDk));
+    f.push(...B(0.3, -0.32, 1.6, 0.85, 0.08, 1.7, [188, 194, 200], { top: [222, 228, 232] }));
+    f.push(...B(0.4, -0.26, 1.53, 0.75, 0.02, 1.6, [255, 244, 205]));
+    // IV pole at the foot: stand, hook arm, pale fluid bag and its tube to the table
+    f.push(...B(-0.3, 0.3, 0, -0.24, 0.36, 1.78, steelDk));
+    f.push(...B(-0.3, 0.3, 1.7, -0.06, 0.36, 1.76, steel));
+    f.push(...B(-0.2, 0.31, 1.3, -0.12, 0.35, 1.68, [185, 212, 224], { top: [208, 230, 240] }));
+    f.push(...B(-0.185, 0.325, 0.98, -0.165, 0.345, 1.3, [140, 160, 170]));
+    // vital-signs monitor on a stand at the head: flatlining EKG trace
+    f.push(...B(0.35, 0.34, 0, 0.42, 0.41, 1.12, steelDk));
+    const mon = B(0.1, 0.2, 1.02, 0.6, 0.52, 1.48, [28, 32, 36], { top: [42, 48, 54] });
     for (const s2 of mon) if (s2.role === 'py') s2.d = (x, w, h) => {
       x.fillStyle = '#04120a'; x.fillRect(0, 0, w, h);
       x.strokeStyle = '#37e08b'; x.lineWidth = Math.max(1, h * 0.07); x.beginPath();
       const y0 = h * 0.44, seg = w / 6;
       x.moveTo(0, y0);
-      for (let i = 0; i < 6; i++) { x.lineTo(seg * (i + 0.35), y0); x.lineTo(seg * (i + 0.5), y0 - h * 0.24); x.lineTo(seg * (i + 0.65), y0 + h * 0.1); x.lineTo(seg * (i + 1), y0); }
+      for (let k = 0; k < 6; k++) { x.lineTo(seg * (k + 0.35), y0); x.lineTo(seg * (k + 0.5), y0 - h * 0.24); x.lineTo(seg * (k + 0.65), y0 + h * 0.1); x.lineTo(seg * (k + 1), y0); }
       x.stroke();
       x.font = 'bold ' + Math.max(5, Math.round(h * 0.3)) + 'px sans-serif';
       x.fillStyle = '#37e08b'; x.fillText('72', w * 0.05, h * 0.94);

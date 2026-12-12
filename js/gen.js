@@ -216,13 +216,13 @@
     if (kind === 'police') { put(bx + 12, by + 16, O.BARRIER); put(bx + 14, by + 16, O.BARRIER); }
     // an abandoned operating room ends with a patient left lying on the steel table - the
     // hospital's worst: a brutal, heavily injured former patient in torn pajamas
-    if (kind === 'hospital' && b.otable) Gen.zombieSpawns.push([b.otable[0] + 0.5, b.otable[1] + 0.5, 'patientBrut', { lie: true, lf: 5 }]);
+    if (kind === 'hospital' && b.otable) Gen.zombieSpawns.push([b.otable[0] + 1.0, b.otable[1] + 0.5, 'patientBrut', { lie: true, lf: 5 }]);
     if (kind === 'hospital') {
       // ward nurses in pale scrubs, drifting the halls
       for (let i = 0; i < 2; i++) { const p = Bld.randomInterior(b, rng); if (p) addZ(p[0], p[1], 'nurse'); }
       // old blood: a pool at the table, a spatter trail around it, and spots deeper in the wings
       if (b.otable) {
-        const ox = b.otable[0] + 0.5, oy = b.otable[1] + 0.5;
+        const ox = b.otable[0] + 1.0, oy = b.otable[1] + 0.5;
         Gen.decals.push({ type: 'blood', x: ox, y: oy, r: 0.55, a: 0.85 });
         Gen.decals.push({ type: 'blood', x: ox + (rng() - 0.5) * 1.8, y: oy + (rng() - 0.5) * 1.8, r: 0.3, a: 0.65 });
         Gen.decals.push({ type: 'blood', x: ox + (rng() - 0.5) * 3, y: oy + (rng() - 0.5) * 3, r: 0.2, a: 0.5 });
@@ -231,7 +231,7 @@
     }
     if (kind === 'hospital' && b.otable) {
       // the surgical lamp still works: a steady pool of light over the table in the dark theatre
-      W.addLight({ x: b.otable[0] + 0.5, y: b.otable[1] + 0.5, r: 7, col: [255, 240, 214], a: 0.9, kind: 'lamp', flick: 0, seed: rng() * 100, h: 2 });
+      W.addLight({ x: b.otable[0] + 1.0, y: b.otable[1] + 0.5, r: 7, col: [255, 240, 214], a: 0.9, kind: 'lamp', flick: 0, seed: rng() * 100, h: 2 });
     }
     if (kind === 'police') {
       // a crime scene in the cells: pooled blood and a spatter trail where someone went down

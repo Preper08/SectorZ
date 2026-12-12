@@ -1580,7 +1580,21 @@
           // Abandoned operating room: steel table, instrument/medicine cabinets, sink and a
           // stool. gen.js lays a "patient" zombie on the table for the scene.
           const table = put(b, r, rng, O.OTABLE, { loot: 'medical' });
-          if (table) { b.otable = [table.x, table.y]; table.opTable = true; }
+          if (table) {
+            // One gurney spanning two tiles: same object in both tiles, drawn once from
+            // its anchor. Keep the original put() draw above so the world stream is unchanged.
+            const ok = (x, y) => !W.getObj(x, y) && !nearDoor(b, x, y);
+            let ax = null, ay = table.y;
+            if (ok(table.x + 1, table.y)) ax = table.x;
+            else for (let y = r.y0; y <= r.y1 && ax === null; y++) for (let x = r.x0; x <= r.x1 - 1; x++) if (ok(x, y) && ok(x + 1, y)) { ax = x; ay = y; break; }
+            if (ax !== null) {
+              W.setObj(table.x, table.y, null);
+              const gurney = { t: O.OTABLE, f: 0, b: b.id, v: 0, loot: 'medical', spanX: 1, ax: ax, ay: ay, opTable: true };
+              W.setObj(ax, ay, gurney); W.setObj(ax + 1, ay, gurney);
+              gurney.x = ax; gurney.y = ay; // setObj stamped the east tile; keep the anchor as its position
+              b.otable = [ax, ay];
+            } else { b.otable = [table.x, table.y]; table.opTable = true; }
+          }
           put(b, r, rng, O.MEDCAB, { loot: 'medical' });
           put(b, r, rng, O.MEDCAB, { loot: 'medical' });
           put(b, r, rng, O.SINK);
