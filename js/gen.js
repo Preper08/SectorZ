@@ -248,7 +248,7 @@
   function churchBlock(bx, by) {
     fill(bx, by, 26, 26, G.GRASS);
     const b = Bld.make({ x: bx + 6, y: by + 1, w: 14, h: 16, kind: 'church', door: 'S', rng, floor: G.WOOD, name: 'Church', mat: 'stucco', imat: 'int_cream', roof: '#403632', locked: false });
-    fill(bx + 12, by + 17, 2, 9, G.CONCRETE);
+    fill(bx + 11, by + 17, 3, 9, G.CONCRETE); // path ends under the centred south door of the church
     for (let y = by + 19; y < by + 25; y += 2) for (let x = bx + 1; x < bx + 25; x += 2) { if (x >= bx + 10 && x <= bx + 15) continue; if (rng() < 0.8) { put(x, y, O.GRAVE, { v: R(4) }); if (rng() < 0.18) addZ(x + 0.5, y + 0.5, 'walker'); } }
     for (let i = 0; i < 10; i++) { const x = bx + R(26), y = by + 17 + R(9); if (free(x, y)) { if (rng() < 0.6) tree(x, y); else put(x, y, O.BUSH); } }
     for (let i = 0; i < 6; i++) { const p = Bld.randomInterior(b, rng); if (p) addZ(p[0], p[1]); }

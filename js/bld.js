@@ -1271,7 +1271,13 @@
     for (let y = y0; y <= y1; y++) { wall(x0, y, b, b.mat, b.imat, rng); wall(x1, y, b, b.mat, b.imat, rng); }
     // front door
     let dx, dy;
-    if (o.door === 'N' || o.door === 'S') { dx = x0 + 2 + ((rng() * Math.max(1, o.w - 5)) | 0); dy = o.door === 'N' ? y0 : y1; }
+    if (o.door === 'N' || o.door === 'S') {
+      const pick = (rng() * Math.max(1, o.w - 5)) | 0; // draw kept so the world stream stays identical
+      // A church always faces south with its entrance on the centre line: the path, the
+      // central aisle and the altar all share this axis. Other buildings keep the old jitter.
+      dx = o.kind === 'church' ? x0 + ((o.w - 1) >> 1) : x0 + 2 + pick;
+      dy = o.door === 'N' ? y0 : y1;
+    }
     else { dy = y0 + 2 + ((rng() * Math.max(1, o.h - 5)) | 0); dx = o.door === 'W' ? x0 : x1; }
     const locked = o.locked !== undefined ? o.locked : rng() < 0.3;
     W.setObj(dx, dy, { t: o.garage ? O.DOOR : O.DOOR, mat: b.mat, imat: b.imat, v: (rng() * 4) | 0, b: id, open: false, locked, front: true });
@@ -1590,12 +1596,12 @@
     } else if (kind === 'church') {
       const r = rooms[0]; floorRect(r, G.WOOD);
       for (let y = r.y0 + 2; y <= r.y1 - 3; y += 2) for (let x = r.x0 + 1; x <= r.x1 - 1; x++) { if (Math.abs(x - (r.x0 + r.x1) / 2) < 1.5) continue; if (!W.getObj(x, y) && !nearDoor(b, x, y)) W.setObj(x, y, { t: O.BENCH, f: 3, b: b.id, v: 0 }); }
-      // The altar (two tiles) stands at the far end of the nave; pews face it with f:3 (north).
+      // The two-tile altar caps the central aisle; pews face it with f:3 (north).
       // The central aisle
       // stays clear and the pews begin two tiles south of it.
-      const ax = Math.round((r.x0 + r.x1) / 2), ay = r.y0 + 1;
-      if (!W.getObj(ax, ay) && !nearDoor(b, ax, ay)) W.setObj(ax, ay, { t: O.ALTAR, f: 0, b: b.id, v: 0, loot: 'church' });
-      if (!W.getObj(ax + 1, ay) && !nearDoor(b, ax + 1, ay)) W.setObj(ax + 1, ay, { t: O.ALTAR, f: 0, b: b.id, v: 1, loot: 'church' });
+      const a0 = Math.floor((r.x0 + r.x1) / 2), a1 = a0 + 1, ay = r.y0 + 1;
+      if (!W.getObj(a0, ay) && !nearDoor(b, a0, ay)) W.setObj(a0, ay, { t: O.ALTAR, f: 0, b: b.id, v: 0, loot: 'church' });
+      if (!W.getObj(a1, ay) && !nearDoor(b, a1, ay)) W.setObj(a1, ay, { t: O.ALTAR, f: 0, b: b.id, v: 1, loot: 'church' });
     } else {
       for (const r of rooms) { r.type = 'office'; floorRect(r, G.CARPET); put(b, r, rng, O.DESK, { loot: 'office' }); put(b, r, rng, O.LOCKER, { loot: 'locker' }); }
     }
