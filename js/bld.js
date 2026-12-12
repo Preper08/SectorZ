@@ -1592,6 +1592,10 @@
               const gurney = { t: O.OTABLE, f: 0, b: b.id, v: 0, loot: 'medical', spanX: 1, ax: ax, ay: ay, opTable: true };
               W.setObj(ax, ay, gurney); W.setObj(ax + 1, ay, gurney);
               gurney.x = ax; gurney.y = ay; // setObj stamped the east tile; keep the anchor as its position
+              // Replace the stale single-tile entry: repairProps() would otherwise relocate it
+              // later and leave a second, single-tile table behind.
+              const pi = b.props.indexOf(table);
+              if (pi >= 0) b.props[pi] = gurney; else b.props.push(gurney);
               b.otable = [ax, ay];
             } else { b.otable = [table.x, table.y]; table.opTable = true; }
           }

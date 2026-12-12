@@ -397,6 +397,9 @@
       z.vx += (tvx - z.vx) * Math.min(1, dt * 7); z.vy += (tvy - z.vy) * Math.min(1, dt * 7);
       let sp = Math.hypot(z.vx, z.vy);
       if (sp > 0.05) {
+        // Once the patient actually gets up, it stays up - never re-lies in the middle of
+        // the ward after losing the player. The pose code only forces 'dead' legs while idle.
+        z.lie = false;
         // The patient may rest on (or have been placed in) solid furniture like the operating
         // table; resolve any overlap before moving so a waking zombie is never frozen by it.
         const u = W.unstick(z.x, z.y, z.r);
