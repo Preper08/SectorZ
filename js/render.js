@@ -887,17 +887,32 @@
       ctx.fillStyle = pale; ctx.fillRect(fs[0] - 0.7, fs[1] - 0.8, 1.4, 1.4);
       hl(V(TOT * 0.2, -0.9)[0], V(TOT * 0.2, -0.9)[1], V(TOT * 0.85, -0.9)[0], V(TOT * 0.85, -0.9)[1], 0.8);
     } },
+    // Compact SMG. TEST VERSION: magazine, grip and sights use screen-vertical offsets so they
+    // never swing around the receiver when the player turns; adds an ejection port, vent slots
+    // and a pale front post. Gameplay and animation are unchanged.
     smg: { len: 0.42, th: 2.6, grip: 3, draw: W => {
       const { segT, P0, seg, hl, ctx, TOT, col, dark } = W;
-      segT(TOT * -0.16, TOT * 0.8, 0, 0, 3.2, col); // boxy receiver
-      segT(TOT * 0.8, TOT * 1.02, 0, 0, 1.6, dark); // short barrel
-      const m0 = P0(TOT * 0.3, 2.2), m1 = P0(TOT * 0.34, 7.2);
-      seg(m0[0], m0[1], m1[0], m1[1], 2.1, dark); // straight magazine
-      const g0 = P0(TOT * -0.02, 1.5), g1 = P0(TOT * -0.05, 2.9);
-      seg(g0[0], g0[1], g1[0], g1[1], 2.3, dark); // grip, ending inside the fist
+      const pale = '#b9bec4', steel = '#35393e';
+      const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
+      const segV = (t0, t1, n0, n1, w, c) => { const A2 = V(t0, n0), B2 = V(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
+      // boxy receiver with an ejection port and three vent slots above it
+      segT(TOT * -0.16, TOT * 0.8, 0, 0, 3.2, col);
+      segT(TOT * 0.2, TOT * 0.36, -0.9, -0.9, 0.8, '#1c1e21');
+      for (const t of [0.42, 0.52, 0.62]) segV(TOT * t, TOT * t, -1.1, -2.0, 0.6, 'rgba(255,255,255,0.14)');
+      // short barrel in a slightly different steel tone
+      segT(TOT * 0.8, TOT * 1.02, 0, 0, 1.6, steel);
+      // magazine and grip always hang below the receiver
+      segV(TOT * 0.3, TOT * 0.34, 2.2, 7.2, 2.1, dark);
+      const fp0 = V(TOT * 0.28, 7.2), fp1 = V(TOT * 0.36, 7.2);
+      seg(fp0[0], fp0[1], fp1[0], fp1[1], 2.4, '#141518'); // magazine floorplate
+      segV(TOT * -0.02, TOT * -0.05, 1.5, 2.9, 2.3, dark);
       segT(TOT * -0.34, TOT * -0.16, 0, 0, 1.8, dark); // stock stub
-      ctx.fillStyle = dark; ctx.fillRect(P0(TOT * 0.6, -2)[0] - 1, P0(TOT * 0.6, -2)[1] - 1, 2, 2); // sight
-      hl(P0(TOT * 0, -0.9)[0], P0(TOT * 0, -0.9)[1], P0(TOT * 0.75, -0.9)[0], P0(TOT * 0.75, -0.9)[1], 0.9);
+      // rear notch and a small pale front post above the receiver
+      const rs = V(TOT * 0.6, -2);
+      ctx.fillStyle = dark; ctx.fillRect(rs[0] - 1, rs[1] - 1, 2, 2);
+      const fs = V(TOT * 0.92, -1.8);
+      ctx.fillStyle = pale; ctx.fillRect(fs[0] - 0.7, fs[1] - 0.8, 1.4, 1.4);
+      hl(V(TOT * 0, -0.9)[0], V(TOT * 0, -0.9)[1], V(TOT * 0.75, -0.9)[0], V(TOT * 0.75, -0.9)[1], 0.9);
     } },
     // Compact pump shotgun: one short dark receiver/barrel line, a plain wooden stock and a
     // simple ribbed forend. No bead, no receiver band, no highlight - the silhouette should read
