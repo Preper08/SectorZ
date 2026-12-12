@@ -884,9 +884,14 @@
     f.push(...B(-0.3, 0.3, 1.7, -0.06, 0.36, 1.76, steel));
     f.push(...B(-0.2, 0.31, 1.3, -0.12, 0.35, 1.68, [185, 212, 224], { top: [208, 230, 240] }));
     f.push(...B(-0.185, 0.325, 0.98, -0.165, 0.345, 1.3, [140, 160, 170]));
-    // vital-signs monitor on a stand at the head: flatlining EKG trace
-    f.push(...B(0.35, 0.34, 0, 0.42, 0.41, 1.12, steelDk));
-    const mon = B(0.1, 0.2, 1.02, 0.6, 0.52, 1.48, [28, 32, 36], { top: [42, 48, 54] });
+    // vital-signs monitor on a wheeled cart BEHIND the gurney (north side), clear of the
+    // patient: rolling base, pole, a lead running to the table, and the EKG screen above
+    // the mattress so it reads as stand-alone theatre equipment, not something on the bed.
+    f.push(...B(0.12, -0.78, 0.06, 0.78, -0.52, 0.14, steelDk));
+    for (const wx of [0.16, 0.7]) for (const wy of [-0.75, -0.55]) f.push(...B(wx - 0.04, wy - 0.02, 0, wx + 0.04, wy + 0.02, 0.08, [30, 32, 34]));
+    f.push(...B(0.42, -0.7, 0.14, 0.5, -0.62, 1.1, steelDk));
+    f.push(...B(0.45, -0.58, 0.94, 0.5, -0.2, 0.99, [36, 44, 40])); // lead to the table edge
+    const mon = B(0.1, -0.92, 1.04, 0.78, -0.52, 1.5, [28, 32, 36], { top: [42, 48, 54] });
     for (const s2 of mon) if (s2.role === 'py') s2.d = (x, w, h) => {
       x.fillStyle = '#04120a'; x.fillRect(0, 0, w, h);
       x.strokeStyle = '#37e08b'; x.lineWidth = Math.max(1, h * 0.07); x.beginPath();
