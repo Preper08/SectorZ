@@ -1589,11 +1589,13 @@
       put(b, r, rng, O.WORKBENCH, { loot: 'tools' }); put(b, r, rng, O.GENERATOR);
     } else if (kind === 'church') {
       const r = rooms[0]; floorRect(r, G.WOOD);
-      for (let y = r.y0 + 2; y <= r.y1 - 3; y += 2) for (let x = r.x0 + 1; x <= r.x1 - 1; x++) { if (Math.abs(x - (r.x0 + r.x1) / 2) < 1.5) continue; if (!W.getObj(x, y) && !nearDoor(b, x, y)) W.setObj(x, y, { t: O.BENCH, f: 1, b: b.id, v: 0 }); }
-      // The altar stands at the far end of the nave, facing the doors; the central aisle
+      for (let y = r.y0 + 2; y <= r.y1 - 3; y += 2) for (let x = r.x0 + 1; x <= r.x1 - 1; x++) { if (Math.abs(x - (r.x0 + r.x1) / 2) < 1.5) continue; if (!W.getObj(x, y) && !nearDoor(b, x, y)) W.setObj(x, y, { t: O.BENCH, f: 3, b: b.id, v: 0 }); }
+      // The altar (two tiles) stands at the far end of the nave; pews face it with f:3 (north).
+      // The central aisle
       // stays clear and the pews begin two tiles south of it.
       const ax = Math.round((r.x0 + r.x1) / 2), ay = r.y0 + 1;
       if (!W.getObj(ax, ay) && !nearDoor(b, ax, ay)) W.setObj(ax, ay, { t: O.ALTAR, f: 0, b: b.id, v: 0, loot: 'church' });
+      if (!W.getObj(ax + 1, ay) && !nearDoor(b, ax + 1, ay)) W.setObj(ax + 1, ay, { t: O.ALTAR, f: 0, b: b.id, v: 1, loot: 'church' });
     } else {
       for (const r of rooms) { r.type = 'office'; floorRect(r, G.CARPET); put(b, r, rng, O.DESK, { loot: 'office' }); put(b, r, rng, O.LOCKER, { loot: 'locker' }); }
     }
