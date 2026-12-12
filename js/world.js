@@ -10,7 +10,7 @@
     COUNTER: 23, DUMPSTER: 24, STREETLAMP: 25, TRAFFIC: 26, BARREL: 27, LOCKER: 28, DESK: 29, MEDCAB: 30, BENCH: 31,
     GENERATOR: 32, SIGN: 33, HYDRANT: 34, MAILBOX: 35, BARRIER: 36, TV: 37, SINK: 38, BOOKSHELF: 39, WORKBENCH: 40, COMPUTERDESK: 41,
     TRASHCAN: 42, PILLAR: 43, CHECKOUT: 44, PALLET: 45, CONTAINER: 46, GRAVE: 47, TENT: 48, WRECKFIRE: 49,
-    BWALL_W: 50, BWALL_M: 51, BDOOR: 52, BWINDOW: 53, BSTORAGE: 54, BWORKBENCH: 55, BFIRE: 56, BBED: 57, BLAMP: 58, BFENCE: 59, BGATE: 60, BBARR: 61, BRAIN: 62, BFURNACE: 63, SCREEN: 64, SHOWER: 65, OTABLE: 66
+    BWALL_W: 50, BWALL_M: 51, BDOOR: 52, BWINDOW: 53, BSTORAGE: 54, BWORKBENCH: 55, BFIRE: 56, BBED: 57, BLAMP: 58, BFENCE: 59, BGATE: 60, BBARR: 61, BRAIN: 62, BFURNACE: 63, SCREEN: 64, SHOWER: 65, OTABLE: 66, ALTAR: 67
   };
 
   // solid: blocks movement, opaque: blocks sight, h: visual height px, cont: container size [w,h] + loot table
@@ -35,6 +35,7 @@
   def(O.BED, 'Bed', { solid: true, h: 24, cont: { w: 5, h: 3, loot: 'bedroom', name: 'Under the bed' }, bed: true });
   def(O.TABLE, 'Table', { h: 26 });
   def(O.OTABLE, 'Operating Table', { h: 30, cont: { w: 5, h: 3, loot: 'medical', name: 'Instrument tray' } });
+  def(O.ALTAR, 'Altar', { h: 52, cont: { w: 4, h: 3, loot: 'church', name: 'Altar' } });
   def(O.CHAIR, 'Chair', { solid: false, h: 22 });
   def(O.COUCH, 'Couch', { h: 26, cont: { w: 4, h: 3, loot: 'living', name: 'Couch' } });
   def(O.WARDROBE, 'Wardrobe', { h: 66, cont: { w: 6, h: 4, loot: 'clothes', name: 'Wardrobe' } });

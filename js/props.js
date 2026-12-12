@@ -902,6 +902,31 @@
     f.push(...mon);
     return f;
   };
+  // Church altar: a stepped stone plinth with a pale marble slab, a brass cross, an open
+  // missal and a pair of lit candle sticks. Searchable as a small church loot container.
+  B3[O.ALTAR] = () => {
+    const stone = [150, 148, 138], stoneDk = [112, 110, 104], marble = [206, 204, 192], gold = [196, 160, 70];
+    const f = [];
+    // two steps and the plinth
+    f.push(...B(-0.48, -0.38, 0, 0.48, 0.38, 0.14, stoneDk, { top: stone }));
+    f.push(...B(-0.4, -0.3, 0.14, 0.4, 0.3, 0.48, stone, { top: [172, 170, 160] }));
+    // marble table slab with a moulded edge
+    f.push(...B(-0.46, -0.36, 0.48, 0.46, 0.36, 0.62, marble, { top: [226, 224, 214] }));
+    f.push(...B(-0.44, -0.34, 0.62, 0.44, 0.34, 0.66, [232, 230, 220]));
+    // brass cross standing at the back of the slab
+    f.push(...B(-0.035, -0.12, 0.66, 0.035, -0.05, 1.08, gold));
+    f.push(...B(-0.16, -0.12, 0.84, 0.16, -0.05, 0.91, gold));
+    // an open missal on the slab
+    f.push(...B(-0.2, 0.06, 0.66, 0.02, 0.24, 0.7, [236, 232, 216], { top: [248, 246, 234] }));
+    f.push(...B(0.02, 0.06, 0.66, 0.24, 0.24, 0.7, [228, 224, 208], { top: [242, 238, 224] }));
+    // two candle sticks with warm flames
+    for (const cx of [-0.3, 0.3]) {
+      f.push(...B(cx - 0.035, -0.24, 0.66, cx + 0.035, -0.17, 0.71, gold));
+      f.push(...B(cx - 0.018, -0.225, 0.71, cx + 0.018, -0.185, 0.86, [238, 234, 214]));
+      f.push(...B(cx - 0.018, -0.225, 0.86, cx + 0.018, -0.185, 0.94, [255, 214, 130]));
+    }
+    return f;
+  };
   B3[O.CHAIR] = () => { const f = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.15 - 0.025, sy * 0.15 - 0.025, 0, sx * 0.15 + 0.025, sy * 0.15 + 0.025, 0.4, [80, 58, 40])); f.push(...B(-0.19, -0.19, 0.4, 0.19, 0.19, 0.45, [120, 90, 60]), ...B(-0.19, -0.19, 0.45, -0.15, 0.19, 0.9, [110, 82, 56])); return f; };
   B3[O.COUCH] = (o) => { const m = FAB[o.v % FAB.length]; const f = B(-0.4, -0.5, 0, 0.4, 0.5, 0.38, m); f.push(...B(-0.4, -0.5, 0.38, -0.2, 0.5, 0.82, mul(m, 0.9)), ...B(-0.4, -0.5, 0.3, 0.4, -0.36, 0.58, mul(m, 0.8)), ...B(-0.4, 0.36, 0.3, 0.4, 0.5, 0.58, mul(m, 0.8))); for (const s of f) if (s.role === 'top') s.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(w / 2, 0, 1.5, h); grime(x, w, h, 0.2); }; return f; };
   B3[O.WARDROBE] = () => { const f = B(-0.25, -0.46, 0, 0.25, 0.46, 1.7, [112, 80, 52]); for (const s of f) if (s.role === 'px') s.d = doors2; return f; };
