@@ -928,11 +928,17 @@
     } },
     // Classic bolt-action hunting rifle: one continuous wooden stock and receiver, a dark bolt
     // handle, moderate barrel and plain iron sights. No scope or tactical furniture.
+    // Classic bolt-action hunting rifle. TEST VERSION: world-down offsets keep the fore-end
+    // and sights on the correct side of the barrel at every angle, plus checkering, a rubber
+    // butt pad and distinct steel tones. Gameplay and aim animation are unchanged.
     rifle: { len: 0.56, th: 3, grip: 3, draw: W => {
       const { segT, P0, seg, hl, ctx, TOT, dark, wood } = W;
       const steel = '#2b2e31', pale = '#b9bec4';
-      // Butt and wrist: a simple tapered wooden shape rather than one uniform thick line.
-      // Butt, wrist and pistol grip are one continuous wooden shape, as on a real hunting rifle.
+      // Screen-vertical offsets: world-down always projects straight down, so under-barrel
+      // and sight parts never swing to the side when the weapon axis turns vertical (~45 deg).
+      const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
+      const segV = (t0, t1, n0, n1, w, c) => { const A2 = V(t0, n0), B2 = V(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
+      // one continuous wooden stock from butt to wrist
       const stock = [
         P0(TOT * -0.34, -2), P0(TOT * -0.26, -2.1), P0(TOT * -0.12, -1.05),
         P0(TOT * -0.04, -1.1), P0(TOT * -0.04, 0.65), P0(TOT * -0.1, 2.9),
@@ -942,22 +948,31 @@
       for (let i = 1; i < stock.length; i++) ctx.lineTo(stock[i][0], stock[i][1]);
       ctx.closePath(); ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1; ctx.stroke();
-      segT(TOT * -0.35, TOT * -0.33, -1.6, 1.6, 1.3, '#3a2a1c'); // butt plate flush with the stock end
-      // Wooden receiver continues the stock; only the bolt handle is dark metal.
-      segT(TOT * -0.06, TOT * 0.24, 0, 0, 2.8, wood); // wooden receiver, continuous with the stock
-      const bolt0 = P0(TOT * 0.1, 1.5), bolt1 = P0(TOT * 0.12, 3);
-      seg(bolt0[0], bolt0[1], bolt1[0], bolt1[1], 0.8, steel); // slimmer bolt handle stalk
-      ctx.fillStyle = steel; ctx.beginPath(); ctx.arc(bolt1[0], bolt1[1], 0.75, 0, 7); ctx.fill(); // knob
-      // Fore-end under the barrel, where the support hand sits.
-      segT(TOT * 0.24, TOT * 0.64, 1.2, 1.2, 2, wood);
-      segT(TOT * 0.24, TOT * 0.9, 0, 0, 1.4, dark); // shorter, slimmer barrel
-      // Simple iron sights: a rear notch and a front post with a bead, both rising from the barrel.
-      segT(TOT * 0.22, TOT * 0.22, -0.5, -2.2, 1, steel); // rear post
-      segT(TOT * 0.19, TOT * 0.25, -2.2, -2.2, 0.8, steel); // rear notch bar
-      segT(TOT * 0.86, TOT * 0.86, -0.5, -2.2, 1, steel); // front post
-      const bead = P0(TOT * 0.86, -2.3);
+      // rubber butt pad and a subtle comb highlight
+      segT(TOT * -0.35, TOT * -0.33, -1.6, 1.6, 1.6, '#18181a');
+      const c0 = P0(TOT * -0.3, -1.9), c1 = P0(TOT * -0.12, -0.95);
+      seg(c0[0], c0[1], c1[0], c1[1], 0.8, 'rgba(220,180,120,0.3)');
+      // three short checkering lines at the wrist
+      for (const t of [-0.2, -0.17, -0.14]) {
+        const a2 = P0(TOT * t, -0.8), b2 = P0(TOT * (t + 0.012), 1.6);
+        seg(a2[0], a2[1], b2[0], b2[1], 0.6, 'rgba(50,32,18,0.55)');
+      }
+      // wooden receiver continuous with the stock, dark bolt handle below it
+      segT(TOT * -0.06, TOT * 0.24, 0, 0, 2.8, wood);
+      const bolt0 = V(TOT * 0.1, 1.5), bolt1 = V(TOT * 0.12, 3);
+      seg(bolt0[0], bolt0[1], bolt1[0], bolt1[1], 0.8, steel);
+      ctx.fillStyle = steel; ctx.beginPath(); ctx.arc(bolt1[0], bolt1[1], 0.75, 0, 7); ctx.fill();
+      // fore-end and barrel: the fore-end sits below the barrel at every heading
+      segV(TOT * 0.24, TOT * 0.64, 1.2, 1.2, 2, wood);
+      for (const t of [0.32, 0.42, 0.52]) segV(TOT * t, TOT * t, 0.6, 1.8, 0.6, '#4a3220');
+      segT(TOT * 0.24, TOT * 0.9, 0, 0, 1.4, steel);
+      // iron sights: rear notch and front post + pale bead, both above the barrel
+      segV(TOT * 0.22, TOT * 0.22, -0.5, -2.2, 1, steel);
+      segV(TOT * 0.19, TOT * 0.25, -2.2, -2.2, 0.8, steel);
+      segV(TOT * 0.86, TOT * 0.86, -0.5, -2.2, 1, steel);
+      const bead = V(TOT * 0.86, -2.3);
       ctx.fillStyle = pale; ctx.beginPath(); ctx.arc(bead[0], bead[1], 0.6, 0, 7); ctx.fill();
-      hl(P0(TOT * 0.28, -0.7)[0], P0(TOT * 0.28, -0.7)[1], P0(TOT * 0.82, -0.7)[0], P0(TOT * 0.82, -0.7)[1], 0.6);
+      hl(V(TOT * 0.28, -0.7)[0], V(TOT * 0.28, -0.7)[1], V(TOT * 0.82, -0.7)[0], V(TOT * 0.82, -0.7)[1], 0.6);
     } },
     // Modern assault rifle: collapsible stock, flat-top rail, vented handguard, muzzle brake,
     // curved magazine, pistol grip and a small reflex sight. Drawn in weapon space like the
