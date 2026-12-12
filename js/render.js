@@ -861,14 +861,31 @@
   // entries receive (W) = { segT, P0, seg, hl, ctx, TOT, th, col, dark, wood, tipx, tipy, p, it }
   const WEAPON_FIGS = {
     // guns -----------------------------------------------------------------
+    // Compact semi-auto pistol. TEST VERSION: grip and sights use screen-vertical offsets so
+    // they stay below/above the slide at every heading, with an ejection port, serrations and
+    // a pale front post. Gameplay and aim animation are unchanged.
     pistol: { len: 0.2, th: 2.6, grip: 3, draw: W => {
       const { segT, P0, seg, hl, ctx, TOT, col, dark } = W;
-      segT(TOT * 0.1, TOT * 0.92, -0.8, -0.8, 2.9, col); // slide
-      segT(TOT * 0.92, TOT * 1.02, -0.8, -0.8, 1.6, dark); // muzzle
-      const g0 = P0(TOT * 0.12, 0.8), g1 = P0(TOT * 0.02, 5.2);
-      seg(g0[0], g0[1], g1[0], g1[1], 2.6, dark); // grip
-      ctx.fillStyle = dark; ctx.fillRect(P0(TOT * 0.55, -1.9)[0] - 0.9, P0(TOT * 0.55, -1.9)[1] - 1, 1.8, 1.8); // rear sight
-      hl(P0(TOT * 0.2, -0.9)[0], P0(TOT * 0.2, -0.9)[1], P0(TOT * 0.85, -0.9)[0], P0(TOT * 0.85, -0.9)[1], 0.8);
+      const pale = '#b9bec4';
+      const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
+      const segV = (t0, t1, n0, n1, w, c) => { const A2 = V(t0, n0), B2 = V(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
+      // slide and a slightly darker muzzle face
+      segT(TOT * 0.1, TOT * 0.92, -0.8, -0.8, 2.9, col);
+      segT(TOT * 0.92, TOT * 1.02, -0.8, -0.8, 1.6, '#24272b');
+      // ejection port and three rear slide serrations, all above the slide
+      segT(TOT * 0.3, TOT * 0.43, -0.8, -0.8, 0.8, '#1c1e21');
+      for (const t of [0.14, 0.18, 0.22]) segV(TOT * t, TOT * t, -0.9, -2.0, 0.6, 'rgba(255,255,255,0.16)');
+      // grip always hangs below the slide, regardless of angle
+      const g0 = V(TOT * 0.12, 0.8), g1 = V(TOT * 0.02, 5.2);
+      seg(g0[0], g0[1], g1[0], g1[1], 2.6, dark);
+      const t0 = V(TOT * 0.06, 1.6), t1 = V(TOT * 0.08, 3.2);
+      seg(t0[0], t0[1], t1[0], t1[1], 0.6, 'rgba(255,255,255,0.12)');
+      // rear notch and a pale front post above the slide
+      const rs = V(TOT * 0.55, -1.9);
+      ctx.fillStyle = dark; ctx.fillRect(rs[0] - 0.9, rs[1] - 1, 1.8, 1.8);
+      const fs = V(TOT * 0.94, -1.7);
+      ctx.fillStyle = pale; ctx.fillRect(fs[0] - 0.7, fs[1] - 0.8, 1.4, 1.4);
+      hl(V(TOT * 0.2, -0.9)[0], V(TOT * 0.2, -0.9)[1], V(TOT * 0.85, -0.9)[0], V(TOT * 0.85, -0.9)[1], 0.8);
     } },
     smg: { len: 0.42, th: 2.6, grip: 3, draw: W => {
       const { segT, P0, seg, hl, ctx, TOT, col, dark } = W;
