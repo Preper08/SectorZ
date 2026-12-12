@@ -113,7 +113,19 @@
     // be painted over the hood (the earlier flat-top boxes had a hidden face that sometimes
     // appeared on the hood at certain headings).
     const wy = Wd + 0.02 * S, ww = 0.13 * S, wl = 0.3 * S, wz = (state === 'wreck' ? 0.28 : 0.3) * S, wb = K.wb;
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    // Only SOME of the undrivable wrecks have lost wheels - about half, and those lose
+    // one or two. The choice is derived from kind+colour so a given car keeps the same
+    // missing wheels at every heading and in every sprite cache entry.
+    const missing = wr && ((seed >>> 3) & 3) >= 2 ? (((seed >>> 6) & 1) ? 1 : 2) : 0;
+    const gone = new Set();
+    if (missing) {
+      const order = [0, 1, 2, 3];
+      for (let k = 3; k > 0; k--) { const j = (seed + k * 7919) % (k + 1); const t = order[k]; order[k] = order[j]; order[j] = t; }
+      for (let k = 0; k < missing; k++) gone.add(order[k]);
+    }
+    for (let wi = 0; wi < 4; wi++) {
+      if (gone.has(wi)) continue;
+      const sx = (wi & 2) ? 1 : -1, sy = (wi & 1) ? 1 : -1;
       const flat = wr && ((sx + sy + seed) & 1);
       const cy = sy > 0 ? wy - ww / 2 : -wy + ww / 2;
       const wf = wheelGeom(sx * wb, cy, 0, wz / 2, ww, 8, [16, 16, 18], flat);
