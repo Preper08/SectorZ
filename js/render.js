@@ -1187,7 +1187,14 @@
     // point. Shift the whole weapon so the grip centre actually sits in the hand instead of
     // floating beside it - the offset is part of the weapon definition, not a global guess.
     const gripN = wf && wf.grip !== undefined ? wf.grip : (it.type === 'gun' ? 3 : 0);
-    const ox = hx - nx * gripN, oy = hy - ny * gripN;
+    // Reload animation: dip the weapon slightly and track progress for the dropping magazine.
+    let reloadT = -1;
+    if (it.type === 'gun' && p.reload > 0 && p.reloadItem === it) {
+      const total = (DSZ.ITEMS[it.id] && DSZ.ITEMS[it.id].reload) || 1;
+      reloadT = 1 - p.reload / total;
+    }
+    let ox = hx - nx * gripN, oy = hy - ny * gripN;
+    if (reloadT >= 0) oy += Math.sin(Math.min(1, Math.max(0, reloadT)) * Math.PI) * 6;
     const tipx = ox + (dx - dy) * 32, tipy = oy + (dx + dy) * 16 - dz * ZU;
     const bx = ox - (dx - dy) * 32 * 0.18, by = oy - (dx + dy) * 16 * 0.18 + dz * ZU * 0.18;
     // point at distance t (px) along the axis from the hand, offset n px to the side
@@ -1213,6 +1220,14 @@
         ctx.beginPath(); ctx.moveTo(f0[0], f0[1]); ctx.lineTo(f1[0], f1[1]); ctx.stroke();
         ctx.strokeStyle = c; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.moveTo(f0[0], f0[1]); ctx.lineTo(f1[0], f1[1]); ctx.stroke();
+      }
+      // A spent magazine drops out of the receiver during the first half of the reload.
+      if (reloadT >= 0 && reloadT < 0.6) {
+        const k = reloadT / 0.6, mag = V(TOT * 0.16, 4 + k * 13);
+        ctx.save(); ctx.globalAlpha = 1 - k * 0.8;
+        ctx.fillStyle = '#1e2024'; ctx.fillRect(mag[0] - 2.2, mag[1] - 3.5, 4.4, 7);
+        ctx.fillStyle = '#b8903a'; ctx.fillRect(mag[0] - 2.2, mag[1] - 3.5, 4.4, 1.4);
+        ctx.restore();
       }
       if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood, px, py, nx, ny, fx, fy, tipx, tipy, p, it });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); } // unknown gun fallback
