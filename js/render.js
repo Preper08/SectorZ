@@ -885,23 +885,46 @@
     // Compact pump shotgun: one short dark receiver/barrel line, a plain wooden stock and a
     // simple ribbed forend. No bead, no receiver band, no highlight - the silhouette should read
     // at 1x. Gameplay stats and animations are untouched.
+    // Compact pump shotgun. TEST VERSION: a longer grooved forend, a brass bead at the
+    // muzzle, a rubber butt pad, an ejection-port glint and two steel tones keep the
+    // 1x silhouette readable while making it look like a real pump-action.
     shotgun: { len: 0.42, th: 3, grip: 0, draw: W => {
       const { segT, P0, seg, ctx, TOT, dark, wood, ny } = W;
       const down = ny < 0 ? -1 : 1, pn = 1.8 * down; // under-barrel side stays down while turning
-      // plain tapered stock
+      // World-down always projects straight down on screen. The perpendicular (nx,ny) used by
+      // P0 becomes horizontal when the weapon axis is vertical on screen (~45 deg heading),
+      // which threw the pump to the side instead of under the barrel. Under-barrel parts use
+      // an explicit screen-vertical offset so they stay below it at EVERY angle.
+      const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
+      const segV = (t0, t1, n0, n1, w, c) => { const A2 = V(t0, n0), B2 = V(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
+      // tapered wooden stock
       const s0 = P0(TOT * -0.44, -2.6), s1 = P0(TOT * -0.12, -1.6);
       const s2 = P0(TOT * -0.12, 1.6), s3 = P0(TOT * -0.44, 2.6);
       ctx.fillStyle = wood; ctx.beginPath(); ctx.moveTo(s0[0], s0[1]);
       for (const q of [s1, s2, s3]) ctx.lineTo(q[0], q[1]);
       ctx.closePath(); ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1; ctx.stroke();
-      segT(TOT * -0.14, TOT * 0.18, 0, 0, 3.4, dark); // receiver / trigger hand
+      // rubber butt pad and a soft wood highlight along the comb
+      const bp0 = P0(TOT * -0.45, -2.7), bp1 = P0(TOT * -0.45, 2.7);
+      seg(bp0[0], bp0[1], bp1[0], bp1[1], 2.2, '#18181a');
+      const c0 = P0(TOT * -0.4, -2.15), c1 = P0(TOT * -0.14, -1.3);
+      seg(c0[0], c0[1], c1[0], c1[1], 0.9, 'rgba(220,180,120,0.35)');
+      // receiver with a small ejection-port glint
+      segT(TOT * -0.14, TOT * 0.18, 0, 0, 3.4, dark);
+      segT(TOT * 0.02, TOT * 0.13, -1.1, -1.1, 1, '#757a82');
       const g0 = P0(TOT * -0.06, 1), g1 = P0(TOT * -0.08, 2.2);
-      seg(g0[0], g0[1], g1[0], g1[1], 1.6, dark); // short grip behind the receiver, clear of the pump hand
-      segT(TOT * 0.18, TOT * 0.82, 0, 0, 1.9, dark); // short barrel
-      segT(TOT * 0.12, TOT * 0.68, pn, pn, 1.4, dark); // magazine tube
-      segT(TOT * 0.14, TOT * 0.3, pn, pn, 3, wood); // forend right behind the receiver, under the hand
-      for (const t of [0.18, 0.26]) segT(TOT * t, TOT * t, pn - 1.2, pn + 1.2, 1, '#3a2a1c'); // two ribs
+      seg(g0[0], g0[1], g1[0], g1[1], 1.6, dark);
+      // barrel and magazine in two slightly different steel tones
+      segT(TOT * 0.18, TOT * 0.82, 0, 0, 1.9, '#2f3236');
+      segV(TOT * 0.12, TOT * 0.68, pn, pn, 1.4, '#3a3e44');
+      // brass glint at the magazine mouth
+      segV(TOT * 0.65, TOT * 0.69, pn, pn, 1.6, '#b8903a');
+      // long pump forend with five deep grooves
+      segV(TOT * 0.14, TOT * 0.52, pn, pn, 3.2, wood);
+      for (const t of [0.18, 0.26, 0.34, 0.42, 0.5]) segV(TOT * t, TOT * t, pn - 1.4, pn + 1.4, 1, '#3a2a1c');
+      // brass bead front sight just behind the muzzle
+      const bead = V(TOT * 0.78, -pn * 0.9);
+      ctx.fillStyle = '#e8c66a'; ctx.beginPath(); ctx.arc(bead[0], bead[1], 0.8, 0, 7); ctx.fill();
     } },
     // Classic bolt-action hunting rifle: one continuous wooden stock and receiver, a dark bolt
     // handle, moderate barrel and plain iron sights. No scope or tactical furniture.
