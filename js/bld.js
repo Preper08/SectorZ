@@ -1282,6 +1282,16 @@
     const locked = o.locked !== undefined ? o.locked : rng() < 0.3;
     W.setObj(dx, dy, { t: o.garage ? O.DOOR : O.DOOR, mat: b.mat, imat: b.imat, v: (rng() * 4) | 0, b: id, open: false, locked, front: true });
     b.doors.push([dx, dy]); b.frontDoor = [dx, dy];
+    if (o.kind === 'gasstore') {
+      // A gas station is a drive-through: one more door on each side wall, on the same
+      // row so the existing side windows (which skip tiles next to doors) are preserved.
+      const sy = y0 + 2;
+      for (const sx of [x0, x1]) {
+        W.setObj(sx, sy, { t: O.DOOR, mat: b.mat, imat: b.imat, v: 3, b: id, open: false, locked: false, side: sx === x0 ? 'W' : 'E' });
+        b.doors.push([sx, sy]);
+      }
+    }
+
     const inner = { x0: x0 + 1, y0: y0 + 1, x1: x1 - 1, y1: y1 - 1 };
 
     // layout
@@ -1308,7 +1318,15 @@
         rooms.push({ x0: inner.x0, y0: inner.y0, x1: inner.x1, y1: s - 1 });
         rooms.push({ x0: inner.x0, y0: s + 1, x1: inner.x1, y1: inner.y1 });
       }
-    } else if (kind === 'shop' || kind === 'super' || kind === 'diner' || kind === 'gasstore') {
+    } else if (kind === 'gasstore') {
+      // One open sales floor: no partition wall, no back room. Keep exactly the same
+      // rng() draws as the shop layout (one variant per wall tile + the interior door
+      // position) so the rest of the generated world does not shift.
+      inner.type = 'sales';
+      rooms = [inner]; b.sales = inner; b.back = null;
+      for (let x = inner.x0; x <= inner.x1; x++) rng();
+      rng();
+    } else if (kind === 'shop' || kind === 'super' || kind === 'diner') {
       // sales floor + back room
       const depthDir = o.door;
       let sales, back;
@@ -1496,8 +1514,8 @@
         if (!placed) for (const r of prefOrder) { if (putFree(b, r, rng, w[0], w[1])) break; }
       }
       } else if (kind === 'shop' || kind === 'super' || kind === 'diner' || kind === 'gasstore') {
-      const s = b.sales, bk = b.back, st = b.shop || 'general';
-      floorRect(s, kind === 'diner' ? G.LINO : G.TILE); floorRect(bk, G.CONC_IN);
+      const s = b.sales, bk = b.back, st = b.shop || 'general'; // gas stations have no back room
+      floorRect(s, kind === 'diner' ? G.LINO : G.TILE); if (bk) floorRect(bk, G.CONC_IN);
       const loot = ({ grocery: 'grocery', pharmacy: 'pharmacy', hardware: 'hardware', clothing: 'clothing', guns: 'guns', general: 'store', diner: 'kitchen', gas: 'gas', electronics: 'electronics' })[st] || 'store';
       if (kind === 'diner') {
         put(b, s, rng, O.COUNTER, { loot: 'kitchen' }); put(b, s, rng, O.FRIDGE, { loot: 'fridge' }); put(b, s, rng, O.KCAB, { loot: 'kitchen' });
@@ -1520,7 +1538,7 @@
         if (!W.getObj(cx, cy)) { const c = { t: O.CHECKOUT, f: 1, b: b.id, v: 0, loot: 'register' }; W.setObj(cx, cy, c); b.props.push(c); }
       }
        // back room
-      put(b, bk, rng, O.LOCKER, { loot: 'locker' }); if (rng() < 0.5) put(b, bk, rng, O.DESK, { loot: 'office' });
+      if (bk) { put(b, bk, rng, O.LOCKER, { loot: 'locker' }); if (rng() < 0.5) put(b, bk, rng, O.DESK, { loot: 'office' }); }
     } else if (kind === 'police') {
       rooms.forEach(r => r.area = (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1));
       const sorted = rooms.slice().sort((a, c) => c.area - a.area);
