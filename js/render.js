@@ -1039,29 +1039,29 @@
     } },
     // melee ----------------------------------------------------------------
     knife: { len: 0.34, th: 2.8, draw: W => {
-      const { segT, P0, hl, ctx, TOT } = W;
+      const { segT, P0, segV, V, hl, ctx, TOT } = W;
       segT(TOT * -0.08, TOT * 0.2, 0, 0, 2.4, '#3a2a1e'); // handle
-      segT(TOT * 0.2, TOT * 0.24, -1.5, -1.5, 1.4, '#888'); // guard
+      segV(TOT * 0.2, TOT * 0.24, -1.5, -1.5, 1.4, '#888'); // guard
       segT(TOT * 0.24, TOT * 0.94, 0, 0, 2.5, '#c8ccd0'); // blade
-      const t0 = P0(TOT * 0.94, -1.5), tm = P0(TOT * 1.06, 0.3), t1 = P0(TOT * 0.94, 1.5);
+      const t0 = V(TOT * 0.94, -1.5), tm = V(TOT * 1.06, 0.3), t1 = V(TOT * 0.94, 1.5);
       ctx.fillStyle = '#c8ccd0'; ctx.beginPath(); ctx.moveTo(t0[0], t0[1]); ctx.lineTo(tm[0], tm[1]); ctx.lineTo(t1[0], t1[1]); ctx.closePath(); ctx.fill(); // tip
       hl(P0(TOT * 0.3, 0)[0], P0(TOT * 0.3, 0)[1], P0(TOT * 0.9, 0)[0], P0(TOT * 0.9, 0)[1], 0.7);
     } },
     machete: { len: 0.55, th: 2.8, draw: W => {
-      const { segT, P0, hl, ctx, TOT } = W;
+      const { segT, P0, segV, V, hl, ctx, TOT } = W;
       segT(TOT * -0.1, TOT * 0.13, 0, 0, 3, '#2a2018'); // handle
-      segT(TOT * 0.13, TOT * 0.16, -1.7, -1.7, 1.5, '#888'); // guard
+      segV(TOT * 0.13, TOT * 0.16, -1.7, -1.7, 1.5, '#888'); // guard
       segT(TOT * 0.16, TOT * 1.0, 0, 0, 4.3, '#b0b6ba'); // broad blade
-      const t0 = P0(TOT * 1.0, -2.4), tm = P0(TOT * 1.12, 0.8), t1 = P0(TOT * 1.0, 2.4);
+      const t0 = V(TOT * 1.0, -2.4), tm = V(TOT * 1.12, 0.8), t1 = V(TOT * 1.0, 2.4);
       ctx.fillStyle = '#b0b6ba'; ctx.beginPath(); ctx.moveTo(t0[0], t0[1]); ctx.lineTo(tm[0], tm[1]); ctx.lineTo(t1[0], t1[1]); ctx.closePath(); ctx.fill(); // angled tip
       hl(P0(TOT * 0.2, 0)[0], P0(TOT * 0.2, 0)[1], P0(TOT * 0.96, 0)[0], P0(TOT * 0.96, 0)[1], 0.9);
     } },
     axe: { len: 0.42, th: 2.6, draw: W => {
-      const { segT, P0, seg, hl, ctx, TOT, px, py, nx, ny } = W;
+      const { segT, P0, seg, hl, ctx, TOT, px, py, V } = W;
       // Shorter haft with a grain highlight, matching the icon's brown shaft.
       segT(TOT * -0.1, TOT * 0.78, 0, 0, 2.4, '#8a6a40');
       segT(TOT * -0.06, TOT * 0.44, -0.5, -0.5, 0.5, '#a88354');
-      const c = P0(TOT * 0.78, 0), tip = (t, n) => [c[0] + px * t + nx * n, c[1] + py * t + ny * n];
+      const c = P0(TOT * 0.78, 0), tip = (t, n) => [c[0] + px * t, c[1] + py * t + n];
       // Single-bit fire-axe head: broad red blade on one side, short poll on the other, with a
       // pale steel cutting edge - the same shape as the inventory icon, not a thin wedge.
       const pts = [tip(2.8, 6.4), tip(2.2, -2), tip(-2.6, -2), tip(-2.2, 6.4)];
@@ -1076,58 +1076,58 @@
       seg(pick1[0], pick1[1], pick2[0], pick2[1], 0.8, '#b0b6ba');
       const eye0 = tip(1.4, 0), eye1 = tip(-1.4, 0);
       seg(eye0[0], eye0[1], eye1[0], eye1[1], 1.2, '#3d4145'); // head eye around the haft
-      hl(P0(TOT * 0.05, -0.6)[0], P0(TOT * 0.05, -0.6)[1], P0(TOT * 0.5, -0.6)[0], P0(TOT * 0.5, -0.6)[1], 0.7);
+      hl(V(TOT * 0.05, -0.6)[0], V(TOT * 0.05, -0.6)[1], V(TOT * 0.5, -0.6)[0], V(TOT * 0.5, -0.6)[1], 0.7);
     } },
     crowbar: { len: 0.50, th: 2.8, draw: W => {
-      const { segT, P0, seg, hl, TOT, col } = W;
+      const { segT, P0, seg, V, hl, TOT, col } = W;
       // Simple silhouette: one straight shaft ending in a single curved hook. The chisel plate,
       // dark inner edge and extra prong were removed; the shaft keeps one subtle highlight line.
       segT(TOT * -0.05, TOT * 0.76, 0, 0, 3.0, col);
-      const end = P0(TOT * 0.76, 0), a = P0(TOT * 0.88, -2.2), b = P0(TOT * 0.95, -4.0), tip = P0(TOT * 0.88, -5.4);
+      const end = V(TOT * 0.76, 0), a = V(TOT * 0.88, -2.2), b = V(TOT * 0.95, -4.0), tip = V(TOT * 0.88, -5.4);
       seg(end[0], end[1], a[0], a[1], 2.8, col);
       seg(a[0], a[1], b[0], b[1], 2.5, col);
       seg(b[0], b[1], tip[0], tip[1], 2.1, col);
-      hl(P0(TOT * 0.02, -0.9)[0], P0(TOT * 0.02, -0.9)[1], P0(TOT * 0.70, -0.9)[0], P0(TOT * 0.70, -0.9)[1], 0.8);
+      hl(V(TOT * 0.02, -0.9)[0], V(TOT * 0.02, -0.9)[1], V(TOT * 0.70, -0.9)[0], V(TOT * 0.70, -0.9)[1], 0.8);
     } },
     pipe: { len: 0.62, th: 2.8, draw: W => {
-      const { segT, P0, hl, TOT, col } = W;
+      const { segT, P0, V, hl, TOT, col } = W;
       segT(TOT * -0.06, TOT * 0.86, 0, 0, 3.8, col); // heavy tube
       segT(TOT * 0.86, TOT * 1.0, 0, 0, 4.8, '#5c626a'); // wider flange end
-      hl(P0(TOT * 0.05, -1.1)[0], P0(TOT * 0.05, -1.1)[1], P0(TOT * 0.82, -1.1)[0], P0(TOT * 0.82, -1.1)[1], 1);
+      hl(V(TOT * 0.05, -1.1)[0], V(TOT * 0.05, -1.1)[1], V(TOT * 0.82, -1.1)[0], V(TOT * 0.82, -1.1)[1], 1);
     } },
     hammer: { len: 0.26, th: 2.6, draw: W => {
-      const { segT, P0, seg, hl, TOT, px, py, nx, ny } = W;
+      const { segT, P0, seg, hl, TOT, px, py, V } = W;
       // Short, compact club hammer: a short wooden grip and a plain steel head, no claw.
       segT(TOT * -0.05, TOT * 0.68, 0, 0, 2.4, '#946a3c');
       segT(TOT * -0.02, TOT * 0.42, -0.5, -0.5, 0.5, '#b8895a');
-      const c = P0(TOT * 0.74, 0), tip = (t, n) => [c[0] + px * t + nx * n, c[1] + py * t + ny * n];
+      const c = P0(TOT * 0.74, 0), tip = (t, n) => [c[0] + px * t, c[1] + py * t + n];
       const a = tip(1.7, 3.4), b = tip(1.7, -3.4), d = tip(-1.7, 3.4);
       seg(a[0], a[1], b[0], b[1], 4.2, '#8a9096'); // plain flat head
       seg(a[0] + px, a[1] + py, d[0] + px, d[1] + py, 3.6, '#b9bec4'); // striking face
-      hl(P0(TOT * 0.05, -0.5)[0], P0(TOT * 0.05, -0.5)[1], P0(TOT * 0.42, -0.5)[0], P0(TOT * 0.42, -0.5)[1], 0.6);
+      hl(V(TOT * 0.05, -0.5)[0], V(TOT * 0.05, -0.5)[1], V(TOT * 0.42, -0.5)[0], V(TOT * 0.42, -0.5)[1], 0.6);
     } },
     spear: { len: 1.05, th: 2.4, draw: W => {
-      const { segT, P0, hl, ctx, TOT, nx, ny } = W;
+      const { segT, P0, hl, ctx, TOT, V } = W;
       segT(TOT * -0.12, TOT * 0.84, 0, 0, 2.2, '#a07c48'); // long shaft
-      const t0 = P0(TOT * 0.84, 0), tm = P0(TOT * 1.08, 0);
+      const t0 = V(TOT * 0.84, -2.2), tm = V(TOT * 1.08, 0), t1 = V(TOT * 0.84, 2.2);
       ctx.fillStyle = '#c0c6ca'; ctx.beginPath();
-      ctx.moveTo(t0[0] + nx * -2.2, t0[1] + ny * -2.2); ctx.lineTo(tm[0], tm[1]); ctx.lineTo(t0[0] + nx * 2.2, t0[1] + ny * 2.2); ctx.closePath(); ctx.fill(); // leaf tip
+      ctx.moveTo(t0[0], t0[1]); ctx.lineTo(tm[0], tm[1]); ctx.lineTo(t1[0], t1[1]); ctx.closePath(); ctx.fill(); // leaf tip
       ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 0.9; ctx.stroke();
-      hl(P0(TOT * 0, -0.6)[0], P0(TOT * 0, -0.6)[1], P0(TOT * 0.78, -0.6)[0], P0(TOT * 0.78, -0.6)[1], 0.7);
+      hl(V(TOT * 0, -0.6)[0], V(TOT * 0, -0.6)[1], V(TOT * 0.78, -0.6)[0], V(TOT * 0.78, -0.6)[1], 0.7);
     } },
     bat: { len: 0.58, th: 2.8, draw: W => {
-      const { segT, P0, hl, TOT, th, col } = W;
+      const { segT, P0, V, hl, TOT, th, col } = W;
       segT(TOT * -0.1, TOT * 0.22, 0, 0, th * 0.85, '#3a2a1c'); // grip
       segT(TOT * 0.22, TOT * 0.68, 0, 0, th * 1.1, col); // taper
       segT(TOT * 0.68, TOT * 1.0, 0, 0, th * 1.45, col); // barrel end
-      hl(P0(TOT * 0.28, -1)[0], P0(TOT * 0.28, -1)[1], P0(TOT * 0.95, -1)[0], P0(TOT * 0.95, -1)[1], 1);
+      hl(V(TOT * 0.28, -1)[0], V(TOT * 0.28, -1)[1], V(TOT * 0.95, -1)[0], V(TOT * 0.95, -1)[1], 1);
     } },
     // light ----------------------------------------------------------------
     flashlight: { len: 0.2, th: 3.2, draw: W => {
-      const { segT, P0, hl, TOT, col } = W;
+      const { segT, P0, V, hl, TOT, col } = W;
       segT(TOT * -0.18, TOT * 0.68, 0, 0, 3.2, col); // body
       segT(TOT * 0.68, TOT * 1.0, 0, 0, 4.2, '#d8c040'); // head / lens
-      hl(P0(TOT * -0.12, -0.8)[0], P0(TOT * -0.12, -0.8)[1], P0(TOT * 0.6, -0.8)[0], P0(TOT * 0.6, -0.8)[1], 0.8);
+      hl(V(TOT * -0.12, -0.8)[0], V(TOT * -0.12, -0.8)[1], V(TOT * 0.6, -0.8)[0], V(TOT * 0.6, -0.8)[1], 0.8);
     } }
   };
 
@@ -1175,6 +1175,12 @@
     // point at distance t (px) along the axis from the hand, offset n px to the side
     const P0 = (t, n) => [ox + px * t + nx * (n || 0), oy + py * t + ny * (n || 0)];
     const segT = (t0, t1, n0, n1, w, c) => { const A2 = P0(t0, n0), B2 = P0(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
+    // Screen-vertical helpers: world-down always projects straight down, so blades, hooks
+    // and highlights keep the same side of the shaft at every heading (the perpendicular
+    // nx/ny flips with the weapon axis and made melee details rotate around the handle).
+    const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
+    const segV = (t0, t1, n0, n1, w, c) => { const A2 = V(t0, n0), B2 = V(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
+
     // full screen-space length of the weapon (behind-hand part + held part) in px
     const TOT = Math.hypot(tipx - bx, tipy - by) / 0.82;
     const dark = '#1e1e22';
@@ -1190,7 +1196,7 @@
         ctx.strokeStyle = c; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.moveTo(f0[0], f0[1]); ctx.lineTo(f1[0], f1[1]); ctx.stroke();
       }
-      if (wf) wf.draw({ segT, P0, seg, hl, ctx, TOT, th, col, dark, wood, px, py, nx, ny, fx, fy, tipx, tipy, p, it });
+      if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood, px, py, nx, ny, fx, fy, tipx, tipy, p, it });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); } // unknown gun fallback
       // The pistol/SMG grip runs straight through the wrist anchor, so painting the whole weapon
       // over the fist made it look glued on. A short knuckle bar across the grip puts the fingers
@@ -1221,12 +1227,12 @@
       return;
     }
     if (it.type === 'melee') {
-      if (wf) wf.draw({ segT, P0, seg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
+      if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); } // unknown melee fallback
       return;
     }
     if (it.type === 'light') {
-      if (wf) wf.draw({ segT, P0, seg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
+      if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); }
       if (p.lightOn) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; ctx.drawImage(sprites.glow, tipx - 10, tipy - 10, 20, 20); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
       return;
