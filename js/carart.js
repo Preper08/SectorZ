@@ -290,10 +290,14 @@
       const cab = G3.frustum([cb[0], cb[1], -Wd * 0.94, Wd * 0.94, cz], [cb[2], cb[3], -Wd * 0.84, Wd * 0.84, ch], c, { top: [c[0] * 1.1, c[1] * 1.1, c[2] * 1.1], glassF: true, glassB: true, glassS: true });
       for (const f of cab) if (f.glass) { f.glassCol = glassCol; if (state === 'wreck') f.crack = seed + f.role.length; }
       faces.push(...cab);
-      // bed rails
+      // Bed rails and load floor. Pin them to layer 1 like the roof accessories: the long
+      // lower-body top face used to sort in front of the recessed floor at some headings and
+      // swallow the whole cargo area (the same fault the sirens and the RWS had).
       const bx0 = -L, bx1 = cb[0] - 0.02 * S;
-      faces.push(...G3.box(bx0, -Wd, cz, bx1, -Wd + 0.08 * S, cz + 0.2 * S, c), ...G3.box(bx0, Wd - 0.08 * S, cz, bx1, Wd, cz + 0.2 * S, c), ...G3.box(bx0, -Wd, cz, bx0 + 0.07 * S, Wd, cz + 0.2 * S, c));
-      faces.push(...G3.box(bx0 + 0.07 * S, -Wd + 0.08 * S, cz - 0.02 * S, bx1, Wd - 0.08 * S, cz + 0.02 * S, [34, 32, 30], { noEdge: true }));
+      roofBox(bx0, -Wd, cz, bx1, -Wd + 0.08 * S, cz + 0.2 * S, c);
+      roofBox(bx0, Wd - 0.08 * S, cz, bx1, Wd, cz + 0.2 * S, c);
+      roofBox(bx0, -Wd, cz, bx0 + 0.07 * S, Wd, cz + 0.2 * S, c);
+      roofBox(bx0 + 0.07 * S, -Wd + 0.08 * S, cz - 0.02 * S, bx1, Wd - 0.08 * S, cz + 0.02 * S, [34, 32, 30], { noEdge: true });
     } else {
       const cab = G3.frustum([cb[0], cb[1], -Wd * 0.9, Wd * 0.9, cz], [cb[2], cb[3], -Wd * 0.78, Wd * 0.78, ch], c, { top: [c[0] * 1.12, c[1] * 1.12, c[2] * 1.12], glassF: true, glassB: true, glassS: true });
       for (const f of cab) if (f.glass) { f.glassCol = glassCol; f.inset = state === 'burnt' ? 0.9 : 0.8; if (state === 'wreck') f.crack = seed + f.role.length * 3; }
