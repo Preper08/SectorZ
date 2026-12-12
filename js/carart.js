@@ -310,15 +310,19 @@
       rbox(rx - 0.32 * S, -0.11 * S, bz + 0.03 * S, rx - 0.20 * S, 0.11 * S, bz + 0.19 * S, [56, 60, 52], { top: [72, 76, 66] });
     } else if (K.pickup) {
       const cab = G3.frustum([cb[0], cb[1], -Wd * 0.94, Wd * 0.94, cz], [cb[2], cb[3], -Wd * 0.84, Wd * 0.84, ch], c, { top: [c[0] * 1.1, c[1] * 1.1, c[2] * 1.1], glassF: true, glassB: true, glassS: true });
-      for (const f of cab) if (f.glass) { f.glassCol = glassCol; if (state === 'wreck') f.crack = seed + f.role.length; }
+      for (const f of cab) {
+        if (f.glass) { f.glassCol = glassCol; if (state === 'wreck') f.crack = seed + f.role.length; }
+        // Cab draws after the bed: at front headings it must occlude the rails, while the
+        // rails (layer 1) still draw after the body top face that used to swallow them.
+        f.layer = 2;
+      }
       faces.push(...cab);
-      // Bed rails. Normal depth sorting: pinning them to a layer made them paint over the
-      // cab at some headings. The recessed load floor is baked into the body top face below
-      // instead, so it is always drawn in the correct order with the rest of the body.
+      // Bed rails sit between body (0) and cab (2): always above the body's top face,
+      // never over the cab. The load floor stays baked into that body top face.
       const bx0 = -L, bx1 = cb[0] - 0.02 * S;
-      faces.push(...G3.box(bx0, -Wd, cz, bx1, -Wd + 0.08 * S, cz + 0.2 * S, c));
-      faces.push(...G3.box(bx0, Wd - 0.08 * S, cz, bx1, Wd, cz + 0.2 * S, c));
-      faces.push(...G3.box(bx0, -Wd, cz, bx0 + 0.07 * S, Wd, cz + 0.2 * S, c));
+      roofBox(bx0, -Wd, cz, bx1, -Wd + 0.08 * S, cz + 0.2 * S, c);
+      roofBox(bx0, Wd - 0.08 * S, cz, bx1, Wd, cz + 0.2 * S, c);
+      roofBox(bx0, -Wd, cz, bx0 + 0.07 * S, Wd, cz + 0.2 * S, c);
     } else {
       const cab = G3.frustum([cb[0], cb[1], -Wd * 0.9, Wd * 0.9, cz], [cb[2], cb[3], -Wd * 0.78, Wd * 0.78, ch], c, { top: [c[0] * 1.12, c[1] * 1.12, c[2] * 1.12], glassF: true, glassB: true, glassS: true });
       for (const f of cab) if (f.glass) { f.glassCol = glassCol; f.inset = state === 'burnt' ? 0.9 : 0.8; if (state === 'wreck') f.crack = seed + f.role.length * 3; }
