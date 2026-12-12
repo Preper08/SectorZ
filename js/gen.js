@@ -252,6 +252,13 @@
     for (let y = by + 19; y < by + 25; y += 2) for (let x = bx + 1; x < bx + 25; x += 2) { if (x >= bx + 10 && x <= bx + 15) continue; if (rng() < 0.8) { put(x, y, O.GRAVE, { v: R(4) }); if (rng() < 0.18) addZ(x + 0.5, y + 0.5, 'walker'); } }
     for (let i = 0; i < 10; i++) { const x = bx + R(26), y = by + 17 + R(9); if (free(x, y)) { if (rng() < 0.6) tree(x, y); else put(x, y, O.BUSH); } }
     for (let i = 0; i < 6; i++) { const p = Bld.randomInterior(b, rng); if (p) addZ(p[0], p[1]); }
+    // The priest waits motionless behind the altar and stirs only when the player is seen.
+    const stand = { stand: true };
+    if (b.altar) {
+      const px = b.altar[0] + 1, py = b.altar[1] - 1;
+      if (!W.isSolid(px, py)) Gen.zombieSpawns.push([px + 0.5, py + 0.5, 'priestBrut', stand]);
+    }
+
     // the altar candles still burn: a small warm pool of light at the far end of the nave
     W.addLight({ x: b.x + b.w / 2 + 0.5, y: b.y + 2.5, r: 3.8, col: [255, 206, 138], a: 0.6, kind: 'lamp', flick: 2, seed: rng() * 100, h: 1 });
     Gen.poi.push({ name: 'Church', x: b.x + b.w / 2, y: b.y + b.h / 2 });

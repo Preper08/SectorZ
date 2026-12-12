@@ -238,13 +238,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // top of a low shoe. Tuck the last stretch inside the footwear: deep boots hide more of it,
     // low shoes just a little. Bare feet keep the full leg.
     const id = spec.feetId;
-    const tuck = (id === 'boots' || id === 'policeboots' || id === 'milboots') ? 0.93
+    const tuck = (id === 'boots' || id === 'policeboots' || id === 'milboots' || id === 'clericalshoes') ? 0.93
       : (id === 'sneakers' || id === 'runners' || id === 'casualshoes') ? 0.92 : 1;
     // Capsule radii are in sprite pixels (SC) while height is in world units (ZU), so a capsule
     // centred on the z=0 ankle reaches below the floor. Lift the ground contact per footwear so
     // the lowest visible piece - sole, shoe or bare shin - rests on the floor instead of sinking.
     // A player without footwear has feetId null, which must use the barefoot offset too.
-    const ground = { barefoot: 0.08, sneakers: 0.046, runners: 0.048, casualshoes: 0.046, boots: 0.04, policeboots: 0.042, milboots: 0.046 };
+    const ground = { barefoot: 0.08, sneakers: 0.046, runners: 0.048, casualshoes: 0.046, boots: 0.04, policeboots: 0.042, milboots: 0.046, clericalshoes: 0.046 };
     const gz = ground[id || 'barefoot'] || 0;
     const groundJ = gz ? Object.assign({}, J, {
       footL: [J.footL[0], J.footL[1], J.footL[2] + gz],
@@ -586,6 +586,32 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         cap([J.pel[0] + 0.01, y, J.pel[2] + 0.02], [J.pel[0] + 0.01, y, J.pel[2] - 0.09], 0.05, shirt, { d: hipD[i] });
       }
     },
+    // figure-only priest cassock: a long black robe over the torso with two split tails,
+    // a white clerical collar at the neck, a row of buttons and a small brass cross. No
+    // inventory item or player clothing type is added for this - it is zombie-only art.
+    cassock: (J, cap, shirt, covered, pr, quad) => {
+      const dk = shirt.map(v => v * 0.72);
+      const hemZ = J.pel[2] - 0.26;
+      cap(J.pel, [J.pel[0] - 0.01, 0, hemZ], 0.1, shirt, { hem: true });
+      for (const y of [-0.1, 0.1]) {
+        const d = Math.max(pr(J.hipL).d, pr(J.hipR).d) + 0.01;
+        cap([J.pel[0] + 0.01, y, J.pel[2]], [J.pel[0] + 0.01, y, hemZ], 0.055, shirt, { d: d });
+      }
+      // white clerical collar, a square tab just below the neck
+      cap([J.neck[0] + 0.02, 0, J.neck[2] - 0.03], [J.neck[0] + 0.02, 0, J.neck[2] + 0.03], 0.05, [238, 238, 228], { d: pr(J.neck).d + 0.03 });
+      cap([J.neck[0] + 0.022, 0, J.neck[2] - 0.04], [J.neck[0] + 0.022, 0, J.neck[2] - 0.06], 0.022, [226, 226, 216], { d: pr(J.neck).d + 0.04 });
+      if (!covered) {
+        for (let k = 0; k < 5; k++) {
+          const z = J.pel[2] + 0.16 - k * 0.075;
+          cap([J.pel[0] + 0.17, 0, z], [J.pel[0] + 0.17, 0, z - 0.01], 0.007, dk, { d: pr(J.pel).d + 0.03 });
+        }
+        // small brass cross on the chest
+        const cx = J.pel[0] + 0.17, cz = J.pel[2] + 0.3, cd = pr(J.pel).d + 0.04;
+        cap([cx, 0, cz - 0.05], [cx, 0, cz + 0.05], 0.009, [196, 160, 70], { d: cd });
+        cap([cx, -0.03, cz], [cx, 0.03, cz], 0.009, [196, 160, 70], { d: cd });
+      }
+    },
+
     // hospital gown: a long, torn patient gown reaching the thighs - the former patient's
     // nightclothes. The base torso already draws the hip-to-neck body, so the garment adds the
     // long lower cloth down to thigh level plus a ragged darker hem where it ripped.
@@ -916,6 +942,12 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       const waist = col.map(v => v * 0.9);
       cap([J.pel[0] + 0.005, 0, J.pel[2]], [J.pel[0] + 0.005, 0, J.pel[2] - 0.03], 0.055, waist); // elastic waist
     },
+    // figure-only clerical trousers: plain black, no crease - the cassock hangs over them.
+    cassockpants: (J, cap, pr, skin, col, legR) => {
+      cap(J.hipL, J.kneeL, legR * 0.94, col); cap(J.kneeL, J.footL, 0.066, col);
+      cap(J.hipR, J.kneeR, legR * 0.94, col); cap(J.kneeR, J.footR, 0.066, col);
+    },
+
     // jeans: denim blue, baggy thick legs to the ankle with a rolled cuff
     jeans: (J, cap, pr, skin, col, legR) => {
       cap(J.hipL, J.kneeL, legR * 1.12, col); cap(J.kneeL, J.footL, 0.085, col);
@@ -1044,6 +1076,20 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         cap([heel[0], heel[1], heel[2] + 0.004 * s], [toe[0], toe[1], toe[2] + 0.004 * s], 0.044 * s, shoes.map(v => v * 0.5), { sole: true, d: d + 0.006 }); // thin sole
       });
     },
+    // figure-only clerical shoes: polished black Oxford, thin sole and a soft toe shine.
+    clericalshoes: (J, cap, pr, skin, shoes, shin, sc) => {
+      const s = sc === undefined ? 1 : sc;
+      [[J.footL, shin && shin.L], [J.footR, shin && shin.R]].forEach(([ft, sd]) => {
+        const d = Math.max(pr(ft).d, sd || -Infinity) + 0.03;
+        const heel = [ft[0] - 0.04 * s, ft[1], ft[2] + 0.032 * s], toe = [ft[0] + 0.13 * s, ft[1], ft[2] + 0.032 * s];
+        cap(heel, toe, 0.046 * s, shoes, { d });
+        const shine = shoes.map(v => Math.min(255, v * 1.9 + 26));
+        const a = lerp3(heel, toe, 0.56), b = lerp3(heel, toe, 0.82);
+        cap([a[0], a[1], a[2] + 0.018 * s], [b[0], b[1], b[2] + 0.018 * s], 0.013 * s, shine, { lace: true, d: d + 0.012 });
+        cap([heel[0], heel[1], heel[2] + 0.004 * s], [toe[0], toe[1], toe[2] + 0.004 * s], 0.044 * s, shoes.map(v => v * 0.5), { sole: true, d: d + 0.006 });
+      });
+    },
+
     // running shoes: slim silhouette, bright side stripe, dark heel counter and a white midsole
     runners: (J, cap, pr, skin, shoes, shin, sc) => {
       const s = sc === undefined ? 1 : sc;
@@ -1368,7 +1414,8 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
   };
   Fig.zombieSpec = function (seed, type) {
     const r = U.mulberry32(seed * 7919 + 13);
-    const isBrute = type === 'brute' || type === 'prisonerBrute' || type === 'policeBrute' || type === 'militaryBrute' || type === 'doctorBrute' || type === 'patientBrut';
+    const isBrute = type === 'brute' || type === 'prisonerBrute' || type === 'policeBrute' || type === 'militaryBrute' || type === 'doctorBrute' || type === 'patientBrut' || type === 'priestBrut';
+    const isPriest = type === 'priestBrut';
     const isInmate = type === 'prisoner' || type === 'prisonerBrute';
     const isPolice = type === 'police' || type === 'policeBrute';
     const isMilitary = type === 'military' || type === 'militaryBrute';
@@ -1415,6 +1462,20 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       spec.legsId = 'scrubpants';
       spec.worn = ['scrubpants'];
       spec.blood = 5 + ((r() * 5) | 0);
+    }
+
+    if (isPriest) {
+      // The church's own dead shepherd: a heavy brute in a stained black cassock, white
+      // clerical collar, plain black trousers and polished Oxford shoes. These three ids are
+      // figure-only art - there are no player items or icons for them.
+      const black = [24 + ((r() * 10) | 0), 24 + ((r() * 8) | 0), 26 + ((r() * 8) | 0)];
+      spec.shirt = black;
+      spec.pants = black.map(v => Math.min(255, v * 1.15));
+      spec.shoes = [18, 18, 20];
+      spec.armR = 0.09;
+      spec.bodyId = 'cassock'; spec.legsId = 'cassockpants'; spec.feetId = 'clericalshoes';
+      spec.bald = true; // a dark tonsure reads as clergy even before the collar is visible
+      spec.blood = 5 + ((r() * 6) | 0);
     }
 
     if (isPatientBrut) {
@@ -1486,6 +1547,9 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     } else if (isWorker) {
       spec.legsId = 'cargopants'; spec.pants = [96, 92, 72].map(v => v * (0.7 + r() * 0.15));
       spec.feetId = 'boots'; spec.shoes = [54, 44, 34];
+    } else if (isPriest) {
+      // Keep the figure-only cassock trousers and polished shoes set in the priest block above.
+      spec.legsId = 'cassockpants'; spec.feetId = 'clericalshoes';
     } else if (isPatientBrut) {
       // Torn hospital night trousers, same cotton as the gown. No issued boots - a patient's
       // nightclothes came off the bed, not the supply closet.
@@ -1535,7 +1599,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     }
     // Civilian dead wear real player clothing ids, so the figure and a corpse's possible loot
     // describe the same outfit. Common shirts are weighted heavily; coats and armour stay rare.
-    if (!isPolice && !isMilitary && !isDoctor && !isInmate && !isWorker && !isPatientBrut) {
+    if (!isPolice && !isMilitary && !isDoctor && !isInmate && !isWorker && !isPatientBrut && !isPriest && !isNurse) {
       const body = U.weighted(r, [['tshirt', 5], ['flannel', 4], ['hoodie', 3], ['sweater', 3], ['jacket', 3], ['leather', 1.2], ['raincoat', 1], ['padded', 0.7], ['wintercoat', 0.6]]);
       spec.bodyId = body;
       spec.fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'hoodie', 'sweater', 'padded'].indexOf(body) >= 0;

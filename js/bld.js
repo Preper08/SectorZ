@@ -1623,6 +1623,7 @@
         const altar = { t: O.ALTAR, f: 0, b: b.id, v: 0, loot: 'church', spanX: 1, ax: a0, ay: ay };
         W.setObj(a0, ay, altar); W.setObj(a1, ay, altar);
         altar.x = a0; altar.y = ay; // setObj stamped the east tile; the object's own position is its anchor
+        b.altar = [a0, ay]; // gen.js spawns the priest on the tile just behind it
       }
     } else {
       for (const r of rooms) { r.type = 'office'; floorRect(r, G.CARPET); put(b, r, rng, O.DESK, { loot: 'office' }); put(b, r, rng, O.LOCKER, { loot: 'locker' }); }

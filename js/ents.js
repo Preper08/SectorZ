@@ -31,12 +31,15 @@
     doctorBrute: { speed: 1.15, hp: 210, dmg: 22, r: 0.4, sc: 1.16, rate: 1.35 },
     // The hospital's worst patient: the same Brut strength and mass as the walking brute, worn
     // in torn, neglected hospital pajamas with blood and bandages instead of a uniform.
-    patientBrut: { speed: 1.05, hp: 240, dmg: 26, r: 0.42, sc: 1.2, rate: 1.5 }
+    patientBrut: { speed: 1.05, hp: 240, dmg: 26, r: 0.42, sc: 1.2, rate: 1.5 },
+    // The priest who never left the church: a brute in a black cassock, standing still behind
+    // the altar until someone comes close enough to be seen.
+    priestBrut: { speed: 1.05, hp: 250, dmg: 27, r: 0.42, sc: 1.2, rate: 1.45 }
   };
   E.ZT = ZT;
   // One shared check for everything that makes a brute a brute: no stagger, a short-range
   // charge and enough mass to damage a car on contact.
-  const BRUTE_TYPES = { brute: 1, prisonerBrute: 1, policeBrute: 1, militaryBrute: 1, doctorBrute: 1, patientBrut: 1 };
+  const BRUTE_TYPES = { brute: 1, prisonerBrute: 1, policeBrute: 1, militaryBrute: 1, doctorBrute: 1, patientBrut: 1, priestBrut: 1 };
   const isBruteType = type => !!BRUTE_TYPES[type];
 
   // ------------------------------------------------------------ particles & decals
@@ -90,6 +93,7 @@
     const lying = !!(opts && opts.lie);
     const z = { x, y, vx: 0, vy: 0, ang: Math.random() * 6.28, type, hp, maxhp: hp, speed: T.speed * (0.85 + Math.random() * 0.3), dmg, r: T.r, sc: T.sc, rate: T.rate, seed, state: 'idle', alert: 0, tx: x, ty: y, wander: Math.random() * 4, cool: 0, atkT: 0, ph: Math.random() * 6.28, dead: false, deadT: 0, alpha: 1, flash: 0, burn: 0, groan: 3 + Math.random() * 12, limp: Math.random() < 0.3, sleeper: Math.random() < 0.35, bash: 0, lostT: 0, stuck: 0, spikeT: 0, id: ++E.zid };
     if (lying) { z.sleeper = false; z.alert = 4; z.lie = true; }
+    if (opts && opts.stand) { z.stand = true; z.sleeper = false; z.alert = 0; }
     z.spec = DSZ.Fig.zombieSpec(seed, type);
     z.pose = { arms: 'down', af: 0, legs: lying ? 'dead' : (type === 'crawler' ? 'crawl' : 'idle'), lf: lying ? Math.min(6, Math.max(2, opts.lf || 5)) : 0, limp: z.limp };
     S.zombies.push(z); return z;
@@ -335,7 +339,7 @@
         if (inCone) { playerLos = playerVisible(z, p); sees = playerLos; }
       }
       if (p.driving && dist < 9 && !p.driving.dead && !sees) { if (playerLos === undefined) playerLos = playerVisible(z, p); sees = playerLos; }
-      if (sees) { if (z.state !== 'chase') { z.state = 'chase'; A.play(Math.random() < 0.3 ? 'scream' : 'groan', z.x, z.y, 0.9); } z.lostT = 0; z.tx = p.x; z.ty = p.y; z.sleeper = false; z.trackTarget = null; }
+      if (sees) { if (z.state !== 'chase') { z.state = 'chase'; A.play(Math.random() < 0.3 ? 'scream' : 'groan', z.x, z.y, 0.9); } z.lostT = 0; z.tx = p.x; z.ty = p.y; z.sleeper = false; z.stand = false; z.trackTarget = null; }
       else if (z.state === 'chase') { z.lostT += dt; if (z.lostT > (z.horde ? 600 : 7)) { z.state = 'investigate'; z.alert = 5; } }
       if (z.alert > 0) { z.alert -= dt; if (z.alert <= 0 && z.state === 'investigate') z.state = 'idle'; }
       // --- footprints in snow
@@ -374,7 +378,7 @@
         else { spd = z.speed * 0.8; if (W.los(z.x, z.y, z.tx, z.ty) || td < 3) { mx = tdx / td; my = tdy / td; } else { // greedy around obstacles using temporary flow to player if near
               const f = flowDir(z); if (f && dist < 38) { mx = f[0]; my = f[1]; } else { mx = tdx / td; my = tdy / td; } } }
       } else { // idle wander
-        if (!z.lie) { z.wander -= dt; if (z.wander <= 0) { z.wander = 2 + Math.random() * 5; if (z.sleeper || Math.random() < 0.45) { z.dirx = 0; z.diry = 0; } else { const a = Math.random() * 6.28; z.dirx = Math.cos(a); z.diry = Math.sin(a); } } if (z.dirx || z.diry) { mx = z.dirx; my = z.diry; spd = z.speed * 0.35; } }
+        if (!z.lie && !z.stand) { z.wander -= dt; if (z.wander <= 0) { z.wander = 2 + Math.random() * 5; if (z.sleeper || Math.random() < 0.45) { z.dirx = 0; z.diry = 0; } else { const a = Math.random() * 6.28; z.dirx = Math.cos(a); z.diry = Math.sin(a); } } if (z.dirx || z.diry) { mx = z.dirx; my = z.diry; spd = z.speed * 0.35; } }
       }
       // --- door handling / bashing
       if (bashTarget && spd > 0) {
@@ -400,6 +404,7 @@
         // Once the patient actually gets up, it stays up - never re-lies in the middle of
         // the ward after losing the player. The pose code only forces 'dead' legs while idle.
         z.lie = false;
+        z.stand = false;
         // The patient may rest on (or have been placed in) solid furniture like the operating
         // table; resolve any overlap before moving so a waking zombie is never frozen by it.
         const u = W.unstick(z.x, z.y, z.r);
