@@ -191,6 +191,11 @@
     }
     // cabin
     const cb = K.cab, cz = K.hh, ch = K.ch;
+    // Roof-mounted accessories (sirens, taxi sign) must be pinned to layer 1, otherwise at
+    // some headings the cabin roof's top face sorts in front of them and appears to swallow
+    // the light bar - the same issue the RWS had. G3.box ignores arbitrary options, so the
+    // layer is stamped on the generated faces here.
+    const roofBox = (...a) => { for (const f of G3.box(...a)) { f.layer = 1; faces.push(f); } };
     if (K.van) {
       const cf = G3.box(cb[0], -Wd * 0.96, cz, 1.0 * S, Wd * 0.96, ch, c, { top: [c[0] * 1.08, c[1] * 1.08, c[2] * 1.08] });
       for (const f of cf) {
@@ -216,8 +221,8 @@
       // ambulance roof siren bar: twin red/blue emergency lights above the front windshield
       if (K.ambulance) {
         const sx = 1.0 * S - 0.14 * S; // front edge of the cabin roof, just behind the windshield
-        faces.push(...G3.box(sx - 0.1 * S, -0.28 * S, ch, sx + 0.1 * S, 0.0, ch + 0.12 * S, [200, 40, 40]),
-                   ...G3.box(sx - 0.1 * S, 0.0, ch, sx + 0.1 * S, 0.28 * S, ch + 0.12 * S, [50, 80, 220]));
+        roofBox(sx - 0.1 * S, -0.28 * S, ch + 0.03 * S, sx + 0.1 * S, 0.0, ch + 0.15 * S, [200, 40, 40]);
+        roofBox(sx - 0.1 * S, 0.0, ch + 0.03 * S, sx + 0.1 * S, 0.28 * S, ch + 0.15 * S, [50, 80, 220]);
       }
     } else if (K.armored) {
       // Boxed armoured cabin: narrow slit windows, bolted armour belts and a roof hatch.
@@ -293,8 +298,11 @@
       const cab = G3.frustum([cb[0], cb[1], -Wd * 0.9, Wd * 0.9, cz], [cb[2], cb[3], -Wd * 0.78, Wd * 0.78, ch], c, { top: [c[0] * 1.12, c[1] * 1.12, c[2] * 1.12], glassF: true, glassB: true, glassS: true });
       for (const f of cab) if (f.glass) { f.glassCol = glassCol; f.inset = state === 'burnt' ? 0.9 : 0.8; if (state === 'wreck') f.crack = seed + f.role.length * 3; }
       faces.push(...cab);
-      if (K.taxi) faces.push(...G3.box((cb[2] + cb[3]) / 2 - 0.12 * S, -0.14 * S, ch, (cb[2] + cb[3]) / 2 + 0.12 * S, 0.14 * S, ch + 0.1 * S, [240, 236, 200]));
-      if (K.police) { const lx = (cb[2] + cb[3]) / 2; faces.push(...G3.box(lx - 0.07 * S, -0.26 * S, ch, lx + 0.07 * S, 0.0, ch + 0.08 * S, [200, 40, 40]), ...G3.box(lx - 0.07 * S, 0.0, ch, lx + 0.07 * S, 0.26 * S, ch + 0.08 * S, [50, 80, 220])); }
+      if (K.taxi) roofBox((cb[2] + cb[3]) / 2 - 0.12 * S, -0.14 * S, ch + 0.03 * S, (cb[2] + cb[3]) / 2 + 0.12 * S, 0.14 * S, ch + 0.13 * S, [240, 236, 200]);
+      if (K.police) { const lx = (cb[2] + cb[3]) / 2;
+        roofBox(lx - 0.07 * S, -0.26 * S, ch + 0.03 * S, lx + 0.07 * S, 0.0, ch + 0.11 * S, [200, 40, 40]);
+        roofBox(lx - 0.07 * S, 0.0, ch + 0.03 * S, lx + 0.07 * S, 0.26 * S, ch + 0.11 * S, [50, 80, 220]);
+      }
     }
     return faces;
   }
