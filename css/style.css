@@ -161,7 +161,10 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .eqslot img { max-width: 52px; max-height: 52px; cursor: grab; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.6)); }
 #equip { width: 276px; }
 /* PROTOTYPE: unified Player tab reuses the real doll, equipment and inventory nodes. */
-#win.player-open { width: max-content; max-width: 96vw; background: rgba(20, 24, 30, 0.96); backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* The unified Player screen is the largest panel in the game. Keep it far more transparent
+   than the old near-opaque 0.96 so the world keeps moving visibly behind it; the grid and
+   item icons already have their own backgrounds, so text stays readable. */
+#win.player-open { width: max-content; max-width: 96vw; background: rgba(14, 16, 20, 0.55); backdrop-filter: none; -webkit-backdrop-filter: none; }
 #win.player-open #char-preview { background: rgba(255, 255, 255, 0.05); }
 #tab-player { flex-wrap: wrap; align-items: flex-start; gap: 10px; }
 #win.player-open #charequip { width: 220px; }
