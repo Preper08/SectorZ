@@ -141,6 +141,16 @@
       if (state === 'wreck' && r() < 0.6) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(r() * w * 0.7, h * 0.15, 3 + r() * 14, 2); }
     };
     for (const f of lb) {
+      if (K.pickup && f.role === 'top') f.d = (x, w, h) => {
+        // G3.box top-face texture: u runs along +y (w), v from the front (x1) to the rear
+        // (x0). Paint the rear section as the sunken, dark cargo floor of the bed.
+        const v0 = (L - (cb[0] - 0.02 * S)) / (2 * L);
+        x.fillStyle = wr ? '#241e1c' : '#2c2a28';
+        x.fillRect(0, h * v0, w, h * (1 - v0));
+        x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(0, h * v0, w, 2); // bed front wall
+        x.fillStyle = 'rgba(255,255,255,0.06)';
+        for (let k = 1; k < 5; k++) x.fillRect(0, h * (v0 + k * (1 - v0) / 5), w, 1); // floor ribs
+      };
       if (f.role === 'px') f.d = (x, w, h) => { // front: grille + headlights
         x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(w * 0.28, h * 0.3, w * 0.44, h * 0.3);
         x.fillStyle = 'rgba(180,180,190,0.35)'; for (let i = 0; i < 4; i++) x.fillRect(w * 0.3, h * 0.34 + i * 3, w * 0.4, 1);
@@ -302,14 +312,13 @@
       const cab = G3.frustum([cb[0], cb[1], -Wd * 0.94, Wd * 0.94, cz], [cb[2], cb[3], -Wd * 0.84, Wd * 0.84, ch], c, { top: [c[0] * 1.1, c[1] * 1.1, c[2] * 1.1], glassF: true, glassB: true, glassS: true });
       for (const f of cab) if (f.glass) { f.glassCol = glassCol; if (state === 'wreck') f.crack = seed + f.role.length; }
       faces.push(...cab);
-      // Bed rails and load floor. Pin them to layer 1 like the roof accessories: the long
-      // lower-body top face used to sort in front of the recessed floor at some headings and
-      // swallow the whole cargo area (the same fault the sirens and the RWS had).
+      // Bed rails. Normal depth sorting: pinning them to a layer made them paint over the
+      // cab at some headings. The recessed load floor is baked into the body top face below
+      // instead, so it is always drawn in the correct order with the rest of the body.
       const bx0 = -L, bx1 = cb[0] - 0.02 * S;
-      roofBox(bx0, -Wd, cz, bx1, -Wd + 0.08 * S, cz + 0.2 * S, c);
-      roofBox(bx0, Wd - 0.08 * S, cz, bx1, Wd, cz + 0.2 * S, c);
-      roofBox(bx0, -Wd, cz, bx0 + 0.07 * S, Wd, cz + 0.2 * S, c);
-      roofBox(bx0 + 0.07 * S, -Wd + 0.08 * S, cz - 0.02 * S, bx1, Wd - 0.08 * S, cz + 0.02 * S, [34, 32, 30], { noEdge: true });
+      faces.push(...G3.box(bx0, -Wd, cz, bx1, -Wd + 0.08 * S, cz + 0.2 * S, c));
+      faces.push(...G3.box(bx0, Wd - 0.08 * S, cz, bx1, Wd, cz + 0.2 * S, c));
+      faces.push(...G3.box(bx0, -Wd, cz, bx0 + 0.07 * S, Wd, cz + 0.2 * S, c));
     } else {
       const cab = G3.frustum([cb[0], cb[1], -Wd * 0.9, Wd * 0.9, cz], [cb[2], cb[3], -Wd * 0.78, Wd * 0.78, ch], c, { top: [c[0] * 1.12, c[1] * 1.12, c[2] * 1.12], glassF: true, glassB: true, glassS: true });
       for (const f of cab) if (f.glass) { f.glassCol = glassCol; f.inset = state === 'burnt' ? 0.9 : 0.8; if (state === 'wreck') f.crack = seed + f.role.length * 3; }
