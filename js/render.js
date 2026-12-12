@@ -1047,11 +1047,11 @@
         const len = Math.min(450, span * Math.hypot(fx, fy) / 0.5);
         const ex = tipx + px * len, ey = tipy + py * len;
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = 'rgba(255,50,40,0.18)'; ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(255,60,45,0.08)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(tipx, tipy); ctx.lineTo(ex, ey); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,70,55,0.7)'; ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(255,80,65,0.38)'; ctx.lineWidth = 0.8;
         ctx.beginPath(); ctx.moveTo(tipx, tipy); ctx.lineTo(ex, ey); ctx.stroke();
-        ctx.fillStyle = 'rgba(255,105,80,0.9)'; ctx.beginPath(); ctx.arc(ex, ey, 1.8, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(255,110,90,0.55)'; ctx.beginPath(); ctx.arc(ex, ey, 1.2, 0, 7); ctx.fill();
         ctx.restore();
       }
     } },
