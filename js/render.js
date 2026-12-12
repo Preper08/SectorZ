@@ -1010,7 +1010,7 @@
     // curved magazine, pistol grip and a small reflex sight. Drawn in weapon space like the
     // other guns, so it follows the same aim/animation and iso-camera projection.
     arifle: { len: 0.5, th: 3, grip: 4, draw: W => {
-      const { segT, P0, seg, hl, ctx, TOT, col, dark } = W;
+      const { segT, P0, seg, hl, ctx, TOT, col, dark, px, py, tipx, tipy, fx, fy, p } = W;
       // Only the parts that hang below / rise above the receiver are switched to screen-
       // vertical offsets so they keep their side at every heading. All existing detail stays.
       const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
@@ -1036,6 +1036,24 @@
       const ch = V(TOT * 0.28, -2.8); ctx.fillStyle = '#555b5d'; ctx.fillRect(ch[0] - 1.2, ch[1] - 0.8, 2.4, 1.6); // charging handle
       const a0 = V(TOT * -0.12, -1.2), a1 = V(TOT * 0.34, -1.2);
       hl(a0[0], a0[1], a1[0], a1[1], 0.9);
+      // Laser sight: a thin red beam from the muzzle along the aim axis, only while aiming.
+      // It stops at the first solid tile on the firing line (walls, furniture, closed doors).
+      // Purely visual - spread, damage and recoil are unchanged.
+      if (p && p.aiming) {
+        const maxWorld = 14;
+        const hit = DSZ.World.raycastSolid(p.x, p.y,
+          p.x + Math.cos(p.ang) * maxWorld, p.y + Math.sin(p.ang) * maxWorld);
+        const span = hit ? Math.max(0.2, hit.t - 0.5) : maxWorld;
+        const len = Math.min(450, span * Math.hypot(fx, fy) / 0.5);
+        const ex = tipx + px * len, ey = tipy + py * len;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = 'rgba(255,50,40,0.18)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(tipx, tipy); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,70,55,0.7)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(tipx, tipy); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,105,80,0.9)'; ctx.beginPath(); ctx.arc(ex, ey, 1.8, 0, 7); ctx.fill();
+        ctx.restore();
+      }
     } },
     // melee ----------------------------------------------------------------
     knife: { len: 0.34, th: 2.8, draw: W => {
