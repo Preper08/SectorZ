@@ -436,6 +436,7 @@
     for (const it of order) {
       if (it.t === 0) {
         const o = it.a, d = D[o.t]; if (d.wall || d.low && d.h < 40 || d.thin && d.h < 100 || d.h < 24 || !d.solid && !d.tree) continue;
+        if (o.spanX && (it.b !== o.ax || it.c !== o.ay)) continue; // multi-tile prop: one shadow, from anchor
         if (Math.abs(it.b - plx) + Math.abs(it.c - ply) > lodFar) continue;
         // props hidden under an opaque roof are not visible, so their shadow is not either
         if (o.b) { const b = W.blds[o.b]; if (b && b.roofA > 0.98 && (d.h || 30) < C.WH) continue; }
@@ -525,6 +526,7 @@
   }
 
   function drawObj(o, tx, ty, S) {
+    if (o.spanX && (tx !== o.ax || ty !== o.ay)) return; // multi-tile prop: drawn once from its anchor tile
     const d = D[o.t], a = o.fa === undefined ? 1 : o.fa;
     if (lodFar < Infinity && (o.t === O.BUSH || o.t === O.ROCK || (!d.solid && !d.cont && !d.wall && (d.h || 0) < 30))
         && Math.abs(tx - S.player.x) + Math.abs(ty - S.player.y) > lodFar) return;

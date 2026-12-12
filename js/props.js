@@ -902,37 +902,30 @@
     f.push(...mon);
     return f;
   };
-  // Church altar: a stepped stone plinth with a pale marble slab, a brass cross, an open
-  // missal and a pair of lit candle sticks. Searchable as a small church loot container.
-  // Church altar: two tiles wide. v=0 carries the brass cross, missal and candles; v=1 is
-  // the matching marble extension so the pair reads as one long mensa. Both are searchable.
-  B3[O.ALTAR] = (o) => {
+  // Church altar: ONE object spanning two tiles. The sprite is drawn from the west tile,
+  // with local x stretched across both tiles and the cross centred on the pair. The world
+  // stores the same object reference on both tiles, so it is a single solid, single container.
+  B3[O.ALTAR] = () => {
+    const B2 = (a, b, z0, c, d, z1, col, op) => B(a * 2 + 0.5, b, z0, c * 2 + 0.5, d, z1, col, op);
     const stone = [150, 148, 138], stoneDk = [112, 110, 104], marble = [206, 204, 192], gold = [196, 160, 70];
     const f = [];
-    // two steps and the plinth
-    f.push(...B(-0.48, -0.38, 0, 0.48, 0.38, 0.14, stoneDk, { top: stone }));
-    f.push(...B(-0.4, -0.3, 0.14, 0.4, 0.3, 0.48, stone, { top: [172, 170, 160] }));
-    // marble table slab with a moulded edge
-    f.push(...B(-0.46, -0.36, 0.48, 0.46, 0.36, 0.62, marble, { top: [226, 224, 214] }));
-    f.push(...B(-0.44, -0.34, 0.62, 0.44, 0.34, 0.66, [232, 230, 220]));
-    if ((o.v & 3) === 1) {
-      // extension tile: a second missal and one candle, no cross
-      f.push(...B(-0.2, 0.06, 0.66, 0.02, 0.24, 0.7, [228, 224, 208], { top: [242, 238, 224] }));
-      f.push(...B(-0.03, -0.225, 0.66, 0.03, -0.185, 0.86, [238, 234, 214]));
-      f.push(...B(-0.03, -0.225, 0.86, 0.03, -0.185, 0.94, [255, 214, 130]));
-    } else {
-      // brass cross standing at the back of the slab
-      f.push(...B(-0.035, -0.12, 0.66, 0.035, -0.05, 1.08, gold));
-      f.push(...B(-0.16, -0.12, 0.84, 0.16, -0.05, 0.91, gold));
-      // an open missal on the slab
-      f.push(...B(-0.2, 0.06, 0.66, 0.02, 0.24, 0.7, [236, 232, 216], { top: [248, 246, 234] }));
-      f.push(...B(0.02, 0.06, 0.66, 0.24, 0.24, 0.7, [228, 224, 208], { top: [242, 238, 224] }));
-      // two candle sticks with warm flames
-      for (const cx of [-0.3, 0.3]) {
-        f.push(...B(cx - 0.035, -0.24, 0.66, cx + 0.035, -0.17, 0.71, gold));
-        f.push(...B(cx - 0.018, -0.225, 0.71, cx + 0.018, -0.185, 0.86, [238, 234, 214]));
-        f.push(...B(cx - 0.018, -0.225, 0.86, cx + 0.018, -0.185, 0.94, [255, 214, 130]));
-      }
+    // two steps and the plinth, running the full two-tile width
+    f.push(...B2(-0.48, -0.38, 0, 0.48, 0.38, 0.14, stoneDk, { top: stone }));
+    f.push(...B2(-0.4, -0.3, 0.14, 0.4, 0.3, 0.48, stone, { top: [172, 170, 160] }));
+    // marble mensa with a moulded edge
+    f.push(...B2(-0.46, -0.36, 0.48, 0.46, 0.36, 0.62, marble, { top: [226, 224, 214] }));
+    f.push(...B2(-0.44, -0.34, 0.62, 0.44, 0.34, 0.66, [232, 230, 220]));
+    // brass cross at the centre of the pair
+    f.push(...B2(-0.035, -0.12, 0.66, 0.035, -0.05, 1.08, gold));
+    f.push(...B2(-0.16, -0.12, 0.84, 0.16, -0.05, 0.91, gold));
+    // an open missal on the slab
+    f.push(...B2(-0.2, 0.06, 0.66, 0.02, 0.24, 0.7, [236, 232, 216], { top: [248, 246, 234] }));
+    f.push(...B2(0.02, 0.06, 0.66, 0.24, 0.24, 0.7, [228, 224, 208], { top: [242, 238, 224] }));
+    // two candle sticks with warm flames
+    for (const cx of [-0.3, 0.3]) {
+      f.push(...B2(cx - 0.035, -0.24, 0.66, cx + 0.035, -0.17, 0.71, gold));
+      f.push(...B2(cx - 0.018, -0.225, 0.71, cx + 0.018, -0.185, 0.86, [238, 234, 214]));
+      f.push(...B2(cx - 0.018, -0.225, 0.86, cx + 0.018, -0.185, 0.94, [255, 214, 130]));
     }
     return f;
   };

@@ -1596,12 +1596,16 @@
     } else if (kind === 'church') {
       const r = rooms[0]; floorRect(r, G.WOOD);
       for (let y = r.y0 + 2; y <= r.y1 - 3; y += 2) for (let x = r.x0 + 1; x <= r.x1 - 1; x++) { if (Math.abs(x - (r.x0 + r.x1) / 2) < 1.5) continue; if (!W.getObj(x, y) && !nearDoor(b, x, y)) W.setObj(x, y, { t: O.BENCH, f: 3, b: b.id, v: 0 }); }
-      // The two-tile altar caps the central aisle; pews face it with f:3 (north).
+      // The two-tile single-object altar caps the central aisle; pews face it with f:3 (north).
       // The central aisle
       // stays clear and the pews begin two tiles south of it.
       const a0 = Math.floor((r.x0 + r.x1) / 2), a1 = a0 + 1, ay = r.y0 + 1;
-      if (!W.getObj(a0, ay) && !nearDoor(b, a0, ay)) W.setObj(a0, ay, { t: O.ALTAR, f: 0, b: b.id, v: 0, loot: 'church' });
-      if (!W.getObj(a1, ay) && !nearDoor(b, a1, ay)) W.setObj(a1, ay, { t: O.ALTAR, f: 0, b: b.id, v: 1, loot: 'church' });
+      if (!W.getObj(a0, ay) && !W.getObj(a1, ay) && !nearDoor(b, a0, ay) && !nearDoor(b, a1, ay)) {
+        // A single object is written to both tiles: one solid, one searchable container.
+        const altar = { t: O.ALTAR, f: 0, b: b.id, v: 0, loot: 'church', spanX: 1, ax: a0, ay: ay };
+        W.setObj(a0, ay, altar); W.setObj(a1, ay, altar);
+        altar.x = a0; altar.y = ay; // setObj stamped the east tile; the object's own position is its anchor
+      }
     } else {
       for (const r of rooms) { r.type = 'office'; floorRect(r, G.CARPET); put(b, r, rng, O.DESK, { loot: 'office' }); put(b, r, rng, O.LOCKER, { loot: 'locker' }); }
     }
