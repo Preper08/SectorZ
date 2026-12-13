@@ -257,9 +257,15 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .ctl { display: grid; grid-template-columns: 150px 1fr; gap: 3px 12px; font-size: 15px; } .ctl b { color: var(--accent); text-align: right; font-weight: 700; }
 .title { background: radial-gradient(ellipse at 30% 60%, rgba(0,0,0,0.1), rgba(0,0,0,0.72)); align-items: stretch; justify-content: flex-start; z-index: 40; }
 /* ---- Christmas update: title-screen decorations only, no gameplay effect ---- */
-.xmas-badge { align-self: flex-start; font-size: 11px; letter-spacing: 0.32em; color: #e8d9a8;
-  border: 1px solid rgba(196, 64, 52, 0.55); background: rgba(60, 12, 14, 0.45);
-  padding: 4px 10px; margin-bottom: -14px; text-transform: uppercase; }
+.xmas-badge { align-self: flex-start; font-size: 12px; letter-spacing: 0.24em; font-weight: 700;
+  color: #f6e2a8; text-transform: uppercase; padding: 6px 26px; margin-bottom: -12px;
+  position: relative; background: linear-gradient(90deg, rgba(126,28,26,0.75), rgba(28,74,44,0.75));
+  border: 1px solid #d8b45a; border-radius: 2px;
+  box-shadow: 0 0 14px rgba(216,180,90,0.28), inset 0 0 10px rgba(0,0,0,0.35); }
+.xmas-badge::before, .xmas-badge::after { content: "✦"; position: absolute; top: 50%;
+  transform: translateY(-50%); color: #f6d777; font-size: 13px; text-shadow: 0 0 8px #f6d777;
+  animation: xmasStar 2s ease-in-out infinite alternate; }
+.xmas-badge::before { left: 8px; } .xmas-badge::after { right: 8px; animation-delay: -1s; }
 .xmas-glow { position: absolute; inset: 0; pointer-events: none; z-index: -1;
   background: radial-gradient(ellipse at 85% 15%, rgba(190, 52, 44, 0.22), transparent 45%),
               radial-gradient(ellipse at 20% 85%, rgba(46, 120, 76, 0.20), transparent 50%); }
