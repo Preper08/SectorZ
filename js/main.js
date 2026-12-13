@@ -33,6 +33,7 @@
     await tick('Almost there…', 1);
     UI.showLoading(false);
     UI.showTitle(true);
+    A.init(); A.setVolume(); A.startTitleMusic(); // title carol from the first frame (resumes on gesture)
     booted = true;
     last = performance.now();
     requestAnimationFrame(loop);
@@ -126,10 +127,8 @@
   // Audio can only start after a user gesture. On the title screen the carol begins on
   // the first click/key; it is stopped again as soon as the game starts.
   function titleAudioUnlock() {
-    if (!UI.open.title || !DSZ.settings.music) return;
+    if (!UI.open.title) return;
     A.init(); A.setVolume(); A.startTitleMusic();
-    window.removeEventListener('pointerdown', titleAudioUnlock);
-    window.removeEventListener('keydown', titleAudioUnlock);
   }
   window.addEventListener('pointerdown', titleAudioUnlock);
   window.addEventListener('keydown', titleAudioUnlock);

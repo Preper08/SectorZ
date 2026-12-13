@@ -285,6 +285,7 @@
     startTitleMusic() {
       if (!ac || xmasTimer) return;
       if (!xmasBus) { xmasBus = ac.createGain(); xmasBus.gain.value = 0.65; xmasBus.connect(musBus); }
+      else xmasBus.gain.setTargetAtTime(0.65, ac.currentTime, 0.05);
       xmasStep = 0; xmasNext = ac.currentTime + 0.08;
       const midi = n => 440 * Math.pow(2, (n - 69) / 12);
       // A soft bell voice: fundamental plus two inharmonic partials with independent decay.
