@@ -309,20 +309,32 @@
           o.connect(g); g.connect(xmasBus); o.start(t); o.stop(t + dur + 0.05);
         });
       };
-      // Two 16-step phrases (32 steps total) so the loop does not feel stuck on one bar.
-      const mel = [76,76,76,0,76,76,76,0,76,79,72,74,76,0,0,0,
-                  76,76,79,79,76,76,76,76,79,79,77,76,74,0,72,0];
-      const harm = [0,0,72,0,0,0,72,0,0,0,0,0,71,0,0,0,
-                    0,0,72,72,0,0,71,71,0,0,0,0,0,0,0,0];
-      const bass = [48,0,0,0,48,0,0,0,50,0,0,0,48,0,0,0,
-                    48,0,0,0,48,0,0,0,50,0,0,0,48,0,0,0];
-      const chords = [[48,52,55], [48,52,55], [50,53,57], [48,52,55]];
-      const STEP = 0.28;
+      // Jingle Bells in C major, exactly as written: E E E / E E E / E G C D / E,
+      // then F F F F / F E E E / E D D E / D G, repeated with the last line G G F D / C.
+      // One step = an eighth note at ~111 BPM; notes fall on even steps (quarter notes).
+      const P1 = [76,0,76,0,76,0,0,0, 76,0,76,0,76,0,0,0,
+                  76,0,79,0,72,0,74,0, 76,0,0,0,0,0,0,0];
+      const P2 = [77,0,77,0,77,0,77,0, 77,0,76,0,76,0,76,0,
+                  76,0,74,0,74,0,76,0, 74,0,79,0,0,0,0,0];
+      const P4 = [77,0,77,0,77,0,77,0, 77,0,76,0,76,0,76,0,
+                  79,0,79,0,77,0,74,0, 72,0,0,0,0,0,0,0];
+      const mel = [...P1, ...P2, ...P1, ...P4];
+      // A quiet third below the held notes; C under E, D under F, E under G.
+      const harm = mel.map((n, i) => (n === 76 || n === 79) && i % 4 === 0 ? 72 :
+                                    (n === 77 && i % 4 === 0) ? 74 : 0);
+      // One root per bar: C C F C, repeated; the last line uses G before returning to C.
+      const bass = [], chords = [];
+      for (let bar = 0; bar < 16; bar++) {
+        const root = bar === 14 ? 43 : (bar % 4 === 2 ? 53 : 48);
+        bass.push(root); for (let k = 1; k < 8; k++) bass.push(0);
+        chords.push(root === 53 ? [53,57,60] : root === 43 ? [43,47,50] : [48,52,55]);
+      }
+      const STEP = 0.27;
       const tick = () => {
         if (!ac) return;
         const now = ac.currentTime;
         while (xmasNext < now + 0.5) {
-          const t = xmasNext, i = xmasStep % 32;
+          const t = xmasNext, i = xmasStep % mel.length;
           if (mel[i]) bell(t, midi(mel[i]), 0.085);
           if (harm[i]) bell(t + 0.015, midi(harm[i]), 0.035);
           if (bass[i]) tone(xmasBus, t, 1.1, midi(bass[i]), midi(bass[i]), 'sine', 0.075, 0.12);
