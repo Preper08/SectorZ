@@ -61,7 +61,7 @@
     UI.setState(S); UI.resetGame(); UI.showLoading(true, 'Starting…', 1); await wait(60);
     UI.showLoading(false); UI.open.win = false; UI.open.menu = false; UI.open.title = false;
     document.getElementById('hud').classList.remove('hidden');
-    A.stopTitleMusic(); A.init(); A.setVolume(); A.startAmbient();
+    A.init(); A.setVolume(); A.startTitleMusic(); A.startAmbient();
     Main.mode = 'play'; R.dirtyAll();
     UI.refresh();
   }
@@ -124,8 +124,8 @@
   window.addEventListener('contextmenu', e => e.preventDefault());
   window.addEventListener('error', e => { window.__dszError = e.error || e.message; });
   window.addEventListener('load', () => { boot().catch(e => { console.error(e); window.__dszError = e; document.getElementById('ltxt').textContent = 'Error: ' + e.message; }); });
-  // Audio can only start after a user gesture. On the title screen the carol begins on
-  // the first click/key; it is stopped again as soon as the game starts.
+  // Audio can only start after a user gesture. The Christmas carol begins on the first
+  // click/key and keeps playing through the game alongside the world ambience.
   function titleAudioUnlock() {
     if (!UI.open.title) return;
     A.init(); A.setVolume();
