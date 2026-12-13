@@ -342,7 +342,8 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .xmas-candy { position: absolute; inset: 0; top: 8px; pointer-events: none; z-index: 2; }
 .xmas-candy i { left: 7%; }
 .xmas-candy i:nth-child(2) { left: 37%; } .xmas-candy i:nth-child(3) { left: 67%; }
-.xmas-candy i:nth-child(n+4) { display: none; }
+.xmas-candy i:nth-child(4) { left: 96%; height: 46px; }
+.xmas-candy i:nth-child(n+5) { display: none; }
 .xmas-candy i { position: absolute; display: block; width: 14px; height: 46px;
   background: repeating-linear-gradient(135deg, #e9e6dc 0 8px, #c8352c 8px 16px);
   border-radius: 7px; box-shadow: 0 2px 8px rgba(0,0,0,0.5), inset -2px 0 3px rgba(0,0,0,0.15);
