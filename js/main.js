@@ -60,7 +60,7 @@
     UI.setState(S); UI.resetGame(); UI.showLoading(true, 'Starting…', 1); await wait(60);
     UI.showLoading(false); UI.open.win = false; UI.open.menu = false; UI.open.title = false;
     document.getElementById('hud').classList.remove('hidden');
-    A.init(); A.setVolume(); A.startAmbient();
+    A.stopTitleMusic(); A.init(); A.setVolume(); A.startAmbient();
     Main.mode = 'play'; R.dirtyAll();
     UI.refresh();
   }
@@ -72,7 +72,7 @@
   Main.toTitle = function () {
     A.engine(false); A.siren(false); UI.hideDeath(); UI.closeWin(); UI.closeMap(); document.getElementById('pause').classList.add('hidden');
     UI.open.menu = false; UI.showLoading(true, 'Returning…', 0.5);
-    setTimeout(() => { startTitleWorld(); Main.mode = 'title'; UI.showLoading(false); UI.showTitle(true); }, 40);
+    setTimeout(() => { startTitleWorld(); Main.mode = 'title'; UI.showLoading(false); UI.showTitle(true); A.init(); A.setVolume(); A.startTitleMusic(); }, 40);
   };
 
   function titleCam(dt) {
@@ -123,4 +123,14 @@
   window.addEventListener('contextmenu', e => e.preventDefault());
   window.addEventListener('error', e => { window.__dszError = e.error || e.message; });
   window.addEventListener('load', () => { boot().catch(e => { console.error(e); window.__dszError = e; document.getElementById('ltxt').textContent = 'Error: ' + e.message; }); });
+  // Audio can only start after a user gesture. On the title screen the carol begins on
+  // the first click/key; it is stopped again as soon as the game starts.
+  function titleAudioUnlock() {
+    if (!UI.open.title || !DSZ.settings.music) return;
+    A.init(); A.setVolume(); A.startTitleMusic();
+    window.removeEventListener('pointerdown', titleAudioUnlock);
+    window.removeEventListener('keydown', titleAudioUnlock);
+  }
+  window.addEventListener('pointerdown', titleAudioUnlock);
+  window.addEventListener('keydown', titleAudioUnlock);
 })();
