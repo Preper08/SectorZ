@@ -305,9 +305,21 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .xmas-tree .star::after { content: ""; position: absolute; left: 50%; top: 50%; width: 80px; height: 80px;
   margin: -40px 0 0 -40px; border-radius: 50%; background: radial-gradient(circle, rgba(255,236,160,0.38), transparent 70%);
   pointer-events: none; z-index: -1; animation: xmasStar 1.8s ease-in-out infinite alternate; }
+/* Tinsel strands looping across the branches. */
+.xmas-tree .tiers::before { content: ''; position: absolute; inset: 0;
+  background: repeating-linear-gradient(158deg, transparent 0 26px, rgba(232,193,90,0.30) 26px 27px),
+              repeating-linear-gradient(22deg, transparent 0 34px, rgba(200,220,235,0.22) 34px 35px);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%); opacity: 0.9; }
+/* Baubles in several colours, dense but small. */
 .xmas-tree .tiers::after { content: ''; position: absolute; inset: 0;
-  background-image: radial-gradient(circle, #d95147 2px, transparent 2.5px), radial-gradient(circle, #e8c15a 2px, transparent 2.5px), radial-gradient(circle, #79c7e8 2px, transparent 2.5px);
-  background-position: 40px 55px, 120px 120px, 80px 200px; background-size: 90px 90px, 105px 105px, 115px 115px; opacity: 0.85; }
+  background-image: radial-gradient(circle, #d95147 3px, transparent 3.5px),
+                    radial-gradient(circle, #e8c15a 3px, transparent 3.5px),
+                    radial-gradient(circle, #79c7e8 3px, transparent 3.5px),
+                    radial-gradient(circle, #c77fd0 2.5px, transparent 3px),
+                    radial-gradient(circle, #f2f2e8 2px, transparent 2.5px);
+  background-position: 30px 40px, 110px 95px, 65px 165px, 150px 200px, 95px 250px;
+  background-size: 80px 75px, 95px 90px, 100px 95px, 110px 105px, 120px 115px;
+  opacity: 0.95; }
 .xmas-tree .gifts { position: absolute; left: 50%; bottom: 22px; width: 160px; height: 52px; margin-left: -80px; }
 .xmas-tree .gifts i { position: absolute; bottom: 0; width: 44px; height: 36px; background: #8e2f2a; border: 2px solid rgba(0,0,0,0.4); }
 .xmas-tree .gifts i::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 8px; margin-left: -4px; background: #e8c15a; }
@@ -344,14 +356,14 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .xmas-candy i:nth-child(2) { left: 37%; } .xmas-candy i:nth-child(3) { left: 67%; }
 .xmas-candy i:nth-child(4) { left: 96%; }
 .xmas-candy i:nth-child(n+5) { display: none; }
-.xmas-candy i { position: absolute; display: block; width: 14px; height: 46px;
-  background: repeating-linear-gradient(135deg, #e9e6dc 0 8px, #c8352c 8px 16px);
-  border-radius: 7px; box-shadow: 0 2px 8px rgba(0,0,0,0.5), inset -2px 0 3px rgba(0,0,0,0.15);
+.xmas-candy i { position: absolute; display: block; width: 8px; height: 36px;
+  background: repeating-linear-gradient(135deg, #e9e6dc 0 5px, #c8352c 5px 10px);
+  border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.5), inset -1px 0 2px rgba(0,0,0,0.15);
   transform-origin: 50% -10px; animation: xmasSwing 3.8s ease-in-out infinite alternate; }
-.xmas-candy i::before { content: ""; position: absolute; top: -9px; left: 0; width: 14px; height: 14px;
-  background: repeating-linear-gradient(135deg, #e9e6dc 0 8px, #c8352c 8px 16px);
-  border-radius: 14px 14px 0 0; clip-path: polygon(0 45%, 100% 45%, 100% 100%, 0 100%); }
-.xmas-candy i:nth-child(2) { animation-delay: -1.9s; height: 40px; }
+.xmas-candy i::before { content: ""; position: absolute; top: -6px; left: 0; width: 8px; height: 8px;
+  background: repeating-linear-gradient(135deg, #e9e6dc 0 5px, #c8352c 5px 10px);
+  border-radius: 8px 8px 0 0; clip-path: polygon(0 45%, 100% 45%, 100% 100%, 0 100%); }
+.xmas-candy i:nth-child(2) { animation-delay: -1.9s; height: 32px; }
 /* A chocolate bar at the far right end, replacing the extra stocking. */
 .xmas-bars { position: absolute; inset: 0; top: 12px; pointer-events: none; z-index: 1; }
 .xmas-bars i { position: absolute; left: 96%; display: block; width: 20px; height: 30px;
