@@ -316,7 +316,21 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .xmas-stockings { position: absolute; top: 14px; left: 0; right: 0; display: flex; justify-content: center; gap: 26vw; pointer-events: none; z-index: 1; }
 .xmas-stockings i { width: 18px; height: 30px; background: #a8322c; position: relative; border-radius: 0 0 8px 8px; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.25); }
 .xmas-stockings i::before { content: ''; position: absolute; top: -4px; left: -3px; right: -3px; height: 8px; background: #e8e6dc; border-radius: 4px; }
-.xmas-santa { position: absolute; right: 21vw; bottom: 9vh; width: 46px; height: 80px; pointer-events: none; opacity: 0.9; z-index: 0; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.7)); }
+/* Golden bells hanging from the garland: soft swing + metallic sheen. */
+.xmas-bells { position: absolute; top: 16px; left: 0; right: 0; display: flex;
+  justify-content: center; gap: 13vw; pointer-events: none; z-index: 1; }
+.xmas-bells i { position: relative; display: block; width: 22px; height: 20px;
+  background: radial-gradient(circle at 35% 30%, #fff3bc 0%, #e6bb54 35%, #a9781f 75%, #6e4a12 100%);
+  border-radius: 50% 50% 42% 42% / 55% 55% 70% 70%;
+  box-shadow: inset -3px -2px 5px rgba(80,50,10,0.45), 0 0 12px rgba(240,200,90,0.45);
+  transform-origin: 50% -10px; animation: xmasSwing 3.2s ease-in-out infinite alternate; }
+.xmas-bells i::before { content: ""; position: absolute; top: -14px; left: 50%; width: 2px; height: 14px;
+  margin-left: -1px; background: #d8b45a; }
+.xmas-bells i::after { content: ""; position: absolute; bottom: -4px; left: 50%; width: 6px; height: 6px;
+  margin-left: -3px; border-radius: 50%; background: #f6d777; box-shadow: 0 0 8px #f6d777; }
+.xmas-bells i:nth-child(2n) { animation-delay: -1.4s; width: 18px; height: 17px; }
+.xmas-bells i:nth-child(3n) { animation-delay: -0.6s; }
+@keyframes xmasSwing { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }.xmas-santa { position: absolute; right: 21vw; bottom: 9vh; width: 46px; height: 80px; pointer-events: none; opacity: 0.9; z-index: 0; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.7)); }
 .xmas-santa .hat { position: absolute; top: 2px; left: 8px; width: 30px; height: 12px; background: #b8322c; border-radius: 14px 14px 0 0; transform: rotate(-8deg); }
 .xmas-santa .hat::after { content: ''; position: absolute; right: -2px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #eee; }
 .xmas-santa .face { position: absolute; top: 11px; left: 12px; width: 22px; height: 20px; background: #d9a07a; border-radius: 50%; }
