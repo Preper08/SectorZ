@@ -315,15 +315,16 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .xmas-tree .gifts i:nth-child(3) { left: 72px; background: #2e4e8a; width: 30px; height: 24px; }
 /* Stockings hang together above the tree; candy canes and bells alternate across the middle. */
 .xmas-stockings { position: absolute; inset: 0; top: 12px; pointer-events: none; z-index: 1; }
-.xmas-stockings i { position: absolute; left: 76%; width: 16px; height: 28px; background: #a8322c;
+.xmas-stockings i { position: absolute; left: 27%; width: 16px; height: 28px; background: #a8322c;
   border-radius: 0 0 7px 7px; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.25); }
-.xmas-stockings i:nth-child(2) { left: 86%; } .xmas-stockings i:nth-child(3) { left: 96%; }
+.xmas-stockings i { left: 27%; }
+.xmas-stockings i:nth-child(2) { left: 57%; } .xmas-stockings i:nth-child(3) { left: 87%; }
 .xmas-stockings i:nth-child(n+4) { display: none; }
 .xmas-stockings i::before { content: ''; position: absolute; top: -4px; left: -3px; right: -3px; height: 8px; background: #e8e6dc; border-radius: 4px; }
 /* Golden bells hanging from the garland: soft swing + metallic sheen. */
 .xmas-bells { position: absolute; inset: 0; top: 10px; pointer-events: none; z-index: 1; }
 .xmas-bells i { left: 17%; }
-.xmas-bells i:nth-child(2) { left: 37%; } .xmas-bells i:nth-child(3) { left: 57%; }
+.xmas-bells i:nth-child(2) { left: 47%; } .xmas-bells i:nth-child(3) { left: 77%; }
 .xmas-bells i:nth-child(n+4) { display: none; }
 .xmas-bells i { position: absolute; display: block; width: 22px; height: 20px;
   background: radial-gradient(circle at 35% 30%, #fff3bc 0%, #e6bb54 35%, #a9781f 75%, #6e4a12 100%);
@@ -340,7 +341,7 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 /* A few small candy canes, kept sparse so the garland stays readable. */
 .xmas-candy { position: absolute; inset: 0; top: 8px; pointer-events: none; z-index: 2; }
 .xmas-candy i { left: 7%; }
-.xmas-candy i:nth-child(2) { left: 27%; } .xmas-candy i:nth-child(3) { left: 47%; }
+.xmas-candy i:nth-child(2) { left: 37%; } .xmas-candy i:nth-child(3) { left: 67%; }
 .xmas-candy i:nth-child(n+4) { display: none; }
 .xmas-candy i { position: absolute; display: block; width: 14px; height: 46px;
   background: repeating-linear-gradient(135deg, #e9e6dc 0 8px, #c8352c 8px 16px);
