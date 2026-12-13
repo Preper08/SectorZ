@@ -52,6 +52,11 @@
   }
 
   async function begin(saved) {
+    if (Main.starting) return;
+    Main.starting = true;
+    // The first click is the gesture that unlocks audio. Keep the title screen up for a
+    // moment so its Christmas carol is actually heard before the game starts.
+    if (UI.open.title) await wait(1500);
     UI.showTitle(false); UI.hideDeath(); UI.showLoading(true, 'Generating town…', 0.15);
     await wait(40);
     const seed = saved ? saved.seed : ((Math.random() * 1e9) | 0);
@@ -64,6 +69,7 @@
     A.stopTitleMusic(); A.init(); A.setVolume(); A.startAmbient();
     Main.mode = 'play'; R.dirtyAll();
     UI.refresh();
+    Main.starting = false;
   }
   // New Game must always start clean: developer mode is a persisted setting, so clear it here
   // (and save it) before generating the world, otherwise a previously enabled God Mode would be
