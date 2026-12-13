@@ -128,7 +128,10 @@
   // the first click/key; it is stopped again as soon as the game starts.
   function titleAudioUnlock() {
     if (!UI.open.title) return;
-    A.init(); A.setVolume(); A.startTitleMusic();
+    A.init(); A.setVolume();
+    // The context was suspended at boot, so the first schedule was lost. Rebuild the
+    // carol from the live clock now that the browser allows audio to play.
+    A.stopTitleMusic(); A.startTitleMusic();
   }
   window.addEventListener('pointerdown', titleAudioUnlock);
   window.addEventListener('keydown', titleAudioUnlock);
