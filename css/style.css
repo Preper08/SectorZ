@@ -318,8 +318,8 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .xmas-stockings i { position: absolute; left: 27%; width: 16px; height: 28px; background: #a8322c;
   border-radius: 0 0 7px 7px; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.25); }
 .xmas-stockings i { left: 27%; }
-.xmas-stockings i:nth-child(2) { left: 57%; } .xmas-stockings i:nth-child(3) { left: 87%; }
-.xmas-stockings i:nth-child(n+4) { display: none; }
+.xmas-stockings i:nth-child(2) { left: 57%; } .xmas-stockings i:nth-child(3) { left: 86%; } .xmas-stockings i:nth-child(4) { left: 96%; }
+.xmas-stockings i:nth-child(n+5) { display: none; }
 .xmas-stockings i::before { content: ''; position: absolute; top: -4px; left: -3px; right: -3px; height: 8px; background: #e8e6dc; border-radius: 4px; }
 /* Golden bells hanging from the garland: soft swing + metallic sheen. */
 .xmas-bells { position: absolute; inset: 0; top: 10px; pointer-events: none; z-index: 1; }
