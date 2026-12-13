@@ -333,15 +333,15 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 @keyframes xmasSwing { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
 /* A few small candy canes, kept sparse so the garland stays readable. */
 .xmas-candy { position: absolute; top: 18px; left: 0; right: 0; display: flex;
-  justify-content: center; gap: 34vw; pointer-events: none; z-index: 1; }
-.xmas-candy i { position: relative; display: block; width: 8px; height: 24px;
-  background: repeating-linear-gradient(135deg, #e9e6dc 0 5px, #c8352c 5px 10px);
-  border-radius: 4px; box-shadow: 0 1px 5px rgba(0,0,0,0.4);
-  transform-origin: 50% -6px; animation: xmasSwing 3.8s ease-in-out infinite alternate; }
-.xmas-candy i::before { content: ""; position: absolute; top: -5px; left: 0; width: 8px; height: 8px;
-  background: repeating-linear-gradient(135deg, #e9e6dc 0 5px, #c8352c 5px 10px);
-  border-radius: 8px 8px 0 0; clip-path: polygon(0 40%, 100% 40%, 100% 100%, 0 100%); }
-.xmas-candy i:nth-child(2n) { animation-delay: -1.9s; height: 20px; }
+  justify-content: center; gap: 30vw; pointer-events: none; z-index: 2; }
+.xmas-candy i { position: relative; display: block; width: 14px; height: 46px;
+  background: repeating-linear-gradient(135deg, #e9e6dc 0 8px, #c8352c 8px 16px);
+  border-radius: 7px; box-shadow: 0 2px 8px rgba(0,0,0,0.5), inset -2px 0 3px rgba(0,0,0,0.15);
+  transform-origin: 50% -10px; animation: xmasSwing 3.8s ease-in-out infinite alternate; }
+.xmas-candy i::before { content: ""; position: absolute; top: -9px; left: 0; width: 14px; height: 14px;
+  background: repeating-linear-gradient(135deg, #e9e6dc 0 8px, #c8352c 8px 16px);
+  border-radius: 14px 14px 0 0; clip-path: polygon(0 45%, 100% 45%, 100% 100%, 0 100%); }
+.xmas-candy i:nth-child(2n) { animation-delay: -1.9s; height: 40px; }
 .xmas-santa { position: absolute; right: 21vw; bottom: 9vh; width: 46px; height: 80px; pointer-events: none; opacity: 0.9; z-index: 0; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.7)); }
 .xmas-santa .hat { position: absolute; top: 2px; left: 8px; width: 30px; height: 12px; background: #b8322c; border-radius: 14px 14px 0 0; transform: rotate(-8deg); }
 .xmas-santa .hat::after { content: ''; position: absolute; right: -2px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #eee; }
