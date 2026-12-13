@@ -333,7 +333,7 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .xmas-stockings i:nth-child(2) { left: 57%; } .xmas-stockings i:nth-child(3) { left: 86%; }
 .xmas-stockings i:nth-child(n+4) { display: none; }
 .xmas-stockings i::before { content: ''; position: absolute; top: -4px; left: -3px; right: -3px; height: 8px; background: #e8e6dc; border-radius: 4px; }
-/* Golden bells hanging from the garland: soft swing + metallic sheen. */
+/* Bells hanging from the garland: gold, red and green festive finishes. */
 .xmas-bells { position: absolute; inset: 0; top: 10px; pointer-events: none; z-index: 1; }
 .xmas-bells i { left: 17%; }
 .xmas-bells i:nth-child(2) { left: 47%; } .xmas-bells i:nth-child(3) { left: 77%; }
@@ -349,6 +349,14 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
   margin-left: -3px; border-radius: 50%; background: #f6d777; box-shadow: 0 0 8px #f6d777; }
 .xmas-bells i:nth-child(2) { animation-delay: -1.4s; width: 18px; height: 17px; }
 .xmas-bells i:nth-child(3) { animation-delay: -0.6s; }
+.xmas-bells i:nth-child(2) { background: radial-gradient(circle at 35% 30%, #ff9b8f 0%, #d95147 35%, #8f2a24 75%, #561612 100%);
+  box-shadow: inset -3px -2px 5px rgba(50,10,8,0.45), 0 0 12px rgba(217,81,71,0.45); }
+.xmas-bells i:nth-child(2)::before { background: #d95147; }
+.xmas-bells i:nth-child(2)::after { background: #ff9b8f; box-shadow: 0 0 8px #ff9b8f; }
+.xmas-bells i:nth-child(3) { background: radial-gradient(circle at 35% 30%, #9ee0b0 0%, #57b978 35%, #2f6b45 75%, #173a24 100%);
+  box-shadow: inset -3px -2px 5px rgba(10,40,20,0.45), 0 0 12px rgba(87,185,120,0.45); }
+.xmas-bells i:nth-child(3)::before { background: #57b978; }
+.xmas-bells i:nth-child(3)::after { background: #9ee0b0; box-shadow: 0 0 8px #9ee0b0; }
 @keyframes xmasSwing { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
 /* A few small candy canes, kept sparse so the garland stays readable. */
 .xmas-candy { position: absolute; inset: 0; top: 8px; pointer-events: none; z-index: 2; }
