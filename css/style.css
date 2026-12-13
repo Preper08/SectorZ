@@ -306,7 +306,7 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .xmas-stockings { position: absolute; top: 14px; left: 0; right: 0; display: flex; justify-content: center; gap: 26vw; pointer-events: none; z-index: 1; }
 .xmas-stockings i { width: 18px; height: 30px; background: #a8322c; position: relative; border-radius: 0 0 8px 8px; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.25); }
 .xmas-stockings i::before { content: ''; position: absolute; top: -4px; left: -3px; right: -3px; height: 8px; background: #e8e6dc; border-radius: 4px; }
-.xmas-santa { position: absolute; left: 4vw; bottom: 9vh; width: 46px; height: 80px; pointer-events: none; opacity: 0.9; z-index: 0; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.7)); }
+.xmas-santa { position: absolute; right: 21vw; bottom: 9vh; width: 46px; height: 80px; pointer-events: none; opacity: 0.9; z-index: 0; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.7)); }
 .xmas-santa .hat { position: absolute; top: 2px; left: 8px; width: 30px; height: 12px; background: #b8322c; border-radius: 14px 14px 0 0; transform: rotate(-8deg); }
 .xmas-santa .hat::after { content: ''; position: absolute; right: -2px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #eee; }
 .xmas-santa .face { position: absolute; top: 11px; left: 12px; width: 22px; height: 20px; background: #d9a07a; border-radius: 50%; }
@@ -314,7 +314,7 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .xmas-santa .body { position: absolute; top: 36px; left: 6px; width: 34px; height: 40px; background: #a8322c; border-radius: 12px 12px 4px 4px; }
 .xmas-santa .body::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 6px; width: 6px; margin-left: -3px; background: #2d2f33; }
 @keyframes xmasStar { from { opacity: 0.5; transform: scale(0.85); } to { opacity: 1; transform: scale(1.1); } }
-@media (max-width: 900px) { .xmas-tree { right: 2vw; bottom: 6vh; transform: scale(0.6); opacity: 0.5; } .xmas-santa { left: 1vw; transform: scale(0.6); } }.titlebox { margin: auto auto auto 9vw; display: flex; flex-direction: column; gap: 26px; }
+@media (max-width: 900px) { .xmas-tree { right: 2vw; bottom: 6vh; transform: scale(0.6); opacity: 0.5; } .xmas-santa { right: 17vw; bottom: 6vh; transform: scale(0.6); } }.titlebox { margin: auto auto auto 9vw; display: flex; flex-direction: column; gap: 26px; }
 .logo { display: flex; flex-direction: column; line-height: 0.86; font-weight: 700; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.8)); }
 .logo .l1 { font-size: 40px; letter-spacing: 0.7em; color: var(--dim); padding-left: 4px; }
 .logo .l2 { font-size: clamp(64px, 10vw, 132px); letter-spacing: 0.04em; color: #e6e6e6; }
