@@ -1036,16 +1036,19 @@
       const ch = V(TOT * 0.28, -2.8); ctx.fillStyle = '#555b5d'; ctx.fillRect(ch[0] - 1.2, ch[1] - 0.8, 2.4, 1.6); // charging handle
       const a0 = V(TOT * -0.12, -1.2), a1 = V(TOT * 0.34, -1.2);
       hl(a0[0], a0[1], a1[0], a1[1], 0.9);
-      // Laser sight: a thin red beam from the muzzle along the aim axis, only while aiming.
-      // It stops at the first solid tile on the firing line (walls, furniture, closed doors).
-      // Purely visual - spread, damage and recoil are unchanged.
+      // Laser sight: a thin red beam from the muzzle, only while aiming. It traces the
+      // ACTUAL firing line (p.aimAng, same as bullets) - not p.ang, which lags behind the
+      // mouse while turning and would make the beam point somewhere else for a few frames.
+      // It stops at the first solid tile; spread, damage and recoil are unchanged.
       if (p && p.aiming) {
-        const maxWorld = 14;
+        const maxWorld = 14, ac = Math.cos(p.aimAng), as = Math.sin(p.aimAng);
         const hit = DSZ.World.raycastSolid(p.x, p.y,
-          p.x + Math.cos(p.ang) * maxWorld, p.y + Math.sin(p.ang) * maxWorld);
+          p.x + ac * maxWorld, p.y + as * maxWorld);
         const span = hit ? Math.max(0.2, hit.t - 0.5) : maxWorld;
-        const len = Math.min(450, span * Math.hypot(fx, fy) / 0.5);
-        const ex = tipx + px * len, ey = tipy + py * len;
+        // iso projection of one world unit along the firing direction
+        const vx = (ac - as) * 32, vy = (ac + as) * 16, vl = Math.hypot(vx, vy) || 1;
+        const len = Math.min(450, span * vl);
+        const ex = tipx + vx / vl * len, ey = tipy + vy / vl * len;
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         ctx.strokeStyle = 'rgba(255,60,45,0.08)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(tipx, tipy); ctx.lineTo(ex, ey); ctx.stroke();
