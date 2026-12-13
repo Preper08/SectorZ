@@ -342,7 +342,12 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .xmas-candy { position: absolute; inset: 0; top: 8px; pointer-events: none; z-index: 2; }
 .xmas-candy i { left: 7%; }
 .xmas-candy i:nth-child(2) { left: 37%; } .xmas-candy i:nth-child(3) { left: 67%; }
-.xmas-candy i:nth-child(4) { left: 96%; height: 46px; }
+.xmas-candy i:nth-child(4) { left: 96%; top: 10px; width: 16px; height: 40px; border-radius: 8px; }
+/* The rightmost cane is a proper J: a striped shaft plus a curved hook at the top. */
+.xmas-candy i:nth-child(4)::before { content: ""; position: absolute; top: auto; bottom: -14px; left: 0;
+  width: 20px; height: 20px; background: repeating-linear-gradient(135deg, #e9e6dc 0 7px, #c8352c 7px 14px);
+  border-radius: 50%; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 55%, 55% 55%); }
+.xmas-candy i:nth-child(4)::after { content: none; }
 .xmas-candy i:nth-child(n+5) { display: none; }
 .xmas-candy i { position: absolute; display: block; width: 14px; height: 46px;
   background: repeating-linear-gradient(135deg, #e9e6dc 0 8px, #c8352c 8px 16px);
