@@ -305,21 +305,29 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .xmas-tree .star::after { content: ""; position: absolute; left: 50%; top: 50%; width: 80px; height: 80px;
   margin: -40px 0 0 -40px; border-radius: 50%; background: radial-gradient(circle, rgba(255,236,160,0.38), transparent 70%);
   pointer-events: none; z-index: -1; animation: xmasStar 1.8s ease-in-out infinite alternate; }
-/* Tinsel strands looping across the branches. */
+/* Three tinsel strands in gold, silver and warm white. */
 .xmas-tree .tiers::before { content: ''; position: absolute; inset: 0;
-  background: repeating-linear-gradient(158deg, transparent 0 26px, rgba(232,193,90,0.30) 26px 27px),
-              repeating-linear-gradient(22deg, transparent 0 34px, rgba(200,220,235,0.22) 34px 35px);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%); opacity: 0.9; }
-/* Baubles in several colours, dense but small. */
+  background: repeating-linear-gradient(158deg, transparent 0 23px, rgba(232,193,90,0.34) 23px 24px),
+              repeating-linear-gradient(22deg, transparent 0 29px, rgba(200,220,235,0.26) 29px 30px),
+              repeating-linear-gradient(90deg, transparent 0 47px, rgba(255,240,200,0.16) 47px 48px);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%); opacity: 1; }
+/* Dense baubles plus glowing fairy lights with a soft halo. */
 .xmas-tree .tiers::after { content: ''; position: absolute; inset: 0;
-  background-image: radial-gradient(circle, #d95147 3px, transparent 3.5px),
-                    radial-gradient(circle, #e8c15a 3px, transparent 3.5px),
-                    radial-gradient(circle, #79c7e8 3px, transparent 3.5px),
-                    radial-gradient(circle, #c77fd0 2.5px, transparent 3px),
-                    radial-gradient(circle, #f2f2e8 2px, transparent 2.5px);
-  background-position: 30px 40px, 110px 95px, 65px 165px, 150px 200px, 95px 250px;
-  background-size: 80px 75px, 95px 90px, 100px 95px, 110px 105px, 120px 115px;
-  opacity: 0.95; }
+  background-image: radial-gradient(circle, #d95147 3.5px, transparent 4px),
+                    radial-gradient(circle, #e8c15a 3.5px, transparent 4px),
+                    radial-gradient(circle, #79c7e8 3.5px, transparent 4px),
+                    radial-gradient(circle, #c77fd0 3px, transparent 3.5px),
+                    radial-gradient(circle, #f2f2e8 2.5px, transparent 3px),
+                    radial-gradient(circle, #ffd070 2px, transparent 3px),
+                    radial-gradient(circle, #ff9a6a 2px, transparent 3px),
+                    radial-gradient(circle, rgba(255,224,150,0.55) 0 5px, transparent 6px),
+                    radial-gradient(circle, rgba(150,220,255,0.45) 0 5px, transparent 6px),
+                    radial-gradient(circle, rgba(255,160,120,0.40) 0 5px, transparent 6px);
+  background-position: 20px 30px, 90px 70px, 50px 130px, 140px 175px, 80px 230px,
+                       150px 60px, 30px 200px, 110px 120px, 60px 260px, 170px 230px;
+  background-size: 62px 58px, 68px 64px, 72px 70px, 76px 74px, 82px 80px,
+                   88px 86px, 94px 92px, 96px 94px, 100px 98px, 104px 102px;
+  opacity: 1; }
 .xmas-tree .gifts { position: absolute; left: 50%; bottom: 22px; width: 160px; height: 52px; margin-left: -80px; }
 .xmas-tree .gifts i { position: absolute; bottom: 0; width: 44px; height: 36px; background: #8e2f2a; border: 2px solid rgba(0,0,0,0.4); }
 .xmas-tree .gifts i::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 8px; margin-left: -4px; background: #e8c15a; }
