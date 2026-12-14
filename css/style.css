@@ -299,12 +299,20 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
   clip-path: polygon(50% 0, 100% 100%, 0 100%); filter: drop-shadow(0 6px 10px rgba(0,0,0,0.7)); }
 .xmas-tree .trunk { position: absolute; left: 50%; bottom: 0; width: 18px; height: 36px;
   margin-left: -9px; background: #3a2418; }
-.xmas-tree .star { position: absolute; top: -26px; left: 50%; margin-left: -19px; color: #ffe9a8;
-  font-size: 40px; line-height: 1; text-shadow: 0 0 8px #fff3c4, 0 0 20px #f6d777, 0 0 34px rgba(246,215,119,0.7);
-  animation: xmasStar 1.8s ease-in-out infinite alternate; z-index: 2; }
-.xmas-tree .star::after { content: ""; position: absolute; left: 50%; top: 50%; width: 80px; height: 80px;
-  margin: -40px 0 0 -40px; border-radius: 50%; background: radial-gradient(circle, rgba(255,236,160,0.38), transparent 70%);
-  pointer-events: none; z-index: -1; animation: xmasStar 1.8s ease-in-out infinite alternate; }
+.xmas-tree .star { position: absolute; top: -26px; left: 50%; margin-left: -19px; color: #fff6cc;
+  font-size: 40px; line-height: 1;
+  text-shadow: 0 0 6px #fffef0, 0 0 14px #fff0b0, 0 0 28px #f6d777, 0 0 46px rgba(246,215,119,0.9), 0 0 70px rgba(255,200,90,0.55);
+  animation: xmasStarBright 2.2s ease-in-out infinite alternate; z-index: 2; }
+.xmas-tree .star::before { content: ""; position: absolute; left: 50%; top: 50%; width: 150px; height: 150px;
+  margin: -75px 0 0 -75px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,246,200,0.5) 0%, rgba(255,215,119,0.18) 38%, transparent 70%);
+  pointer-events: none; z-index: -2; animation: xmasStarBright 2.2s ease-in-out infinite alternate; }
+.xmas-tree .star::after { content: ""; position: absolute; left: 50%; top: 50%; width: 96px; height: 96px;
+  margin: -48px 0 0 -48px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,240,0.7) 0%, rgba(255,230,150,0.4) 32%, transparent 70%);
+  pointer-events: none; z-index: -1; animation: xmasStarBright 2.2s ease-in-out infinite alternate; }
+@keyframes xmasStarBright { from { opacity: 0.72; filter: brightness(1); transform: scale(0.94); }
+  to { opacity: 1; filter: brightness(1.4); transform: scale(1.08); } }
 /* Three tinsel strands in gold, silver and warm white. */
 .xmas-tree .tiers::before { content: ''; position: absolute; inset: 0;
   background: repeating-linear-gradient(158deg, transparent 0 23px, rgba(232,193,90,0.34) 23px 24px),
