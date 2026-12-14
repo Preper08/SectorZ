@@ -262,8 +262,8 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
   position: relative; background: linear-gradient(90deg, rgba(126,28,26,0.75), rgba(28,74,44,0.75));
   border: 1px solid #d8b45a; border-radius: 2px;
   box-shadow: 0 0 14px rgba(216,180,90,0.28), inset 0 0 10px rgba(0,0,0,0.35); }
-.xmas-badge::before, .xmas-badge::after { content: "✦"; position: absolute; top: 50%;
-  transform: translateY(-50%); color: #f6d777; font-size: 24px; text-shadow: 0 0 12px #f6d777;
+.xmas-badge::before, .xmas-badge::after { content: "✦"; position: absolute; top: -12px;
+  transform: none; color: #f6d777; font-size: 24px; text-shadow: 0 0 12px #f6d777;
   animation: xmasStar 2s ease-in-out infinite alternate; z-index: 1; }
 .xmas-badge::before { left: 8px; } .xmas-badge::after { right: 8px; animation-delay: -1s; }
 .xmas-glow { position: absolute; inset: 0; pointer-events: none; z-index: -1;
