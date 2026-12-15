@@ -1155,12 +1155,16 @@
   function drawHeld(it, p, hx, hy, S, skin, hx2, hy2) {
     // 3D direction from hand along facing, with elevation. No extra offset: in the live game the
     // facing angle turns smoothly, so any weapon bias reads as the barrel bending in the hands.
-    const a = p.ang;
+    // The figure sprite is rendered at 16 quantised headings; use the same angle here or the
+    // weapon drifts off the hands by up to 11 degrees between sprite buckets.
+    const nq = DSZ.Fig ? DSZ.Fig.NANG : 16;
+    const a = Math.round(p.ang / (Math.PI * 2) * nq) / nq * Math.PI * 2;
     const ca = Math.cos(a), sa = Math.sin(a);
     let el = 0, L = 0.5, th = 3.4, col = '#2a2a2e', col2 = '#555';
     const wf = WEAPON_FIGS[it.id];
     if (wf) {
       L = wf.len; th = wf.th;
+      if (it.type === 'gun') { L *= 0.92; th *= 0.9; }
       if (it.type === 'gun') { col = it.col || '#333'; el = it.id === 'smg' ? -0.3 : 0; } // SMG sits a touch lower in the hands
       else if (it.type === 'melee') {
         col = it.col || '#aaa';
@@ -1234,24 +1238,23 @@
       }
       if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood, px, py, nx, ny, fx, fy, tipx, tipy, p, it });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); } // unknown gun fallback
-      // The pistol/SMG grip runs straight through the wrist anchor, so painting the whole weapon
-      // over the fist made it look glued on. A short knuckle bar across the grip puts the fingers
-      // back in front of it — the hand reads as holding the grip instead of wearing it.
-      if (skin && (it.id === 'pistol' || it.id === 'smg')) {
+      // Every gun now paints its gripping fingers over the weapon. Without this the weapon
+      // covered the hands whenever the holding wrist was nearer the camera, so the gun looked
+      // glued to the sprite instead of held. Two short knuckle bars: trigger hand and off hand.
+      if (skin) {
         const c = 'rgb(' + (skin[0] | 0) + ',' + (skin[1] | 0) + ',' + (skin[2] | 0) + ')';
         const knuckle = (kx0, ky0, reach, scale) => {
           const kx = px * reach, ky = py * reach;
-          ctx.strokeStyle = 'rgba(12,8,6,0.38)'; ctx.lineWidth = 3.6 * scale;
+          ctx.strokeStyle = 'rgba(12,8,6,0.4)'; ctx.lineWidth = 3.4 * scale;
           ctx.beginPath(); ctx.moveTo(kx0 - kx, ky0 - ky); ctx.lineTo(kx0 + kx, ky0 + ky); ctx.stroke();
-          ctx.strokeStyle = c; ctx.lineWidth = 2.4 * scale;
+          ctx.strokeStyle = c; ctx.lineWidth = 2.3 * scale;
           ctx.beginPath(); ctx.moveTo(kx0 - kx, ky0 - ky); ctx.lineTo(kx0 + kx, ky0 + ky); ctx.stroke();
         };
-        if (it.id === 'pistol') knuckle(hx, hy, 1.6, 1); // pistol: fist over the grip
-        if (it.id === 'smg' && Math.sin(p.ang) < 0) knuckle(hx + nx * 0.4, hy + ny * 0.4, 1.1, 1.1); // rear angles: fist close to the grip
-        // The off hand stays behind the SMG so it never hides the receiver or handguard.
+        knuckle(hx, hy, it.id === 'pistol' ? 1.6 : 1.5, 1); // trigger hand on the grip
+        if (it.id !== 'pistol') knuckle(hx2, hy2, 1.4, 0.95); // support hand on the fore-end
       }
-      // The figure now draws its own hand caps at both wrists. A single knuckle repaint here made
-      // one hand look stronger than the other, so no weapon gets this overlay any more.
+      // The figure now draws its own hand caps at both wrists. A single knuckle repaint on a melee
+      // weapon made one hand look stronger than the other, so melee weapons get no extra overlay.
       if (skin && it.type !== 'gun') {
         const c = 'rgb(' + (skin[0] | 0) + ',' + (skin[1] | 0) + ',' + (skin[2] | 0) + ')';
         ctx.strokeStyle = 'rgba(12,8,6,0.7)'; ctx.lineWidth = 5.4;
