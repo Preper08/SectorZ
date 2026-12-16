@@ -257,15 +257,17 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .ctl { display: grid; grid-template-columns: 150px 1fr; gap: 3px 12px; font-size: 15px; } .ctl b { color: var(--accent); text-align: right; font-weight: 700; }
 .title { background: radial-gradient(ellipse at 30% 60%, rgba(0,0,0,0.1), rgba(0,0,0,0.72)); align-items: stretch; justify-content: flex-start; z-index: 40; }
 /* ---- Christmas update: title-screen decorations only, no gameplay effect ---- */
-.xmas-badge { align-self: flex-start; font-size: 12px; letter-spacing: 0.24em; font-weight: 700;
-  color: #f6e2a8; text-transform: uppercase; padding: 6px 26px; margin-bottom: -12px;
-  position: relative; background: linear-gradient(90deg, rgba(126,28,26,0.75), rgba(28,74,44,0.75));
-  border: 1px solid #d8b45a; border-radius: 2px;
-  box-shadow: 0 0 14px rgba(216,180,90,0.28), inset 0 0 10px rgba(0,0,0,0.35); }
-.xmas-badge::before, .xmas-badge::after { content: "✦"; position: absolute; top: -12px;
-  transform: none; color: #f6d777; font-size: 24px; text-shadow: 0 0 12px #f6d777;
-  animation: xmasStar 2s ease-in-out infinite alternate; z-index: 1; }
-.xmas-badge::before { left: 8px; } .xmas-badge::after { right: 8px; animation-delay: -1s; }
+.xmas-badge { align-self: flex-start; position: relative;
+  display: inline-flex; align-items: center; gap: 14px;
+  font-size: 19px; letter-spacing: 0.26em; font-weight: 800; line-height: 1.15;
+  color: #fff2c2; text-transform: uppercase; padding: 4px 0; margin-bottom: -8px;
+  background: none; border: 0; border-radius: 0;
+  text-shadow: 0 0 13px rgba(246,215,119,0.8), 0 2px 0 rgba(0,0,0,0.75);
+  animation: xmasBadgeGlow 2.8s ease-in-out infinite alternate; }
+.xmas-badge-star { color: #ffdf7a; font-size: 21px; line-height: 1;
+  text-shadow: 0 0 12px #ffdf7a, 0 0 24px rgba(255,190,60,0.55);
+  animation: xmasStar 1.9s ease-in-out infinite alternate; }
+.xmas-badge-star:last-child { animation-delay: -0.95s; }
 .xmas-glow { position: absolute; inset: 0; pointer-events: none; z-index: -1;
   background: radial-gradient(ellipse at 85% 15%, rgba(190, 52, 44, 0.22), transparent 45%),
               radial-gradient(ellipse at 20% 85%, rgba(46, 120, 76, 0.20), transparent 50%); }
@@ -428,7 +430,12 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .xmas-santa .body { position: absolute; top: 54px; left: 9px; width: 52px; height: 60px; background: #a8322c; border-radius: 12px 12px 4px 4px; }
 .xmas-santa .body::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 8px; width: 9px; margin-left: -4px; background: #2d2f33; }
 @keyframes xmasStar { from { opacity: 0.5; transform: scale(0.85); } to { opacity: 1; transform: scale(1.1); } }
+@keyframes xmasBadgeGlow { from {
+  text-shadow: 0 0 9px rgba(246,215,119,0.6), 0 0 20px rgba(232,196,106,0.3), 0 2px 0 rgba(0,0,0,0.75); }
+  to {
+  text-shadow: 0 0 18px rgba(246,215,119,0.95), 0 0 34px rgba(232,196,106,0.55), 0 2px 0 rgba(0,0,0,0.75); } }
 @media (max-width: 900px) { .xmas-tree { right: 2vw; bottom: 6vh; transform: scale(0.85); opacity: 0.7; } .xmas-santa { right: calc(2vw + 220px); bottom: 6vh; transform: scale(0.7); } }.titlebox { margin: auto auto auto 9vw; display: flex; flex-direction: column; gap: 26px; }
+@media (max-width: 700px) { .xmas-badge { font-size: 14px; letter-spacing: 0.16em; padding: 0; gap: 8px; } .xmas-badge-star { font-size: 16px; } }
 .logo { display: flex; flex-direction: column; line-height: 0.86; font-weight: 700; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.8)); }
 .logo .l1 { font-size: 40px; letter-spacing: 0.7em; color: var(--dim); padding-left: 4px; }
 .logo .l2 { font-size: clamp(64px, 10vw, 132px); letter-spacing: 0.04em; color: #e6e6e6; }
