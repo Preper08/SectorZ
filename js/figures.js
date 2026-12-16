@@ -253,6 +253,14 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const legJ = tuck < 1 ? Object.assign({}, groundJ, {
       footL: lerp3(groundJ.kneeL, groundJ.footL, tuck), footR: lerp3(groundJ.kneeR, groundJ.footR, tuck)
     }) : groundJ;
+    // Sit the footwear about one screen pixel lower than the ankle joint. The sole used to line up
+    // with the projected ankle, which left it looking perched; dropping only the shoe (not the leg)
+    // grounds it without pulling the trouser hem back down over the cuff.
+    const shoeDrop = 0.026;
+    const shoeJ = Object.assign({}, groundJ, {
+      footL: [groundJ.footL[0], groundJ.footL[1], groundJ.footL[2] - shoeDrop],
+      footR: [groundJ.footR[0], groundJ.footR[1], groundJ.footR[2] - shoeDrop]
+    });
     // In a deep squat with shorts, bare skin between the hem and a tall boot reads as the shin
     // detaching from the footwear. Extend the boot colour over that stretch so the leg reads as
     // one continuous tall boot; standing and low shoes keep the normal skin.
@@ -262,7 +270,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const bootSkinBridge = (id === 'boots' || id === 'policeboots' || id === 'milboots') && spec.legsId !== 'bare';
     lg(legJ, lcap, pr, bootSkinBridge && J.crouch ? shoes : skin, pants, legR);
     const fw = FOOTWEAR_FIGS[id] || FOOTWEAR_FIGS.barefoot;
-    fw(groundJ, cap, pr, skin, shoes, shinDepth(spec, groundJ, pr), J.crouch ? 0.8 : 1);
+    fw(shoeJ, cap, pr, skin, shoes, shinDepth(spec, groundJ, pr), J.crouch ? 0.8 : 1);
   }
 
   // torso: pelvis-to-neck capsule + shoulder line + shorts hip piece, plus the clothing
