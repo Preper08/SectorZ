@@ -950,12 +950,15 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
 
     // jeans: denim blue, baggy thick legs to the ankle with a rolled cuff
     jeans: (J, cap, pr, skin, col, legR) => {
-      cap(J.hipL, J.kneeL, legR * 1.12, col); cap(J.kneeL, J.footL, 0.085, col);
-      cap(J.hipR, J.kneeR, legR * 1.12, col); cap(J.kneeR, J.footR, 0.085, col);
-      // cuff: a darker rolled band just above the ankle
+      cap(J.hipL, J.kneeL, legR * 1.12, col); cap(J.kneeL, J.footL, 0.078, col);
+      cap(J.hipR, J.kneeR, legR * 1.12, col); cap(J.kneeR, J.footR, 0.078, col);
+      // Cuff: a darker rolled band that stops short of the ankle. A wide band ending at the ankle
+      // used to hang below low shoes (casual shoes / sneakers) and show through them at headings
+      // where the leg points away from the camera: the denim read as drawn under the footwear.
+      // Keep the band inside the tucked hem so the shoe always covers the bottom of the leg.
       const cuff = [col[0] * 0.82, col[1] * 0.82, col[2] * 0.82];
-      cap(lerp3(J.kneeL, J.footL, 0.82), J.footL, 0.093, cuff);
-      cap(lerp3(J.kneeR, J.footR, 0.82), J.footR, 0.093, cuff);
+      cap(lerp3(J.kneeL, J.footL, 0.7), lerp3(J.kneeL, J.footL, 0.9), 0.086, cuff);
+      cap(lerp3(J.kneeR, J.footR, 0.7), lerp3(J.kneeR, J.footR, 0.9), 0.086, cuff);
       // front fly seam
       cap(J.hipL, lerp3(J.hipL, J.kneeL, 0.3), 0.012, [col[0] * 1.35 + 25, col[1] * 1.35 + 25, col[2] * 1.35 + 25], { d: pr(J.hipL).d + 0.04 });
     },
