@@ -325,8 +325,16 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // side pouch or strap can sit behind the near arm; the kind only breaks exact depth ties.
     const bcap = (a, b, r, col, extra) => cap(a, b, r, col, Object.assign({ kind: 'bag' }, extra || {}));
     if (small) {
-      // fanny pack: small pouch on the lower back / hip
-      bcap(bp(0, -0.08, -0.05), bp(0, 0.08, 0.05), 0.085, spec.bag);
+      // Fanny pack: small pouch on the lower back / hip. It sits much lower than the tall torso
+      // capsule, so at rear and side headings its natural depth lost to the shirt and the pouch
+      // disappeared into the back. Sort it in front of the torso whenever the back faces the
+      // camera; at front angles keep the natural depth so it still hides behind the body.
+      const pa = bp(0, -0.08, -0.05), pb = bp(0, 0.08, 0.05);
+      const fwd = pr([1, 0, 0]).d;
+      const torsoD = (pr(J.pel).d + pr(J.neck).d) / 2;
+      const back = U.clamp((0.16 - fwd) / 0.32, 0, 1);
+      const pd = Math.max((pr(pa).d + pr(pb).d) / 2, torsoD + 0.05 * back);
+      bcap(pa, pb, 0.085, spec.bag, { d: pd });
     } else {
       if (mil) {
         // Military tactical pack: tall multicam block, wide top flap with buckles, a full MOLLE
