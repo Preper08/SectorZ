@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SectorZ — Figure sheet</title>
+<style>
+  body { margin: 0; background: #15171b; color: #d8dde3; font: 13px/1.5 Consolas, monospace; padding: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; color: #f2d27a; }
+  .hint { color: #8b98a5; margin-bottom: 14px; }
+  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .label { width: 230px; flex: none; color: #b9c4cf; text-align: right; padding-right: 6px; }
+  .cell { width: 84px; height: 176px; flex: none; background: #202329; border: 1px solid #2e333b;
+          position: relative; image-rendering: pixelated; }
+  .cell canvas { width: 84px; height: 176px; image-rendering: pixelated; display: block; }
+  .head { width: 84px; flex: none; text-align: center; color: #6f7d8b; font-size: 11px; }
+  .tests { margin: 18px 0 8px; padding: 12px; background: #1c1f25; border: 1px solid #343a43; white-space: pre-wrap; }
+  .pass { color: #8fd08a; } .fail { color: #f07a72; }
+</style>
+</head>
+<body>
+<h1>SectorZ — Figure sheet</h1>
+<div class="hint">All 16 headings × outfit / bag / held-weapon combos. Debug only — no gameplay effect.</div>
+<div id="sheet"></div>
+<div class="tests" id="tests">Running checks…</div>
+
+<script src="js/core.js"></script>
+<script src="js/tex.js"></script>
+<script src="js/walls.js"></script>
+<script src="js/world.js"></script>
+<script src="js/bld.js"></script>
+<script src="js/gen.js"></script>
+<script src="js/items.js"></script>
+<script src="js/figures.js"></script>
+<script src="js/render.js"></script>
+<script>
+(function () {
+  'use strict';
+  const DSZ = window.DSZ, Fig = DSZ.Fig, R = DSZ.Render;
+  const N = Fig.NANG || 16;
+  const sheet = document.getElementById('sheet'), out = document.getElementById('tests');
+
+  // Distinctive colours make the pixel checks below unambiguous.
+  const DENIM = [0, 0, 255], SHOE = [255, 0, 0], BAG = [0, 200, 0], SKIN = [214, 166, 128];
+  const baseLook = { skinCol: SKIN, hairCol: [70, 46, 28], bald: false,
+    bodyId: 'tshirt', bodyCol: [90, 154, 106], vestId: null, vestCol: null,
+    headId: null, headCol: null, bagId: null, bagCol: null, legsId: null, legsCol: null,
+    feetId: null, feetCol: null };
+  const look = o => Object.assign({}, baseLook, o);
+  const idle = { arms: 'idleEmpty', af: 0, legs: 'idle', lf: 0, crouch: false, held: '', heldType: '' };
+  const aim = { arms: 'aim', af: 0, legs: 'idle', lf: 0, crouch: false, held: 'rifle', heldType: 'gun' };
+
+  const combos = [
+    { name: 'jeans + casual + fanny',   l: look({ legsId: 'jeans', legsCol: DENIM, feetId: 'casualshoes', feetCol: SHOE, bagId: 'fannypack', bagCol: BAG }), pose: idle },
+    { name: 'jeans + casual + pack',    l: look({ legsId: 'jeans', legsCol: DENIM, feetId: 'casualshoes', feetCol: SHOE, bagId: 'backpack', bagCol: BAG }), pose: idle },
+    { name: 'jeans + boots + fanny',    l: look({ legsId: 'jeans', legsCol: DENIM, feetId: 'boots', feetCol: SHOE, bagId: 'fannypack', bagCol: BAG }), pose: idle },
+    { name: 'shorts + casual + fanny',  l: look({ legsId: 'shorts', legsCol: DENIM, feetId: 'casualshoes', feetCol: SHOE, bagId: 'fannypack', bagCol: BAG }), pose: idle },
+    { name: 'trousers + casual + fanny',l: look({ legsId: 'trousers', legsCol: DENIM, feetId: 'casualshoes', feetCol: SHOE, bagId: 'fannypack', bagCol: BAG }), pose: idle },
+    { name: 'bare + barefoot + none',   l: look({ legsId: 'bare', feetId: null, bagId: null }), pose: idle },
+    { name: 'jeans + casual + rifle',   l: look({ legsId: 'jeans', legsCol: DENIM, feetId: 'casualshoes', feetCol: SHOE, bagId: 'fannypack', bagCol: BAG }), pose: aim, weapon: 'rifle' },
+    { name: 'jeans + casual + pistol',  l: look({ legsId: 'jeans', legsCol: DENIM, feetId: 'casualshoes', feetCol: SHOE, bagId: 'fannypack', bagCol: BAG }), pose: aim, weapon: 'pistol' }
+  ];
+
+  function pixels(s) {
+    return s.c.getContext('2d').getImageData(0, 0, s.c.width, s.c.height).data;
+  }
+  function bottomOf(data, w, h, test) {
+    let yMax = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (data[i + 3] > 128 && test(data[i], data[i + 1], data[i + 2])) yMax = Math.max(yMax, y);
+    }
+    return yMax;
+  }
+  function countOf(data, w, h, test) {
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 128 && test(data[i], data[i + 1], data[i + 2])) n++;
+    return n;
+  }
+  // Capsule shading multiplies the base colours, so use hue ratios instead of exact values.
+  const isDenim = (r, g, b) => b > 120 && b > r + 60 && b > g + 60;
+  const isShoe  = (r, g, b) => r > 80 && r > g * 1.4 && r > b * 1.4;
+  const isBag   = (r, g, b) => g > 130 && r < 70 && b < 70;
+
+  const headRow = document.createElement('div'); headRow.className = 'row';
+  const spacer = document.createElement('div'); spacer.className = 'label'; headRow.appendChild(spacer);
+  for (let k = 0; k < N; k++) {
+    const h = document.createElement('div'); h.className = 'head';
+    h.textContent = Math.round(k * 360 / N) + '°';
+    headRow.appendChild(h);
+  }
+  sheet.appendChild(headRow);
+
+  const sprites = {};
+  combos.forEach((co, ci) => {
+    const spec = Fig.playerSpec(co.l);
+    const row = document.createElement('div'); row.className = 'row';
+    const label = document.createElement('div'); label.className = 'label'; label.textContent = co.name;
+    row.appendChild(label);
+    sprites[ci] = [];
+    for (let k = 0; k < N; k++) {
+      const ang = k * Math.PI * 2 / N;
+      const s = Fig.get(spec, ang, co.pose);
+      const cell = document.createElement('div'); cell.className = 'cell';
+      const c = document.createElement('canvas'); c.width = s.c.width; c.height = s.c.height;
+      const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+      g.drawImage(s.c, 0, 0);
+      if (co.weapon && R && R.drawHeldTo) {
+        const p = { ang, pose: co.pose, reload: 0, reloadItem: null };
+        const it = DSZ.ITEMS[co.weapon];
+        if (it) R.drawHeldTo(g, it, p, s.ox + s.hand[0], s.oy + s.hand[1], SKIN,
+                             s.ox + s.hand2[0], s.oy + s.hand2[1]);
+      }
+      cell.appendChild(c); row.appendChild(cell);
+      sprites[ci].push({ s, data: pixels(s), w: s.c.width, h: s.c.height });
+    }
+    sheet.appendChild(row);
+  });
+
+  const results = [];
+  const check = (name, ok, detail) => results.push({ name, ok, detail });
+  let denimWorst = 99, denimFail = 0;
+  for (let k = 0; k < N; k++) {
+    const { data, w, h } = sprites[0][k];
+    const d = bottomOf(data, w, h, isDenim), sh = bottomOf(data, w, h, isShoe);
+    if (d < 0 || sh < 0 || d >= sh) { denimFail++; denimWorst = Math.min(denimWorst, d - sh); }
+  }
+  check('Denim cuff stays above casual shoes (all 16)', denimFail === 0,
+    denimFail ? denimFail + ' headings fail' : 'denim bottom is above the shoe at every heading');
+
+  let rearMin = 1e9, frontMax = 0;
+  for (let k = 0; k < N; k++) {
+    const { data, w, h } = sprites[0][k];
+    const n = countOf(data, w, h, isBag);
+    if (k >= 8 && k <= 14) rearMin = Math.min(rearMin, n);
+    if (k <= 4) frontMax = Math.max(frontMax, n);
+  }
+  check('Fanny pack visible on the back', rearMin > 0, 'fewest bag pixels on rear headings: ' + rearMin);
+  check('Fanny pack hidden from the front', frontMax <= 10, 'most bag pixels on front headings: ' + frontMax);
+
+  let weaponFail = 0;
+  if (DSZ.ITEMS && DSZ.ITEMS.rifle) {
+    for (let k = 0; k < N; k++) {
+      const s = sprites[6][k].s;
+      // Hand anchors are sprite-local; add the sprite origin to get canvas pixels.
+      const hx = s.ox + s.hand[0], hy = s.oy + s.hand[1];
+      if (hx < 0 || hx >= s.c.width || hy < 0 || hy >= s.c.height) weaponFail++;
+    }
+    check('Aim sprite + hand anchors valid (all 16)', weaponFail === 0, weaponFail + ' bad anchors');
+  }
+
+  out.innerHTML = results.map(r =>
+    '<span class="' + (r.ok ? 'pass' : 'fail') + '">' + (r.ok ? 'PASS ' : 'FAIL ') + r.name + '</span>  ' + r.detail
+  ).join('\n');
+})();
+</script>
+</body>
+</html>
