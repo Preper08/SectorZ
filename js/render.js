@@ -867,7 +867,7 @@
     // Compact semi-auto pistol. TEST VERSION: grip and sights use screen-vertical offsets so
     // they stay below/above the slide at every heading, with an ejection port, serrations and
     // a pale front post. Gameplay and aim animation are unchanged.
-    pistol: { len: 0.2, th: 2.6, grip: 3, draw: W => {
+    pistol: { len: 0.2, th: 2.6, grip: 3, muzzleT: 1.02, draw: W => {
       const { segT, P0, seg, hl, ctx, TOT, col, dark } = W;
       const pale = '#b9bec4';
       const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
@@ -893,7 +893,7 @@
     // Compact SMG. TEST VERSION: magazine, grip and sights use screen-vertical offsets so they
     // never swing around the receiver when the player turns; adds an ejection port, vent slots
     // and a pale front post. Gameplay and animation are unchanged.
-    smg: { len: 0.42, th: 2.6, grip: 3, draw: W => {
+    smg: { len: 0.42, th: 2.6, grip: 3, muzzleT: 1.02, draw: W => {
       const { segT, P0, seg, hl, ctx, TOT, col, dark } = W;
       const pale = '#b9bec4', steel = '#35393e';
       const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
@@ -923,7 +923,7 @@
     // Compact pump shotgun. TEST VERSION: a longer grooved forend, a brass bead at the
     // muzzle, a rubber butt pad, an ejection-port glint and two steel tones keep the
     // 1x silhouette readable while making it look like a real pump-action.
-    shotgun: { len: 0.42, th: 3, grip: 0, draw: W => {
+    shotgun: { len: 0.42, th: 3, grip: 0, muzzleT: 0.84, draw: W => {
       const { segT, P0, seg, ctx, TOT, dark, wood, ny } = W;
       const down = ny < 0 ? -1 : 1, pn = 1.8 * down; // under-barrel side stays down while turning
       // World-down always projects straight down on screen. The perpendicular (nx,ny) used by
@@ -966,7 +966,7 @@
     // Classic bolt-action hunting rifle. TEST VERSION: world-down offsets keep the fore-end
     // and sights on the correct side of the barrel at every angle, plus checkering, a rubber
     // butt pad and distinct steel tones. Gameplay and aim animation are unchanged.
-    rifle: { len: 0.56, th: 3, grip: 3, draw: W => {
+    rifle: { len: 0.56, th: 3, grip: 3, muzzleT: 0.9, draw: W => {
       const { segT, P0, seg, hl, ctx, TOT, dark, wood } = W;
       const steel = '#2b2e31', pale = '#b9bec4';
       // Screen-vertical offsets: world-down always projects straight down, so under-barrel
@@ -1012,7 +1012,7 @@
     // Modern assault rifle: collapsible stock, flat-top rail, vented handguard, muzzle brake,
     // curved magazine, pistol grip and a small reflex sight. Drawn in weapon space like the
     // other guns, so it follows the same aim/animation and iso-camera projection.
-    arifle: { len: 0.5, th: 3, grip: 4, draw: W => {
+    arifle: { len: 0.5, th: 3, grip: 4, muzzleT: 1.07, draw: W => {
       const { segT, P0, seg, hl, ctx, TOT, col, dark, px, py, tipx, tipy, fx, fy, p } = W;
       // Only the parts that hang below / rise above the receiver are switched to screen-
       // vertical offsets so they keep their side at every heading. All existing detail stays.
@@ -1039,24 +1039,28 @@
       const ch = V(TOT * 0.28, -2.8); ctx.fillStyle = '#555b5d'; ctx.fillRect(ch[0] - 1.2, ch[1] - 0.8, 2.4, 1.6); // charging handle
       const a0 = V(TOT * -0.12, -1.2), a1 = V(TOT * 0.34, -1.2);
       hl(a0[0], a0[1], a1[0], a1[1], 0.9);
-      // Laser sight: a thin red beam from the muzzle, only while aiming. It traces the
-      // ACTUAL firing line (p.aimAng, same as bullets) - not p.ang, which lags behind the
-      // mouse while turning and would make the beam point somewhere else for a few frames.
-      // It stops at the first solid tile; spread, damage and recoil are unchanged.
+      // Laser sight: a thin red beam from the muzzle, only while aiming. It follows the drawn
+      // barrel heading so it always leaves the muzzle at the right angle; damage still uses
+      // p.aimAng. It stops at the first solid tile; spread, damage and recoil are unchanged.
       if (p && p.aiming) {
-        const maxWorld = 14, ac = Math.cos(p.aimAng), as = Math.sin(p.aimAng);
+        // The beam is a visual indicator of the drawn barrel, so use the same quantised heading
+        // as the sprite. The actual shot still traces p.aimAng for hit detection.
+        const nq = DSZ.Fig ? DSZ.Fig.NANG : 16;
+        const ba = Math.round(p.ang / (Math.PI * 2) * nq) / nq * Math.PI * 2;
+        const maxWorld = 14, ac = Math.cos(ba), as = Math.sin(ba);
         const hit = DSZ.World.raycastSolid(p.x, p.y,
           p.x + ac * maxWorld, p.y + as * maxWorld);
         const span = hit ? Math.max(0.2, hit.t - 0.5) : maxWorld;
         // iso projection of one world unit along the firing direction
         const vx = (ac - as) * 32, vy = (ac + as) * 16, vl = Math.hypot(vx, vy) || 1;
         const len = Math.min(450, span * vl);
-        const ex = tipx + vx / vl * len, ey = tipy + vy / vl * len;
+        const lm = P0(TOT * (W.muzzleT !== undefined ? W.muzzleT : 0.9), 0);
+        const ex = lm[0] + vx / vl * len, ey = lm[1] + vy / vl * len;
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         ctx.strokeStyle = 'rgba(255,60,45,0.08)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(tipx, tipy); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(lm[0], lm[1]); ctx.lineTo(ex, ey); ctx.stroke();
         ctx.strokeStyle = 'rgba(255,80,65,0.38)'; ctx.lineWidth = 0.8;
-        ctx.beginPath(); ctx.moveTo(tipx, tipy); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(lm[0], lm[1]); ctx.lineTo(ex, ey); ctx.stroke();
         ctx.fillStyle = 'rgba(255,110,90,0.55)'; ctx.beginPath(); ctx.arc(ex, ey, 1.2, 0, 7); ctx.fill();
         ctx.restore();
       }
@@ -1239,7 +1243,8 @@
         ctx.fillStyle = '#b8903a'; ctx.fillRect(mag[0] - 2.2, mag[1] - 3.5, 4.4, 1.4);
         ctx.restore();
       }
-      if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood, px, py, nx, ny, fx, fy, tipx, tipy, p, it });
+      if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood, px, py, nx, ny, fx, fy, tipx, tipy, p, it,
+        muzzleT: wf.muzzleT !== undefined ? wf.muzzleT : 0.9 });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); } // unknown gun fallback
       // Every gun now paints its gripping fingers over the weapon. Without this the weapon
       // covered the hands whenever the holding wrist was nearer the camera, so the gun looked
@@ -1265,7 +1270,14 @@
         ctx.strokeStyle = c; ctx.lineWidth = 3.6;
         ctx.beginPath(); ctx.moveTo(hx - 2.4, hy - 1.2); ctx.lineTo(hx + 2.4, hy + 1.2); ctx.stroke();
       }
-      if (p.muzzle > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(sprites.flare, tipx - 24, tipy - 24, 48, 48); ctx.globalCompositeOperation = 'source-over'; }
+      if (p.muzzle > 0) {
+        // The gun art runs to TOT, not to tipx (tipx is only ~70% of TOT). Put the flash on the
+        // real muzzle end of the drawn barrel or it sits in the middle of the gun.
+        const mt = wf && wf.muzzleT !== undefined ? wf.muzzleT : 0.9;
+        const mz = P0(TOT * mt, 0);
+        ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(sprites.flare, mz[0] - 24, mz[1] - 24, 48, 48);
+        ctx.globalCompositeOperation = 'source-over';
+      }
       return;
     }
     if (it.type === 'melee') {
@@ -1297,10 +1309,21 @@
     if (wf) L *= 0.92;
     const el = it.id === 'smg' ? -0.3 : 0;
     const ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(el);
-    // The sprite is drawn at CH_SCALE, so its wrist offset is scaled too; the weapon length
-    // itself is not. Match drawHeld's screen tip exactly.
-    return { x: p.x + s.handW[0] * CH_SCALE + ca * ce * L,
-             y: p.y + s.handW[1] * CH_SCALE + sa * ce * L,
+    // The sprite is drawn at CH_SCALE, so its wrist offset is scaled too. The gun art runs to
+    // TOT = 1.439 × the tip length, and its muzzle end is at muzzleT × TOT along the barrel.
+    // Use the same point the flash is drawn at, so the tracer starts exactly at the flash.
+    const k = (wf && wf.muzzleT !== undefined ? wf.muzzleT : 0.9) * 1.439;
+    // drawHeld shifts the weapon origin by -n*gripN so the grip sits in the hand. Mirror that
+    // shift in world space or the tracer starts a few pixels below the laser beam.
+    const gripN = wf && wf.grip !== undefined ? wf.grip : (it.type === 'gun' ? 3 : 0);
+    const fxs = (ca * ce * L - sa * ce * L) * 32, fys = (ca * ce * L + sa * ce * L) * 16;
+    const fl = Math.hypot(fxs, fys) || 1;
+    let nx = -fys / fl, ny = fxs / fl;
+    if (ny < 0) { nx = -nx; ny = -ny; }
+    const sx = -nx * gripN, sy = -ny * gripN;
+    const gwx = (sx / 32 + sy / 16) / 2, gwy = (sy / 16 - sx / 32) / 2;
+    return { x: p.x + s.handW[0] * CH_SCALE + ca * ce * L * k + gwx,
+             y: p.y + s.handW[1] * CH_SCALE + sa * ce * L * k + gwy,
              z: s.handW[2] * CH_SCALE + Math.sin(el) * L };
   };
   R.drawHeldTo = function (target, it, p, hx, hy, skin, hx2, hy2) {
