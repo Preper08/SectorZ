@@ -30,7 +30,7 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 /* The inventory window would sit on top of the vitals and the clock/minimap. It already shows
    the same numbers (Condition: Health, Hunger, Thirst, Energy), so the HUD corners are hidden
    while it is open rather than squeezing the window into a smaller area. */
-#hud.win-open #vitals, #hud.win-open #topright { visibility: hidden; }
+#hud.win-open #vitals, #hud.win-open #topright, #hud.win-open #quest { visibility: hidden; }
 /* PROTOTYPE: the unified Player screen keeps the real vitals block visible beside the hotbar. */
 #hud.player-open { z-index: 25; }
 #hud.player-open #vitals { visibility: visible; gap: 1px; padding: 3px 8px; width: 190px; }
@@ -38,7 +38,7 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 #hud.player-open #vitals .vico { font-size: 9px; line-height: 10px; }
 #hud.player-open #vitals .vrow b { font-size: 9px; }
 #hud.player-open #vitals #status { display: none; }
-#hud.player-open #toasts, #hud.player-open #prompt, #hud.player-open #hintbar { visibility: hidden; }
+#hud.player-open #toasts, #hud.player-open #prompt, #hud.player-open #hintbar, #hud.player-open #quest { visibility: hidden; }
 .vrow { display: grid; grid-template-columns: 16px 1fr 26px; gap: 6px; align-items: center; }
 .vico { font-weight: 700; font-size: 11px; color: var(--dim); text-align: center; border: 1px solid var(--line); border-radius: 2px; line-height: 14px; background: rgba(255,255,255,0.03); }
 .vbar { height: 8px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.05); position: relative; overflow: hidden; }
@@ -101,6 +101,22 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .toast { padding: 5px 14px; background: var(--panel); backdrop-filter: var(--blur); border: 1px solid var(--line); border-left: 3px solid var(--accent); font-size: 15px; animation: tin 0.2s ease-out; }
 .toast.bad { border-left-color: var(--bad); }
 @keyframes tin { from { opacity: 0; transform: translateY(-6px); } }
+
+/* First-night tracker: a faint overlay in the empty top-left corner, away from the toasts and
+   the action. Gone once dawn arrives. */
+#quest { position: absolute; left: 18px; top: 18px;
+  min-width: 214px; padding: 6px 10px; font-size: 11px; letter-spacing: 0.05em;
+  background: rgba(16, 18, 22, 0.34); border-color: rgba(200, 210, 220, 0.12);
+  box-shadow: none; backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px); }
+#quest .qtitle { color: #f2d27a; font-weight: 700; letter-spacing: 0.18em; margin-bottom: 5px;
+  display: flex; justify-content: space-between; gap: 20px; }
+#quest .qrow { color: var(--dim); line-height: 1.65; display: flex; align-items: center; gap: 6px; }
+#quest .qrow > span:first-child { flex: 1; }
+#quest .qrow.active { color: var(--text); }
+#quest .qrow.active::before { content: '→'; color: var(--accent); }
+#quest .qrow.done { color: #8fd08a; }
+#quest .qrow.done::before { content: '✓'; }
+#quest .qrow .qcount { color: var(--accent); font-weight: 700; margin-left: auto; }
 
 #prompt { position: absolute; transform: translate(-50%, -100%); padding: 4px 12px; font-size: 15px; font-weight: 600; white-space: pre; border-bottom: 2px solid var(--accent); }
 #progress { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); width: 260px; padding: 8px 12px; text-align: center; }

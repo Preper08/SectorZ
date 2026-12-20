@@ -23,7 +23,7 @@
 
   // ------------------------------------------------------------------ init
   UI.init = function () {
-    for (const id of ['hud', 'win', 'tip', 'dragghost', 'mapwin', 'pause', 'settings', 'controls', 'death', 'title', 'loading', 'cursor', 'vitals', 'clk', 'dayl', 'wx', 'nightw', 'toasts', 'prompt', 'progress', 'proglabel', 'hotbar', 'buildbar', 'fps', 'equip', 'condition', 'gridcol', 'g-loot', 'lootcol', 'loottitle', 'crafttabs', 'craftlist', 'craftdetail', 'tab-build', 'buildtabs', 'buildlist', 'builddetail', 'tab-inv', 'tab-craft', 'tab-char', 'tab-admin', 'tab-player', 'pcharhost', 'peqhost', 'pinvhost', 'pcondhost', 'chardollcol', 'chareqcol', 'charlookcol', 'condition', 'admin-search', 'admin-list', 'tab-admin-btn', 'char-preview', 'charequip', 'skin-sw', 'hair-sw', 'char-bald', 'char-rot', 'char-pose', 'bigmap', 'mm', 'setbody', 'ctlbody', 'lbar', 'ltxt', 'deathwhy', 'deathstats', 'takeall', 'ver', 'tvwin', 'tvx', 'tvclose', 'tvscreen', 'tvch', 'diffbtns', 'dlab', 'pcwin', 'pcx', 'pcclose', 'pcscreen', 'pcmode', 'pctabs', 'doghud', 'dogtier', 'dogbond', 'dognote', 'dogfar', 'dogarrow', 'dogdist', 'carhud', 'carname', 'carkmh', 'carhp', 'carhpv', 'carfuel', 'carfuelv', 'carsirenrow', 'carsiren', 'tvttl']) els[id] = $(id);
+    for (const id of ['hud', 'win', 'tip', 'dragghost', 'mapwin', 'pause', 'settings', 'controls', 'death', 'title', 'loading', 'cursor', 'vitals', 'clk', 'dayl', 'wx', 'nightw', 'toasts', 'quest', 'prompt', 'progress', 'proglabel', 'hotbar', 'buildbar', 'fps', 'equip', 'condition', 'gridcol', 'g-loot', 'lootcol', 'loottitle', 'crafttabs', 'craftlist', 'craftdetail', 'tab-build', 'buildtabs', 'buildlist', 'builddetail', 'tab-inv', 'tab-craft', 'tab-char', 'tab-admin', 'tab-player', 'pcharhost', 'peqhost', 'pinvhost', 'pcondhost', 'chardollcol', 'chareqcol', 'charlookcol', 'condition', 'admin-search', 'admin-list', 'tab-admin-btn', 'char-preview', 'charequip', 'skin-sw', 'hair-sw', 'char-bald', 'char-rot', 'char-pose', 'bigmap', 'mm', 'setbody', 'ctlbody', 'lbar', 'ltxt', 'deathwhy', 'deathstats', 'takeall', 'ver', 'tvwin', 'tvx', 'tvclose', 'tvscreen', 'tvch', 'diffbtns', 'dlab', 'pcwin', 'pcx', 'pcclose', 'pcscreen', 'pcmode', 'pctabs', 'doghud', 'dogtier', 'dogbond', 'dognote', 'dogfar', 'dogarrow', 'dogdist', 'carhud', 'carname', 'carkmh', 'carhp', 'carhpv', 'carfuel', 'carfuelv', 'carsirenrow', 'carsiren', 'tvttl']) els[id] = $(id);
     vitalNodes = Array.from(els.vitals.querySelectorAll('.vrow'), row => ({ row, key: row.dataset.k, bar: row.querySelector('i'), value: row.querySelector('b') }));
     els.status = $('status'); els.progressBar = els.progress.querySelector('i');
     els.eqcol = $('eqcol');
@@ -982,8 +982,25 @@
     els.carfuel.className = ff > 0.25 ? 'ok' : 'low';
     els.carfuelv.textContent = fuel;
   }
+  let questSig = '';
+  function updateQuest(state) {
+    const q = state.objectives, el = els.quest;
+    if (!el) return;
+    if (!q || q.done) { if (questSig) { el.classList.add('hidden'); el.innerHTML = ''; questSig = ''; } return; }
+    const sig = q.step + ':' + q.doors.length + ':' + Math.floor(state.hour * 4);
+    if (sig === questSig) return;
+    questSig = sig;
+    const row = (label, cls, count) => '<div class="qrow ' + cls + '"><span>' + label + '</span>' +
+      (count ? '<span class="qcount">' + count + '</span>' : '') + '</div>';
+    el.innerHTML = '<div class="qtitle"><span>FIRST NIGHT</span><span>' + (q.step + 1) + '/3</span></div>' +
+      row('Find a radio', q.step > 0 ? 'done' : 'active') +
+      row('Close two doors', q.step > 1 ? 'done' : (q.step === 1 ? 'active' : ''), q.doors.length + '/2') +
+      row('Survive until dawn', q.step > 1 ? 'active' : '', '06:00');
+    el.classList.remove('hidden');
+  }
   UI.update = function (state, dt) {
     S = state; if (!S) return;
+    updateQuest(state);
     const p = S.player;
     if (UI.open.tv) renderTV(dt);
     // safety net: no channel may outlive the popup. If the window is gone but a channel is still

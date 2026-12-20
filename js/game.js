@@ -22,7 +22,9 @@
       seed, time: 0, hour: C.START_HOUR, day: 1, difficulty: difficulty, cam: { x: 0, y: 0, zoom: 1, tz: 1, shake: 0 }, player: null, zombies: [], cars: [], drops: [], particles: [], decals: [], tracks: [], snowCover: 0, bullets: [], glowLights: [], noiseEvents: [],
       weather: { rain: 0, target: 0, snow: 0, targetSnow: 0, temp: 12, anom: -6 + Math.random() * 10, front: 'clear', phase: 'hold', dur: 90, pt: 90, peak: 0, flash: 0, thunder: 0, lt: 30 }, stats: { kills: 0, distance: 0, looted: 0, built: 0 }, muzzle: 0, focus: null, build: { active: false, def: null, tile: null, ok: false, rot: 0, tab: 'Walls', itemId: null },
       carInput: { thr: 0, str: 0, hand: false }, toasts: [], state: 'play', search: null, prying: null, sleeping: null, spawnT: 20, saveT: 60, cinema: 0, paused: false, mouse: { wx: 0, wy: 0 },
-      horde: { night: 0, active: false, announced: false, surgeT: 0, spawned: 0, left: 0, nights: 0 }
+      horde: { night: 0, active: false, announced: false, surgeT: 0, spawned: 0, left: 0, nights: 0 },
+      // First-night objectives: 0 find a radio, 1 close two doors, 2 survive until dawn.
+      objectives: { step: 0, doors: [], done: false }
     };
     const sp = Gn.playerSpawn;
     const p = S.player = {
@@ -416,7 +418,7 @@
         const o = f.ref;
         if (!o.open && o.locked) {
           if (Inv.has(p.inv, 'crowbar') || Inv.has(p.inv, 'axe')) { S.prying = { o, t: 0, total: 2.4 }; Game.toast(S, 'Prying the door...'); } else { A.play('thud', f.x, f.y, 0.6); E.noise(S, f.x, f.y, 6); Game.toast(S, 'Locked. Smash it or find a crowbar.'); }
-        } else { o.open = !o.open; W.refresh(o.x, o.y); A.play('door', f.x, f.y, 0.9); E.noise(S, f.x, f.y, 4); }
+        } else { o.open = !o.open; if (!o.open) Game.closeDoorForQuest(S, o); W.refresh(o.x, o.y); A.play('door', f.x, f.y, 0.9); E.noise(S, f.x, f.y, 4); }
         break;
       }
       case 'cont': case 'corpse': {
@@ -1287,6 +1289,28 @@
     if ((o.water || 0) > 0) o.water = Math.max(0, (o.water || 0) - 0.05);
   }
   // ---------------------------------------------------------------- main update
+  // Optional first-night chain. Deliberately small: it gives the opening a direction without
+  // turning the sandbox into a tutorial, and once dawn arrives it disappears for good.
+  Game.updateObjectives = function (S) {
+    const q = S.objectives;
+    if (!q || q.done || !S.player || S.player.dead || S.state !== 'play') return;
+    const P = S.player.inv;
+    if (q.step === 0 && Inv.has(P, 'radio')) { q.step = 1; Game.toast(S, 'Radio found. Now close two doors.'); A.play('click'); }
+    if (q.step === 1 && q.doors.length >= 2) { q.step = 2; Game.toast(S, 'Shelter secured. Survive until dawn.'); A.play('click'); }
+    // 17.2 -> 06:00 next day is 12.8 in-game hours from the start.
+    if (q.step === 2 && (S.day - 1) * 24 + S.hour - C.START_HOUR >= 12.8) {
+      q.done = true;
+      const left = Inv.give(P, Inv.make('repairkit'));
+      if (left) Game.dropFn(S)(left); // full pack: leave the reward at the player's feet
+      Game.toast(S, 'You made it through the first night. +Repair Kit'); A.play('pickup');
+    }
+  };
+  Game.closeDoorForQuest = function (S, o) {
+    const q = S.objectives;
+    if (!q || q.done || q.doors.length >= 2 || !o) return;
+    const key = o.x + ',' + o.y;
+    if (q.doors.indexOf(key) < 0) q.doors.push(key);
+  };
   Game.update = function (S, dt) {
     if (S.paused) return;
     E.prepareCarCollisions(S);
@@ -1294,6 +1318,7 @@
     updateWorld(S, dt);
     updateSinkDrip(S, dt);
     updatePlayer(S, dt);
+    Game.updateObjectives(S);
     updateBuild(S, dt);
     updateSurvival(S, dt);
     updateSleep(S, dt);
@@ -1322,6 +1347,7 @@
     const p = S.player;
     return {
       horde: { active: S.horde.active, night: S.horde.night, announced: S.horde.announced, surgeT: S.horde.surgeT, spawned: S.horde.spawned, left: S.horde.left, nights: S.horde.nights, killed: S.horde.killed || 0 },
+      objectives: { step: S.objectives.step, doors: S.objectives.doors.slice(), done: S.objectives.done },
       v: 1, seed: S.seed, hour: S.hour, day: S.day, difficulty: S.difficulty || 'normal', stats: S.stats,
       bathroom: DSZ.Gen.hasBathroom ? 1 : 0,
       weather: { rain: S.weather.rain, target: S.weather.target, snow: S.weather.snow || 0, targetSnow: S.weather.targetSnow || 0, front: S.weather.front, phase: S.weather.phase, dur: S.weather.dur, pt: S.weather.pt, peak: S.weather.peak, anom: S.weather.anom || 0 }, snowCover: S.snowCover || 0,
@@ -1383,6 +1409,11 @@
     const dk = DSZ.DIFF_KEYS.indexOf(d.difficulty) >= 0 ? d.difficulty : 'normal';
     S.difficulty = dk; DSZ.DIFFCUR = DSZ.DIFF[dk];
     if (d.horde) Object.assign(S.horde, d.horde);
+    if (d.objectives) {
+      S.objectives.step = Math.min(2, Math.max(0, d.objectives.step | 0));
+      S.objectives.doors = Array.isArray(d.objectives.doors) ? d.objectives.doors.slice(0, 2) : [];
+      S.objectives.done = !!d.objectives.done;
+    }
     Object.assign(p, d.player); p.inv = d.player.inv; Inv.migrateEquip(p.inv, Game.dropFn(S)); Inv.refreshAll(p.inv, Game.dropFn(S)); p.dead = false; p.vx = p.vy = 0;
     // An item can change size between builds (torso garments went to two tiles wide), which can
     // leave a bag saved under the old rule with two items sharing a cell. Re-pack only the
