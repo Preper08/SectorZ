@@ -472,12 +472,16 @@
     const d2 = fx * fx + fy * fy - b * b; if (d2 > r * r) return null; return b - Math.sqrt(r * r - d2);
   }
   E.shoot = function (S, p, def, item) {
-    const n = def.pellets || 1, ox = p.x + Math.cos(p.aimAng) * 0.5, oy = p.y + Math.sin(p.aimAng) * 0.5;
+    const n = def.pellets || 1;
+    // Start the shot at the muzzle the sprite actually drew, not a fixed distance from the torso.
+    const mz = (DSZ.Render && DSZ.Render.muzzleWorld && DSZ.Render.muzzleWorld(p)) ||
+      { x: p.x + Math.cos(p.aimAng) * 0.5, y: p.y + Math.sin(p.aimAng) * 0.5, z: 1.0 };
+    const ox = mz.x, oy = mz.y, mzZ = mz.z;
     const spread = def.spread * (p.aiming ? 0.55 : 1) * (p.moving ? 1.3 : 1) * (p.running ? 1.6 : 1);
     A.play(def.snd, p.x, p.y, 1.2, 80); E.noise(S, p.x, p.y, def.noise * 1.0);
     S.muzzle = 0.09; p.muzzle = 0.08; S.cam.shake = Math.min(1, (S.cam.shake || 0) + (def.pellets ? 0.55 : 0.3));
-    E.particle(S, { type: 'casing', x: p.x, y: p.y, z: 1.0, vx: Math.cos(p.aimAng + 1.6) * 1.6, vy: Math.sin(p.aimAng + 1.6) * 1.6, vz: 2, life: 8, grav: 12, bounce: 2 });
-    E.particle(S, { type: 'smoke', x: ox + Math.cos(p.aimAng) * 0.3, y: oy + Math.sin(p.aimAng) * 0.3, z: 1.1, vx: Math.cos(p.aimAng) * 0.5, vy: Math.sin(p.aimAng) * 0.5, vz: 0.3, life: 0.8, size: 22, a: 0.35, drag: 1 });
+    E.particle(S, { type: 'casing', x: ox, y: oy, z: mzZ, vx: Math.cos(p.aimAng + 1.6) * 1.6, vy: Math.sin(p.aimAng + 1.6) * 1.6, vz: 2, life: 8, grav: 12, bounce: 2 });
+    E.particle(S, { type: 'smoke', x: ox + Math.cos(p.aimAng) * 0.15, y: oy + Math.sin(p.aimAng) * 0.15, z: mzZ + 0.05, vx: Math.cos(p.aimAng) * 0.5, vy: Math.sin(p.aimAng) * 0.5, vz: 0.3, life: 0.8, size: 22, a: 0.35, drag: 1 });
     for (let k = 0; k < n; k++) {
       const a = p.aimAng + (Math.random() + Math.random() - 1) * spread * 2, dx = Math.cos(a), dy = Math.sin(a);
       let range = def.range, wall = W.raycastSolid(ox, oy, ox + dx * range, oy + dy * range, true);
@@ -499,7 +503,7 @@
       // cars
       for (const c of S.cars) { if (c === p.driving) continue; if (Math.hypot(c.x - ox, c.y - oy) > range + 3) continue; E.carCircles(c, tmpC); for (const q of tmpC) { const t = rayCircle(ox, oy, dx, dy, q[0], q[1], q[2]); if (t !== null && t < endT) { endT = t; E.sparks(S, ox + dx * t, oy + dy * t, 0.7, 4); E.damageCar(S, c, def.dmg * 0.25, ox, oy, true); } } }
       if (wall && wall.t <= endT + 0.01) { const o = W.getObj(wall.tx, wall.ty); endT = wall.t; E.sparks(S, ox + dx * wall.t, oy + dy * wall.t, 1.0, 5); if (o && D[o.t].hp && (D[o.t].window || D[o.t].wall)) E.damageObject(S, o, def.dmg * 0.6, p); }
-      S.bullets.push({ x0: ox, y0: oy, x1: ox + dx * endT, y1: oy + dy * endT, t: 0, max: 0.09 });
+      S.bullets.push({ x0: ox, y0: oy, x1: ox + dx * endT, y1: oy + dy * endT, z: mzZ, t: 0, max: 0.09 });
     }
     DSZ.Render && 0;
   };

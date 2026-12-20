@@ -1361,7 +1361,11 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     }
     if (!headDone) drawHead();
     const ha = pr(J.handR), hb = pr(J.handL);
-    return { c, ox, oy, hand: [ha.x, ha.y], hand2: [hb.x, hb.y], handD: ha.d, hand2D: hb.d, bodyD: pr(J.pel).d, head: [hp.x, hp.y] };
+    // World-relative wrist joints. The renderer uses these to put the muzzle flash and the
+    // bullet tracer at the barrel the sprite actually drew, instead of guessing from the torso.
+    const rot = q => [q[0] * ca - q[1] * sa, q[0] * sa + q[1] * ca, q[2]];
+    return { c, ox, oy, hand: [ha.x, ha.y], hand2: [hb.x, hb.y], handW: rot(J.handR), hand2W: rot(J.handL),
+      handD: ha.d, hand2D: hb.d, bodyD: pr(J.pel).d, head: [hp.x, hp.y] };
   }
 
   const cache = new Map();

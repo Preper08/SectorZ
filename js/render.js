@@ -360,7 +360,10 @@
     ctx.globalCompositeOperation = 'lighter';
     for (const b of S.bullets) {
       const a = iso(b.x0, b.y0), c = iso(b.x1, b.y1), t = 1 - b.t / b.max;
-      ctx.strokeStyle = 'rgba(255,230,160,' + (0.8 * t) + ')'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(a[0], a[1] - 26); ctx.lineTo(c[0], c[1] - 26); ctx.stroke();
+      // Draw the tracer at the muzzle's height instead of a fixed 26px above the floor; the
+      // barrel sits near the shoulder, so the old line started well below the flash.
+      const h = (b.z === undefined ? 0.66 : b.z) * ZU;
+      ctx.strokeStyle = 'rgba(255,230,160,' + (0.8 * t) + ')'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(a[0], a[1] - h); ctx.lineTo(c[0], c[1] - h); ctx.stroke();
     }
     ctx.globalCompositeOperation = 'source-over';
     // focus highlight + build ghost
@@ -1282,6 +1285,24 @@
   // Character screen: draw the held item into an arbitrary canvas. drawHeld targets the
   // renderer's own context, so swap it briefly and restore it afterwards. The caller sets the
   // wanted transform; hx/hy are in that canvas's coordinate space.
+  // World position of the drawn muzzle. Uses the same quantised heading, weapon length and wrist
+  // joint as drawHeld, so the shot starts at the barrel the player can actually see.
+  R.muzzleWorld = function (p) {
+    const s = p && p.sprite, it = p && p.heldDef;
+    if (!s || !it || it.type !== 'gun' || !s.handW) return null;
+    const nq = DSZ.Fig ? DSZ.Fig.NANG : 16;
+    const a = Math.round(p.ang / (Math.PI * 2) * nq) / nq * Math.PI * 2;
+    const wf = WEAPON_FIGS[it.id];
+    let L = wf ? wf.len : (it.w >= 4 ? 0.62 : 0.4);
+    if (wf) L *= 0.92;
+    const el = it.id === 'smg' ? -0.3 : 0;
+    const ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(el);
+    // The sprite is drawn at CH_SCALE, so its wrist offset is scaled too; the weapon length
+    // itself is not. Match drawHeld's screen tip exactly.
+    return { x: p.x + s.handW[0] * CH_SCALE + ca * ce * L,
+             y: p.y + s.handW[1] * CH_SCALE + sa * ce * L,
+             z: s.handW[2] * CH_SCALE + Math.sin(el) * L };
+  };
   R.drawHeldTo = function (target, it, p, hx, hy, skin, hx2, hy2) {
     const old = ctx; ctx = target;
     try { drawHeld(it, p, hx, hy, null, skin, hx2, hy2); } finally { ctx = old; }
@@ -1477,7 +1498,10 @@
         } else castLight(p.x, p.y, lt.range, lt.id === 'torch' ? [255, 160, 70] : [255, 190, 100], 0.95 * fl, null, null, 56, 1, true);
       }
     }
-    if (S.muzzle > 0) castLight(p.x + Math.cos(p.aimAng) * 0.8, p.y + Math.sin(p.aimAng) * 0.8, 6.5, [255, 210, 130], S.muzzle * 1.6, null, null, 32, 1, true);
+    if (S.muzzle > 0) {
+      const mz = R.muzzleWorld(p) || { x: p.x + Math.cos(p.aimAng) * 0.8, y: p.y + Math.sin(p.aimAng) * 0.8 };
+      castLight(mz.x, mz.y, 6.5, [255, 210, 130], S.muzzle * 1.6, null, null, 32, 1, true);
+    }
     // ---- vision mask (outside the player's line of sight is dark)
     const vr = 26, nR = 150, visionRays = cachedFan(p, p.x, p.y, vr, 0, Math.PI * 2, nR + 1);
     const vis = 0.5 + night * 0.28 + (S.weather.rain * 0.04) + snow * 0.075;
