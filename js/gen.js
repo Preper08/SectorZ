@@ -293,6 +293,29 @@
     Gen.poi.push({ name: 'Park', x: bx + 13, y: by + 13 });
   }
 
+  // Wooded block with a clear middle: a natural, resource-rich spot to try out base building.
+  // Trees are choppable with an axe (log + stick), so the clearing can be walled in over time.
+  function forestBlock(bx, by) {
+    fill(bx, by, 26, 26, G.FOREST);
+    // Roomy clearing in the middle, plus four dirt paths so it stays reachable from every side.
+    fill(bx + 5, by + 5, 16, 16, G.GRASS);
+    fill(bx + 12, by, 2, 5, G.DIRT); fill(bx + 12, by + 21, 2, 5, G.DIRT);
+    fill(bx, by + 12, 5, 2, G.DIRT); fill(bx + 21, by + 12, 5, 2, G.DIRT);
+    // Dense ring of trees. Leave gaps so the player can move between them and pick a build site.
+    for (let y = by; y < by + 26; y++) for (let x = bx; x < bx + 26; x++) {
+      if (W.ground[W.idx(x, y)] !== G.FOREST || rng() < 0.3) continue;
+      tree(x, y);
+    }
+    // Bushes only in the treeline, never on the build area.
+    for (let i = 0; i < 12; i++) {
+      const x = bx + R(26), y = by + R(26);
+      if (free(x, y) && W.ground[W.idx(x, y)] === G.FOREST) put(x, y, O.BUSH);
+    }
+    for (const q of [[5, 5], [20, 5], [5, 20], [20, 20]]) put(bx + q[0], by + q[1], O.ROCK);
+    for (let i = 0; i < 5; i++) addZ(bx + 2 + rng() * 22, by + 2 + rng() * 22);
+    Gen.poi.push({ name: 'Forest', x: bx + 13, y: by + 13 });
+  }
+
   function gasBlock(bx, by) {
     fill(bx, by, 26, 26, G.GRASS); fill(bx, by, 26, 13, G.CONCRETE);
     const b = Bld.make({ x: bx + 3, y: by + 1, w: 10, h: 7, kind: 'gasstore', shop: 'gas', door: 'S', rng, floor: G.TILE, name: 'Gas Station', mat: 'stucco', roof: '#6a2a2a', locked: false });
@@ -398,7 +421,7 @@
     terrain();
     // blocks: [row][col] types
     const layout = [
-      ['res', 'res', 'comm', 'res', 'res'],
+      ['res', 'res', 'comm', 'res', 'forest'],
       ['res', 'police', 'comm', 'park', 'res'],
       ['ind', 'comm', 'super', 'res', 'res'],
       ['gas', 'church', 'res', 'hospital', 'res'],
@@ -417,6 +440,7 @@
       else if (t === 'church') churchBlock(bx, by);
       else if (t === 'ind') indBlock(bx, by);
       else if (t === 'park') parkBlock(bx, by);
+      else if (t === 'forest') forestBlock(bx, by);
       else if (t === 'gas') gasBlock(bx, by);
     }
     // guarantee a gun shop
