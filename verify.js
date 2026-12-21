@@ -41,6 +41,9 @@ function loadFigures() {
   sb.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctxStub() }) };
   vm.createContext(sb);
   vm.runInContext(read('js/core.js'), sb);
+  // zombieSpec only reads hat colours from ITEMS; a stub keeps this sandbox independent of
+  // world.js / items.js, which need the full object enum at load time.
+  sb.DSZ.ITEMS = { cap: { col: '#2a3a5a' }, beanie: { col: '#7a4a4a' }, buckethat: { col: '#6a6a52' } };
   vm.runInContext(read('js/figures.js'), sb);
   return sb.DSZ;
 }
@@ -112,3 +115,16 @@ for (const lk of looks) for (const pose of poses) {
 }
 console.log('Figures:', figSprites, 'sprites | bad:', figBad, '| headings:', Fig.NANG);
 if (figBad) process.exitCode = 1;
+
+const zTypes = ['walker', 'runner', 'worker', 'nurse', 'doctor', 'police', 'military',
+  'priestBrut', 'patientBrut', 'policeBrute', 'militaryBrute', 'prisonerBrute', 'brute', 'crawler'];
+const zPose = { arms: 'zwalk', af: 2, legs: 'zwalk', lf: 2 };
+let zSprites = 0, zBad = 0;
+for (const type of zTypes) for (let k = 0; k < Fig.NANG; k++) {
+  try {
+    const s = Fig.get(Fig.zombieSpec(1000 + k, type), k * Math.PI * 2 / Fig.NANG, zPose);
+    if (s && s.c && s.c.width >= 10 && s.c.height >= 10) zSprites++; else zBad++;
+  } catch (e) { zBad++; }
+}
+console.log('Zombies:', zSprites, 'sprites | bad:', zBad, '| types:', zTypes.length);
+if (zBad) process.exitCode = 1;

@@ -14,6 +14,8 @@
   .cell { width: 84px; height: 176px; flex: none; background: #202329; border: 1px solid #2e333b;
           position: relative; image-rendering: pixelated; }
   .cell canvas { width: 84px; height: 176px; image-rendering: pixelated; display: block; }
+  .cell.car { width: 130px; height: 96px; }
+  .cell.car canvas { width: 130px; height: 96px; }
   .head { width: 84px; flex: none; text-align: center; color: #6f7d8b; font-size: 11px; }
   .tests { margin: 18px 0 8px; padding: 12px; background: #1c1f25; border: 1px solid #343a43; white-space: pre-wrap; }
   .pass { color: #8fd08a; } .fail { color: #f07a72; }
@@ -33,6 +35,8 @@
 <script src="js/gen.js"></script>
 <script src="js/items.js"></script>
 <script src="js/figures.js"></script>
+<script src="js/gfx3d.js"></script>
+<script src="js/carart.js"></script>
 <script src="js/render.js"></script>
 <script>
 (function () {
@@ -118,6 +122,45 @@
     sheet.appendChild(row);
   });
 
+  // Zombies: every figure-only outfit at all 16 headings.
+  const zTypes = ['walker', 'runner', 'worker', 'nurse', 'doctor', 'police', 'military',
+    'priestBrut', 'patientBrut', 'policeBrute', 'militaryBrute', 'prisonerBrute', 'brute', 'crawler'];
+  const zPose = { arms: 'zwalk', af: 2, legs: 'zwalk', lf: 2 };
+  const zChecked = [];
+  zTypes.forEach((type, zi) => {
+    const spec = Fig.zombieSpec(1000 + zi, type);
+    const row = document.createElement('div'); row.className = 'row';
+    const label = document.createElement('div'); label.className = 'label'; label.textContent = 'zombie: ' + type;
+    row.appendChild(label);
+    for (let k = 0; k < N; k++) {
+      const s = Fig.get(spec, k * Math.PI * 2 / N, zPose);
+      const cell = document.createElement('div'); cell.className = 'cell';
+      const c = document.createElement('canvas'); c.width = s.c.width; c.height = s.c.height;
+      const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(s.c, 0, 0);
+      cell.appendChild(c); row.appendChild(cell);
+      zChecked.push(s);
+    }
+    sheet.appendChild(row);
+  });
+
+  // Vehicles: 16 of the 48 headings, every kind, usual ok state.
+  const carKinds = ['sedan', 'hatch', 'taxi', 'police', 'van', 'ambulance', 'pickup', 'armored'];
+  const carChecked = [];
+  carKinds.forEach(kind => {
+    const row = document.createElement('div'); row.className = 'row';
+    const label = document.createElement('div'); label.className = 'label'; label.textContent = 'car: ' + kind;
+    row.appendChild(label);
+    for (let k = 0; k < N; k++) {
+      const s = DSZ.CarArt.get(kind, 0, 'ok', k * Math.PI * 2 / N);
+      const cell = document.createElement('div'); cell.className = 'cell car';
+      const c = document.createElement('canvas'); c.width = s.c.width; c.height = s.c.height;
+      const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(s.c, 0, 0);
+      cell.appendChild(c); row.appendChild(cell);
+      carChecked.push(s);
+    }
+    sheet.appendChild(row);
+  });
+
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
   let denimWorst = 99, denimFail = 0;
@@ -149,6 +192,11 @@
     }
     check('Aim sprite + hand anchors valid (all 16)', weaponFail === 0, weaponFail + ' bad anchors');
   }
+
+  const zBad = zChecked.filter(s => !s || !s.c || s.c.width < 10 || s.c.height < 10).length;
+  check('Zombie sprites render (' + zTypes.length + ' types x 16)', zBad === 0, zBad + ' bad sprites');
+  const carBad = carChecked.filter(s => !s || !s.c || s.c.width < 10 || s.c.height < 10).length;
+  check('Vehicle sprites render (' + carKinds.length + ' kinds x 16)', carBad === 0, carBad + ' bad sprites');
 
   out.innerHTML = results.map(r =>
     '<span class="' + (r.ok ? 'pass' : 'fail') + '">' + (r.ok ? 'PASS ' : 'FAIL ') + r.name + '</span>  ' + r.detail
