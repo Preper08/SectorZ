@@ -43,6 +43,12 @@
   // leaking a raw id into the interface.
   const NAMES = { sedan: 'Sedan', hatch: 'Hatchback', taxi: 'Taxi', police: 'Police Cruiser', van: 'Van', ambulance: 'Ambulance', pickup: 'Pickup', armored: 'Armoured Car' };
   CarArt.name = function (kind) { return NAMES[kind] || 'Vehicle'; };
+  // Wrecks/burnt shells with certain kind+colour combinations are missing 1-2 wheels. Shared
+  // with the repair logic so the required spare tyres always match the wheels drawn.
+  CarArt.missingWheels = function (kind, col, state) {
+    const wr = state === 'wreck' || state === 'burnt', seed = (kind.length * 977 + (col | 0) * 131) | 0;
+    return wr && ((seed >>> 3) & 3) >= 2 ? (((seed >>> 6) & 1) ? 1 : 2) : 0;
+  };
   CarArt.kinds = KINDS;
 
   // A wheel is a short cylinder with its axis along y (the axle direction), not a box.
@@ -116,7 +122,7 @@
     // Only SOME of the undrivable wrecks have lost wheels - about half, and those lose
     // one or two. The choice is derived from kind+colour so a given car keeps the same
     // missing wheels at every heading and in every sprite cache entry.
-    const missing = wr && ((seed >>> 3) & 3) >= 2 ? (((seed >>> 6) & 1) ? 1 : 2) : 0;
+    const missing = CarArt.missingWheels(kind, col, state);
     const gone = new Set();
     if (missing) {
       const order = [0, 1, 2, 3];
