@@ -732,7 +732,9 @@
       if (In.pressed('KeyR') && !S.build.active) Game.reload(S);
       if (In.pressed('KeyQ')) Game.dropSelected(S);
       if (In.pressed('KeyG')) Game.refuelNearby(S);
-      if (In.pressed('KeyK') && !S.build.active && !p.dead && Inv.has(p.inv, 'repairkit') && p.focus && p.focus.kind === 'car') Game.repairNearby(S);
+      // repairNearby finds the nearest repairable car itself; do not gate K on S.focus, which
+      // a dog or a ground pickup can steal even while the car is right next to the player.
+      if (In.pressed('KeyK') && !S.build.active && !p.dead && Inv.has(p.inv, 'repairkit')) Game.repairNearby(S);
       if (In.pressed('KeyV') && !p.driving) DSZ.Dog.command(S);
       if (In.pressed('KeyT')) {
       if (S.focus && S.focus.kind === 'bed' && D[S.focus.ref.t].cont) Game.searchBed(S, S.focus.ref);
