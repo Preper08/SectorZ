@@ -274,7 +274,29 @@
     sparkplug: (x, c) => { capsule(x, 32, 12, 32, 50, 7, '#d0d0d0'); x.fillStyle = '#444'; x.fillRect(28, 12, 8, 12); },
     tire: (x, c) => { circ(x, 32, 34, 22, '#1c1c20'); circ(x, 32, 34, 11, '#8a8f96'); circ(x, 32, 34, 4, '#444'); },
     fusebox: (x, c) => { rr(x, 20, 22, 24, 22, 3, '#ddd'); x.fillStyle = '#c8c040'; x.fillRect(24, 28, 16, 10); capsule(x, 20, 33, 12, 33, 2, '#999'); capsule(x, 44, 33, 52, 33, 2, '#999'); },
-    repairkit: (x, c) => { x.fillStyle = '#c8a040'; rr(x, 18, 24, 20, 20, 3, '#888'); x.fillRect(26, 30, 6, 6); x.fillStyle = '#555'; x.fillRect(24, 26, 10, 10); x.fillRect(30, 26, 10, 10); x.fillStyle = '#ddd'; x.fillRect(28, 28, 4, 4); x.fillRect(32, 32, 4, 4); x.fillStyle = '#c08040'; x.fillRect(26, 26, 2, 2); x.fillRect(30, 30, 2, 2); },
+    // Mechanic's steel toolbox: hinged lid, carry handle, two chrome latches and a combination
+    // wrench laid across the front. Reads as vehicle repair gear rather than a generic white cross.
+    repairkit: (x, c) => {
+      rr(x, 10, 30, 44, 24, 3, grad(x, 10, 30, 54, 54, '#b83a2c', 1.15, 0.55));
+      x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(12, 49, 40, 3);
+      rr(x, 8, 23, 48, 9, 2, grad(x, 8, 23, 56, 32, '#c84634', 1.2, 0.65));
+      x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(9, 31, 46, 1.5);
+      // folded steel handle
+      x.strokeStyle = '#23262a'; x.lineWidth = 4.5; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(24, 23); x.lineTo(24, 15); x.quadraticCurveTo(32, 10, 40, 15); x.lineTo(40, 23); x.stroke();
+      x.strokeStyle = '#7a8088'; x.lineWidth = 1.5;
+      x.beginPath(); x.moveTo(25, 22); x.lineTo(25, 15); x.quadraticCurveTo(32, 11, 39, 15); x.lineTo(39, 22); x.stroke();
+      // front latches
+      rr(x, 17, 26, 6, 7, 1, '#c8ccd0'); rr(x, 41, 26, 6, 7, 1, '#c8ccd0');
+      x.fillStyle = '#6a7076'; x.fillRect(19, 28, 2, 3); x.fillRect(43, 28, 2, 3);
+      // combination wrench: ring end lower-left, open jaw upper-right
+      capsule(x, 23, 45, 43, 25, 5, '#cfd4d8');
+      circ(x, 21, 47, 6.2, '#cfd4d8'); circ(x, 21, 47, 2.6, '#8a2a20');
+      poly(x, [[39, 26], [44, 19], [51, 21], [47, 26], [44, 24], [42, 28]], '#cfd4d8');
+      x.fillStyle = '#a83426'; x.beginPath(); x.moveTo(45, 20.5); x.lineTo(49, 22); x.lineTo(45, 24.5); x.closePath(); x.fill();
+      x.strokeStyle = 'rgba(255,255,255,0.6)'; x.lineWidth = 1.2;
+      x.beginPath(); x.moveTo(26, 43); x.lineTo(41, 28); x.stroke();
+    },
     chemicals: (x, c) => { poly(x, [[24, 12], [40, 12], [40, 28], [52, 52], [12, 52], [24, 28]], 'rgba(120,230,90,0.7)'); x.fillStyle = 'rgba(255,255,255,0.4)'; x.fillRect(26, 14, 4, 18); },
     // Jacket: long sleeves, folded collar, two chest pockets and a hem band.
     jacket: (x, c) => { const col = c || '#4a5a6a'; poly(x, [[18, 12], [46, 12], [58, 26], [52, 36], [46, 30], [46, 54], [18, 54], [18, 30], [12, 36], [6, 26]], grad(x, 6, 12, 58, 54, col, 1.25, 0.65)); x.strokeStyle = 'rgba(0,0,0,0.4)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(32, 14); x.lineTo(32, 54); x.stroke(); x.fillStyle = shade(col, 0.62); rr(x, 20, 23, 9, 8, 1.5, shade(col, 0.68)); rr(x, 35, 23, 9, 8, 1.5, shade(col, 0.68)); x.fillStyle = shade(col, 1.3); x.fillRect(20, 23, 9, 2); x.fillRect(35, 23, 9, 2); x.fillRect(18, 50, 28, 2); x.fillStyle = shade(col, 0.8); poly(x, [[26, 10], [32, 17], [38, 10], [34, 8], [30, 8]], shade(col, 0.85)); },
