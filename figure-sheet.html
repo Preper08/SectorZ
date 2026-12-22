@@ -54,6 +54,7 @@
   const look = o => Object.assign({}, baseLook, o);
   const idle = { arms: 'idleEmpty', af: 0, legs: 'idle', lf: 0, crouch: false, held: '', heldType: '' };
   const aim = { arms: 'aim', af: 0, legs: 'idle', lf: 0, crouch: false, held: 'rifle', heldType: 'gun' };
+  const extPose = { arms: 'extinguisher', af: 0, legs: 'idle', lf: 0, crouch: false, held: 'fireextinguisher', heldType: 'med' };
 
   const combos = [
     { name: 'jeans + casual + fanny',   l: look({ legsId: 'jeans', legsCol: DENIM, feetId: 'casualshoes', feetCol: SHOE, bagId: 'fannypack', bagCol: BAG }), pose: idle },
@@ -63,7 +64,8 @@
     { name: 'trousers + casual + fanny',l: look({ legsId: 'trousers', legsCol: DENIM, feetId: 'casualshoes', feetCol: SHOE, bagId: 'fannypack', bagCol: BAG }), pose: idle },
     { name: 'bare + barefoot + none',   l: look({ legsId: 'bare', feetId: null, bagId: null }), pose: idle },
     { name: 'jeans + casual + rifle',   l: look({ legsId: 'jeans', legsCol: DENIM, feetId: 'casualshoes', feetCol: SHOE, bagId: 'fannypack', bagCol: BAG }), pose: aim, weapon: 'rifle' },
-    { name: 'jeans + casual + pistol',  l: look({ legsId: 'jeans', legsCol: DENIM, feetId: 'casualshoes', feetCol: SHOE, bagId: 'fannypack', bagCol: BAG }), pose: aim, weapon: 'pistol' }
+    { name: 'jeans + casual + pistol',  l: look({ legsId: 'jeans', legsCol: DENIM, feetId: 'casualshoes', feetCol: SHOE, bagId: 'fannypack', bagCol: BAG }), pose: aim, weapon: 'pistol' },
+    { name: 'jeans + casual + ext.',    l: look({ legsId: 'jeans', legsCol: DENIM, feetId: 'casualshoes', feetCol: SHOE, bagId: 'fannypack', bagCol: BAG }), pose: extPose, weapon: 'fireextinguisher' }
   ];
 
   function pixels(s) {

@@ -224,6 +224,27 @@
   };
 
   // ---------------------------------------------------------------- items
+  // Fire extinguisher: put out the player's own fire, burning cars and burning barrels nearby.
+  // Player-built campfires and furnaces are left alone - those are deliberate heat/craft stations.
+  Game.extinguishNearby = function (S) {
+    const p = S.player, out = [];
+    if (p.onFire) { p.onFire = false; p.fireTimer = 0; out.push('player'); }
+    for (const c of S.cars) {
+      if (!c.fire || Math.hypot(c.x - p.x, c.y - p.y) > DSZ.CarArt.reach(c.kind) + 2.2) continue;
+      c.fire = false; c.fireT = 0;
+      if (!c.dead) c.hp = Math.max(c.hp, (c.maxhp || 140) * 0.15); // prevent instant re-ignition
+      out.push('car');
+    }
+    const tx = Math.floor(p.x), ty = Math.floor(p.y);
+    for (let y = ty - 3; y <= ty + 3; y++) for (let x = tx - 3; x <= tx + 3; x++) {
+      const o = W.getObj(x, y); if (!o || !D[o.t].fire || o.lit === false) continue;
+      if (o.t === O.BFIRE || o.t === O.BFURNACE) continue;
+      if (Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) > 3) continue;
+      o.lit = false; if (o.light) { W.removeLight(o.light); o.light = null; }
+      DSZ.Render.dirtyAt(x, y); out.push('fire');
+    }
+    return out.length;
+  };
   Game.useItem = function (S, it) {
     const p = S.player, d = I[it.id], P = p.inv; if (p.dead) return false;
     const consume = () => { if (DSZ.settings.godmode) return; it.q -= 1; if (it.q <= 0) Inv.removeItem(P, it); }; // god mode: items are never used up
@@ -241,11 +262,17 @@
         if (d.bleed) p.bleed = Math.max(0, p.bleed - (d.id === 'medkit' ? 3 : 1));
         if (d.heal) p.hp = Math.min(100, p.hp + d.heal);
         if (d.pain) p.hp = Math.min(100, p.hp + 6);
-        // Fire extinguisher: puts out fire
-        if (d.id === 'fireextinguisher') { p.onFire = false; p.fireTimer = 0; Game.toast(S, 'You put out the fire.'); }
+        // Fire extinguisher: only fires something actually (car, barrel, self) - never on an empty click.
+        if (d.id === 'fireextinguisher') {
+          const n = Game.extinguishNearby(S);
+          if (!n) { Game.toast(S, 'No fire nearby.'); return false; }
+          Game.toast(S, n > 1 ? 'Put out ' + n + ' fires.' : 'You put out the fire.');
+        }
         // Antibiotics: cure poison
         if (d.id === 'antibiotics' && p.poisonTimer > 0) { p.poisonTimer = 0; Game.toast(S, 'Antibiotics cured the poison.'); }
-        A.play(d.snd || 'bandage'); consume(); Game.toast(S, 'Used ' + d.name); return true;
+        A.play(d.snd || 'bandage'); consume();
+        if (d.id !== 'fireextinguisher') Game.toast(S, 'Used ' + d.name);
+        return true;
       }
       case 'clothes': case 'bag': case 'light': { Inv.equip(P, it, Game.dropFn(S)); Game.refreshEquipVisuals(S); A.play('click'); return true; }
       case 'melee': case 'gun': {
@@ -724,7 +751,7 @@
     } else {
       p.pose.legs = p.moving ? (p.running ? 'run' : 'walk') : 'idle'; p.pose.lf = Math.floor(p.ph) & 7; p.pose.crouch = p.crouch;
       if (p.atkT > 0) { p.pose.arms = p.atkHand === 'right' ? 'swingR' : 'swingL'; p.pose.af = Math.min(4, Math.floor((1 - p.atkT / p.atkTotal) * 5)); }
-      else if (gun) { p.pose.arms = h && h.id === 'shotgun' ? 'aimPump' : 'aim'; p.pose.af = 0; } else if (P.equip.light && p.lightOn && !mel) { p.pose.arms = 'light'; } else if (mel && p.aiming) { p.pose.arms = 'walk'; } else { p.pose.arms = h ? 'walk' : 'idleEmpty'; p.pose.af = 0; }
+      else if (gun) { p.pose.arms = h && h.id === 'shotgun' ? 'aimPump' : 'aim'; p.pose.af = 0; } else if (h && h.id === 'fireextinguisher') { p.pose.arms = 'extinguisher'; p.pose.af = 0; } else if (P.equip.light && p.lightOn && !mel) { p.pose.arms = 'light'; } else if (mel && p.aiming) { p.pose.arms = 'walk'; } else { p.pose.arms = h ? 'walk' : 'idleEmpty'; p.pose.af = 0; }
       // A baseball bat is swung with both hands. Mark the pose so the figure puts the off hand
       // on the grip instead of throwing a second punch; other melee weapons stay one-handed.
       // Long two-handed weapons keep both hands on the handle during a swing; other melee

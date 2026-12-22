@@ -545,7 +545,7 @@
     }
     ctx.globalAlpha = 1;
     // dynamic bits: fire
-    if (d.fire) {
+    if (d.fire && o.lit !== false) {
       const f = 0.85 + 0.15 * Math.sin(T * 19 + tx * 3.1) + 0.1 * Math.sin(T * 31 + ty);
       const h = o.t === O.BFURNACE ? 40 : (o.t === O.WRECKFIRE ? 34 : 6);
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9 * f;
@@ -1156,6 +1156,31 @@
       segT(TOT * -0.18, TOT * 0.68, 0, 0, 3.2, col); // body
       segT(TOT * 0.68, TOT * 1.0, 0, 0, 4.2, '#d8c040'); // head / lens
       hl(V(TOT * -0.12, -0.8)[0], V(TOT * -0.12, -0.8)[1], V(TOT * 0.6, -0.8)[0], V(TOT * 0.6, -0.8)[1], 0.8);
+    } },
+    // Fire extinguisher: an upright red cylinder hanging below the wrist. All offsets are
+    // screen-vertical (V), so the canister stays upright at every heading instead of tipping
+    // around with the player's facing.
+    fireextinguisher: { len: 0.1, th: 6, grip: 0, draw: W => {
+      const { V, seg, ctx } = W;
+      const P = (dx, n) => { const q = V(0, n); return [q[0] + dx, q[1]]; };
+      // canister body, highlight and white label band
+      seg(P(0, -3)[0], P(0, -3)[1], P(0, 13)[0], P(0, 13)[1], 7, '#b62c24');
+      seg(P(-1.7, -1.5)[0], P(-1.7, -1.5)[1], P(-1.7, 10.5)[0], P(-1.7, 10.5)[1], 1.3, '#e25a4a');
+      seg(P(0, 2)[0], P(0, 2)[1], P(0, 7)[0], P(0, 7)[1], 6.6, '#e8e2d4');
+      seg(P(0, 3.8)[0], P(0, 3.8)[1], P(0, 5.4)[0], P(0, 5.4)[1], 4, '#9c2a22');
+      // brass valve, squeeze lever and small pressure gauge
+      seg(P(0, -5.5)[0], P(0, -5.5)[1], P(0, -3)[0], P(0, -3)[1], 4, '#3a3d42');
+      seg(P(-0.8, -7)[0], P(-0.8, -7)[1], P(5.2, -7.8)[0], P(5.2, -7.8)[1], 1.8, '#c8ccd0');
+      seg(P(-0.8, -5.5)[0], P(-0.8, -5.5)[1], P(4.5, -4.8)[0], P(4.5, -4.8)[1], 1.6, '#23252a');
+      ctx.fillStyle = '#d8d4c8'; ctx.beginPath(); ctx.arc(P(-3, -6.3)[0], P(-3, -6.3)[1], 1.6, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 0.9; ctx.stroke();
+      // black discharge hose curving down the right side with a horn nozzle
+      const h0 = P(2.2, -6.3), h1 = P(6.8, 1.5), h2 = P(5.3, 11.2);
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 2.8; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(h0[0], h0[1]); ctx.quadraticCurveTo(h1[0], h1[1], h2[0], h2[1]); ctx.stroke();
+      ctx.strokeStyle = '#222'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(h0[0], h0[1]); ctx.quadraticCurveTo(h1[0], h1[1], h2[0], h2[1]); ctx.stroke();
+      seg(P(5.3, 11.2)[0], P(5.3, 11.2)[1], P(5.3, 13.4)[0], P(5.3, 13.4)[1], 2.5, '#2a2c30');
     } }
   };
 
@@ -1185,6 +1210,7 @@
       if (p.pose.arms === 'swing' || p.pose.arms === 'swingL' || p.pose.arms === 'swingR') { const t = p.pose.af / 4; el = t < 0.4 ? 0.2 + t * 3 : (t < 0.7 ? 1.4 - (t - 0.4) * 5.5 : -0.3); } else el = 0.3;
     }
     else if (it.type === 'light') { L = 0.2; th = 3.2; col = it.col || '#d8c040'; el = 0; }
+    else if (it.id === 'fireextinguisher') { L = wf ? wf.len : 0.12; th = wf ? wf.th : 8; el = 0; }
     else return;
     const dx = ca * Math.cos(el) * L, dy = sa * Math.cos(el) * L, dz = Math.sin(el) * L;
     ctx.lineCap = 'round';
@@ -1289,6 +1315,19 @@
       if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); }
       if (p.lightOn) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; ctx.drawImage(sprites.glow, tipx - 10, tipy - 10, 20, 20); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+      return;
+    }
+    if (it.id === 'fireextinguisher') {
+      if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
+      // Draw the gripping fingers over the valve so the hand reads as holding it.
+      if (skin) {
+        const c = 'rgb(' + (skin[0] | 0) + ',' + (skin[1] | 0) + ',' + (skin[2] | 0) + ')';
+        const kn = V(0, -5.5);
+        ctx.strokeStyle = 'rgba(12,8,6,0.4)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(kn[0] - 2, kn[1] - 0.8); ctx.lineTo(kn[0] + 2, kn[1] + 0.8); ctx.stroke();
+        ctx.strokeStyle = c; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(kn[0] - 2.4, kn[1] - 1); ctx.lineTo(kn[0] + 2.4, kn[1] + 1); ctx.stroke();
+      }
       return;
     }
     seg(bx, by, tipx, tipy, th, col);

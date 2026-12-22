@@ -86,7 +86,22 @@
     cloth: (x, c) => { poly(x, [[8, 22], [56, 16], [54, 48], [10, 50]], grad(x, 8, 16, 56, 50, '#b0a890', 1.2, 0.7)); x.strokeStyle = 'rgba(0,0,0,0.2)'; x.lineWidth = 1; for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(10 + i * 6, 20); x.lineTo(12 + i * 6, 50); x.stroke(); } },
     painkillers: (x, c) => { rr(x, 20, 18, 24, 38, 4, '#e07c2c'); rr(x, 20, 12, 24, 10, 3, '#f0f0f0'); x.fillStyle = '#fff'; x.fillRect(24, 30, 16, 14); x.fillStyle = '#c03030'; x.fillRect(28, 34, 8, 6); },
     antibiotics: (x, c) => { rr(x, 20, 18, 24, 38, 4, '#3a78c0'); rr(x, 20, 12, 24, 10, 3, '#f0f0f0'); x.fillStyle = '#fff'; x.fillRect(24, 30, 16, 14); x.fillStyle = '#2a58a0'; x.fillRect(28, 34, 8, 6); },
-    fireextinguisher: (x, c) => { x.fillStyle = '#4a6a8c'; rr(x, 18, 24, 20, 20, 4, '#5a7abc'); x.fillStyle = '#fff'; x.fillRect(22, 24, 16, 4); x.fillRect(22, 32, 4, 8); x.fillRect(34, 32, 4, 8); x.fillStyle = '#1a3a5c'; x.fillRect(24, 26, 2, 2); x.fillRect(28, 30, 2, 2); x.fillRect(32, 34, 2, 2); x.fillStyle = '#fff'; x.fillRect(26, 28, 2, 2); x.fillRect(30, 32, 2, 2); },
+    // Red steel fire extinguisher: rounded cylinder, white instruction label, brass valve,
+    // squeeze lever, pressure gauge and a black discharge hose with a horn nozzle.
+    fireextinguisher: (x, c) => {
+      rr(x, 20, 22, 24, 36, 7, grad(x, 20, 22, 44, 58, '#c83228', 1.15, 0.55));
+      rr(x, 24, 25, 4, 28, 2, 'rgba(255,255,255,0.24)', 'transparent');
+      rr(x, 22, 34, 20, 12, 1, '#e8e4d8');
+      x.fillStyle = '#9c2a22'; x.fillRect(25, 37, 14, 2); x.fillRect(25, 41, 10, 2);
+      rr(x, 27, 16, 10, 8, 2, '#2a2c30');
+      rr(x, 24, 13, 16, 4, 1.5, '#3a3d42');
+      capsule(x, 35, 15, 48, 11, 3, '#c8ccd0');
+      capsule(x, 35, 17, 46, 20, 2.5, '#23252a');
+      circ(x, 25, 15, 3.2, '#d8d4c8'); x.fillStyle = '#c83228'; x.fillRect(24, 14, 1.5, 1.5);
+      x.strokeStyle = '#222'; x.lineWidth = 3; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(44, 14); x.quadraticCurveTo(54, 20, 50, 36); x.quadraticCurveTo(48, 46, 46, 51); x.stroke();
+      rr(x, 43, 50, 6, 5, 1.5, '#2a2c30');
+    },
     medkit: (x, c) => { rr(x, 8, 18, 48, 34, 4, grad(x, 8, 18, 56, 52, '#e04040', 1.3, 0.7)); rr(x, 24, 12, 16, 8, 2, '#a02828'); x.fillStyle = '#fff'; x.fillRect(28, 26, 8, 18); x.fillRect(23, 31, 18, 8); },
     splint: (x, c) => { capsule(x, 16, 54, 48, 10, 8, '#b89460'); x.strokeStyle = '#ece8dc'; x.lineWidth = 3; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(22 + i * 8, 46 - i * 10); x.lineTo(30 + i * 8, 40 - i * 10 + 4); x.stroke(); } },
     wood: (x, c) => { poly(x, [[8, 44], [14, 36], [56, 14], [58, 22], [14, 52]], grad(x, 8, 14, 58, 52, '#b88852', 1.25, 0.65)); x.strokeStyle = 'rgba(60,30,10,0.4)'; x.lineWidth = 1; x.beginPath(); x.moveTo(16, 44); x.lineTo(52, 24); x.stroke(); },
