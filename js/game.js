@@ -323,24 +323,29 @@
     }
     return best;
   };
+  // Spare parts needed to bring a wreck back to running order: tyres only when wheels are missing.
+  Game.carRepairNeeds = function (S, car) {
+    const P = S.player.inv, out = [];
+    if (DSZ.settings.godmode) return out;
+    const tires = DSZ.CarArt.missingWheels(car.kind, car.color, car.state);
+    if (tires > 0 && Inv.count(P, 'tire') < tires) out.push(tires > 1 ? tires + ' Tires' : 'a Tire');
+    return out;
+  };
   Game.repairNearby = function (S, target) {
     const p = S.player;
     const car = target || Game.findRepairCar(S);
     if (!car) { Game.toast(S, 'No repairable vehicle nearby.'); return false; }
     const max = car.maxhp || 140;
     if (car.hp >= max) { Game.toast(S, 'Vehicle is fine.'); return true; }
-    // A wreck drawn with missing wheels cannot be made to run without spare tyres. Check before
-    // spending the repair kit so a failed attempt costs nothing.
-    const tires = DSZ.CarArt.missingWheels(car.kind, car.color, car.state);
-    if (tires > 0 && Inv.count(p.inv, 'tire') < tires) {
-      Game.toast(S, tires > 1 ? 'Needs ' + tires + ' Tires to replace the missing wheels.' : 'Needs a Tire to replace the missing wheel.');
-      return false;
-    }
+    // Check every part before spending anything, so a missing wire, plug or tyre costs no kit.
+    const needs = Game.carRepairNeeds(S, car);
+    if (needs.length) { Game.toast(S, 'Needs ' + needs.join(' + ') + ' to get this vehicle running.'); return false; }
     if (!Inv.take(p.inv, 'repairkit', 1)) { Game.toast(S, 'No repair kit.'); return false; }
     // Restore 20% of the vehicle's own hull, not a fixed 100-point cap: armoured cars carry
     // more. Inv.take removes the kit (and its stack) through the normal inventory path.
     const restore = Math.min(Math.round(max * 0.2), max - car.hp);
     const wasWreck = !car.drivable;
+    const tires = DSZ.CarArt.missingWheels(car.kind, car.color, car.state);
     car.hp += restore;
     if (car.smoke && car.hp >= max * 0.3) car.smoke = 0;
     if (wasWreck && car.hp >= max * 0.3) {
@@ -473,9 +478,9 @@
     }
     for (const z of S.zombies) if (z.dead && z.deadT <= 0 && Math.hypot(z.x - p.x, z.y - p.y) < 1.5) consider('corpse', z, z.x, z.y, z.grid || z.searched ? 'E  Open corpse' : 'E  Search body', 1.5, 0.1);
     for (const c of S.cars) { if (Math.abs(c.x - p.x) > 4.6 || Math.abs(c.y - p.y) > 4.6) continue; const dd = Math.min(...E.carCircles(c, []).map(q => Math.hypot(q[0] - p.x, q[1] - p.y) - q[2])); if (dd < 1.5) {
-      const needTires = DSZ.CarArt.missingWheels(c.kind, c.color, c.state);
-      const repair = !c.dead && (c.drivable || c.state === 'wreck') && c.hp < (c.maxhp || 140) && Inv.has(p.inv, 'repairkit')
-        ? '    Hold K  Repair' + (needTires > Inv.count(p.inv, 'tire') ? ' (needs Tire)' : '') : '';
+      const canRepair = !c.dead && (c.drivable || c.state === 'wreck') && c.hp < (c.maxhp || 140) && Inv.has(p.inv, 'repairkit');
+      const needs = canRepair ? Game.carRepairNeeds(S, c) : [];
+      const repair = canRepair ? '    Hold K  Repair' + (needs.length ? ' (needs ' + needs.join(', ') + ')' : '') : '';
       const label = c.drivable ? 'E  Drive    T  Search' + (c.fuel < c.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') + repair : (c.dead ? 'Burnt out' : 'E  Search vehicle' + repair);
       if (!(c.dead && !c.drivable)) consider('car', c, c.x, c.y, label, DSZ.CarArt.reach(c.kind) + 1.2, dd * 0.6);
     } }
