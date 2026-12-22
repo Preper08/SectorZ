@@ -462,7 +462,8 @@
       else if (o.t === O.BRAIN) consider('rain', o, cx, cy, 'E  Collect water (' + Math.floor(o.water || 0) + ')', 1.8);
       else if (o.t === O.SINK) consider('sink', o, cx, cy, 'E  Fill bottle', 1.5);
       else if (o.t === O.TV) consider('tv', o, cx, cy, 'E  Watch TV', 1.7, -0.1);
-      else if (o.pump) consider('pump', o, cx, cy, 'E  Siphon fuel' + (o.fuelLeft === undefined || o.fuelLeft > 0 ? '' : ' (empty)'), 1.6);
+      else if (o.pump) consider('pump', o, cx, cy, 'E  Siphon fuel' +
+        (o.fuelLeft === undefined ? '' : (o.fuelLeft > 0.5 ? ' (' + Math.round(o.fuelLeft) + ')' : ' (empty)')), 1.6);
     }
     for (const z of S.zombies) if (z.dead && z.deadT <= 0 && Math.hypot(z.x - p.x, z.y - p.y) < 1.5) consider('corpse', z, z.x, z.y, z.grid || z.searched ? 'E  Open corpse' : 'E  Search body', 1.5, 0.1);
     for (const c of S.cars) { if (Math.abs(c.x - p.x) > 4.6 || Math.abs(c.y - p.y) > 4.6) continue; const dd = Math.min(...E.carCircles(c, []).map(q => Math.hypot(q[0] - p.x, q[1] - p.y) - q[2])); if (dd < 1.5) {
@@ -1437,7 +1438,7 @@
     for (let y = y0; y < y1; y++) for (let x = 0; x < C.W; x++) {
       const o = W.obj[y * C.W + x]; if (!o) continue;
       if (o.base) { base.push({ t: o.t, x, y, f: o.f, open: o.open, hp: o.hp, fuel: o.fuel, lit: o.lit, water: o.water, grid: o.grid }); }
-      else if (o.grid || o.searched || o.broken || o.chop || o.open !== undefined && o.open !== o.open0 || o.hp !== undefined && o.maxhp && o.hp < o.maxhp) mods.push({ x, y, grid: o.grid, searched: o.searched, broken: o.broken, open: o.open, locked: o.locked, hp: o.hp, chop: o.chop });
+      else if (o.grid || o.searched || o.broken || o.chop || o.fuelLeft !== undefined || o.open !== undefined && o.open !== o.open0 || o.hp !== undefined && o.maxhp && o.hp < o.maxhp) mods.push({ x, y, grid: o.grid, searched: o.searched, broken: o.broken, open: o.open, locked: o.locked, hp: o.hp, chop: o.chop, fuelLeft: o.fuelLeft });
     }
   }
   function savePayload(S, mods, base) {
@@ -1532,7 +1533,7 @@
       if (fix) { p.x = fix[0]; p.y = fix[1]; }
     }
     for (const idx of d.removed || []) { const x = idx % C.W, y = (idx / C.W) | 0; const o = W.getObj(x, y); if (o && !o.base) { W.removeObj(x, y); } }
-    for (const m of d.mods || []) { const o = W.getObj(m.x, m.y); if (!o) continue; if (m.grid) o.grid = m.grid; if (m.searched) o.searched = true; if (m.broken) o.broken = true; if (m.open !== undefined) o.open = m.open; if (m.locked !== undefined) o.locked = m.locked; if (m.hp !== undefined) o.hp = m.hp; if (m.chop) o.chop = m.chop; W.refresh(m.x, m.y); }
+    for (const m of d.mods || []) { const o = W.getObj(m.x, m.y); if (!o) continue; if (m.grid) o.grid = m.grid; if (m.searched) o.searched = true; if (m.broken) o.broken = true; if (m.open !== undefined) o.open = m.open; if (m.locked !== undefined) o.locked = m.locked; if (m.hp !== undefined) o.hp = m.hp; if (m.chop) o.chop = m.chop; if (m.fuelLeft !== undefined) o.fuelLeft = m.fuelLeft; W.refresh(m.x, m.y); }
     for (const b of d.base || []) { const o = { t: b.t, f: b.f, v: 0, base: true, b: 0, open: b.open, hp: b.hp, fuel: b.fuel, lit: b.lit, water: b.water, grid: b.grid }; W.setObj(b.x, b.y, o); if (D[b.t].fire && b.lit || b.t === O.BLAMP) Game.attachBaseLight(o); }
     S.drops = d.drops || []; S.cars.length = 0; for (const c of d.cars || []) { const car = E.spawnCar(S, { x: c.x, y: c.y, ang: c.ang, kind: c.kind, color: c.color, state: c.state, seed: 1 }); Object.assign(car, { hp: c.hp, fuel: c.fuel, drivable: c.drivable, dead: c.dead, grid: c.grid, lightsOn: c.lightsOn, sirenOn: c.sirenOn }); }
     S.cam.x = p.x; S.cam.y = p.y; Game.refreshEquipVisuals(S); DSZ.Render.dirtyAll();
