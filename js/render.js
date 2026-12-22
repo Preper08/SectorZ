@@ -1181,6 +1181,30 @@
       ctx.strokeStyle = '#222'; ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.moveTo(h0[0], h0[1]); ctx.quadraticCurveTo(h1[0], h1[1], h2[0], h2[1]); ctx.stroke();
       seg(P(5.3, 11.2)[0], P(5.3, 11.2)[1], P(5.3, 13.4)[0], P(5.3, 13.4)[1], 2.5, '#2a2c30');
+    } },
+    // Repair kit: compact red mechanic's toolbox carried in the hand, with lid, carry handle,
+    // chrome latches and a small spanner laid across the front. Screen-vertical offsets keep it
+    // upright at every heading.
+    repairkit: { len: 0.1, th: 6, grip: 0, draw: W => {
+      const { V, seg, ctx } = W;
+      const P = (dx, n) => { const q = V(0, n); return [q[0] + dx, q[1]]; };
+      seg(P(0, 0)[0], P(0, 0)[1], P(0, 10)[0], P(0, 10)[1], 8, '#b4382c');      // steel body
+      seg(P(0, -1)[0], P(0, -1)[1], P(0, 2)[0], P(0, 2)[1], 8.6, '#c84634');     // lid
+      seg(P(-2.5, 4)[0], P(-2.5, 4)[1], P(-2.5, 8)[0], P(-2.5, 8)[1], 1, '#e25a4a'); // highlight
+      // carry handle
+      const hl = V(0, -2), hr = [hl[0] + 5, hl[1]];
+      ctx.strokeStyle = '#23252a'; ctx.lineWidth = 1.9; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(hl[0], hl[1]); ctx.lineTo(hl[0], hl[1] - 3);
+      ctx.lineTo(hr[0], hr[1] - 3); ctx.lineTo(hr[0], hr[1]); ctx.stroke();
+      // chrome latches
+      seg(P(-2.2, 1)[0], P(-2.2, 1)[1], P(-2.2, 3)[0], P(-2.2, 3)[1], 1.4, '#c8ccd0');
+      seg(P(2.2, 1)[0], P(2.2, 1)[1], P(2.2, 3)[0], P(2.2, 3)[1], 1.4, '#c8ccd0');
+      // combination wrench across the front: ring end lower-left, open jaw upper-right
+      seg(P(-2.6, 8.6)[0], P(-2.6, 8.6)[1], P(3.2, 2.8)[0], P(3.2, 2.8)[1], 2, '#cfd4d8');
+      ctx.fillStyle = '#cfd4d8'; ctx.beginPath(); ctx.arc(P(-2.8, 8.8)[0], P(-2.8, 8.8)[1], 1.9, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 0.9; ctx.stroke();
+      ctx.fillStyle = '#b4382c'; ctx.beginPath(); ctx.arc(P(-2.8, 8.8)[0], P(-2.8, 8.8)[1], 0.8, 0, 7); ctx.fill();
+      seg(P(3, 3)[0], P(3, 3)[1], P(4.8, 1.2)[0], P(4.8, 1.2)[1], 2.4, '#cfd4d8');
     } }
   };
 
@@ -1210,7 +1234,8 @@
       if (p.pose.arms === 'swing' || p.pose.arms === 'swingL' || p.pose.arms === 'swingR') { const t = p.pose.af / 4; el = t < 0.4 ? 0.2 + t * 3 : (t < 0.7 ? 1.4 - (t - 0.4) * 5.5 : -0.3); } else el = 0.3;
     }
     else if (it.type === 'light') { L = 0.2; th = 3.2; col = it.col || '#d8c040'; el = 0; }
-    else if (it.id === 'fireextinguisher') { L = wf ? wf.len : 0.12; th = wf ? wf.th : 8; el = 0; }
+    else if (it.id === 'fireextinguisher') { L = wf ? wf.len : 0.1; th = wf ? wf.th : 6; el = 0; }
+    else if (it.id === 'repairkit') { L = wf ? wf.len : 0.1; th = wf ? wf.th : 6; el = 0; }
     else return;
     const dx = ca * Math.cos(el) * L, dy = sa * Math.cos(el) * L, dz = Math.sin(el) * L;
     ctx.lineCap = 'round';
@@ -1317,12 +1342,12 @@
       if (p.lightOn) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; ctx.drawImage(sprites.glow, tipx - 10, tipy - 10, 20, 20); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
       return;
     }
-    if (it.id === 'fireextinguisher') {
+    if (it.id === 'fireextinguisher' || it.id === 'repairkit') {
       if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
-      // Draw the gripping fingers over the valve so the hand reads as holding it.
+      // Draw the gripping fingers over the handle so the hand reads as holding it.
       if (skin) {
         const c = 'rgb(' + (skin[0] | 0) + ',' + (skin[1] | 0) + ',' + (skin[2] | 0) + ')';
-        const kn = V(0, -5.5);
+        const kn = V(0, it.id === 'repairkit' ? -2.5 : -5.5);
         ctx.strokeStyle = 'rgba(12,8,6,0.4)'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(kn[0] - 2, kn[1] - 0.8); ctx.lineTo(kn[0] + 2, kn[1] + 0.8); ctx.stroke();
         ctx.strokeStyle = c; ctx.lineWidth = 2;

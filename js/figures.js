@@ -130,6 +130,12 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     else if (arms === 'light') { hR = [0.36, 0.2, pz + 0.37]; hL = [Math.sin(ph) * swing, -0.26, pz + 0.17]; hintR = [0, 0.6, -0.5]; }
     // Fire extinguisher held low in the right hand, left arm relaxed for balance.
     else if (arms === 'extinguisher') { hR = [0.3, 0.2, pz + 0.2]; hL = [Math.sin(ph) * swing * 0.5, -0.24, pz + 0.12]; hintR = [0, 0.6, -0.5]; hintL = [0, 0, -0.7]; }
+    // Small carried tool (repair kit): right arm hangs relaxed at the side, left arm matches the
+    // natural idle hang so the empty hand does not look bent or posed while carrying a toolbox.
+    else if (arms === 'carry') {
+      hR = [0.04, 0.2, pz - 0.11]; hL = [Math.sin(ph) * swing * 0.5, -0.19, pz - 0.11 + Math.abs(Math.sin(ph)) * 0.02];
+      hintR = [0, 0.45, -0.8]; hintL = [0, 0, -1];
+    }
     else if (arms === 'swing' || arms === 'swingL' || arms === 'swingR') {
       const t = af / 4; // 0 wind-up .. 1 follow through
       // A long crowbar raised to the old wind-up height passed straight across the face at the
