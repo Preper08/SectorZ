@@ -413,6 +413,53 @@
       x.fillStyle = '#c04040'; x.fillRect(55, 11, 4, 6);
       capsule(x, 12, 12, 26, 9, 3, '#946a3c');
       poly(x, [[24, 4], [33, 6], [32, 12], [23, 10]], '#8a9098');
+    },
+    // Admin-only Santa outfit: red fur-trimmed coat, trousers, black fur-cuffed boots,
+    // drooping hat with pom-pom, and a bulging toy sack.
+    santahat: (x, c) => {
+      const white = '#f2f0e8';
+      x.fillStyle = grad(x, 12, 8, 52, 46, c || '#c83028', 1.15, 0.6);
+      x.beginPath(); x.moveTo(10, 44); x.quadraticCurveTo(16, 20, 32, 8);
+      x.quadraticCurveTo(46, 20, 54, 44); x.closePath(); x.fill();
+      x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.5; x.stroke();
+      x.strokeStyle = white; x.lineWidth = 7; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(10, 45); x.quadraticCurveTo(32, 53, 54, 45); x.stroke();
+      circ(x, 32, 8, 6, white);
+    },
+    santacoat: (x, c) => {
+      const col = c || '#c83028', white = '#f2f0e8';
+      poly(x, [[18, 12], [46, 12], [58, 26], [52, 36], [46, 30], [46, 54], [18, 54], [18, 30], [12, 36], [6, 26]],
+        grad(x, 6, 12, 58, 54, col, 1.2, 0.6));
+      rr(x, 20, 10, 24, 7, 3, white); // fur collar
+      x.fillStyle = white; x.fillRect(29, 17, 6, 37); // front fur trim
+      x.fillStyle = '#202024'; x.fillRect(19, 34, 26, 5); // black belt
+      rr(x, 29, 33, 6, 7, 1, '#d8b446'); // gold buckle
+      x.fillStyle = white; x.fillRect(18, 51, 28, 4); // fur hem
+    },
+    santapants: (x, c) => {
+      const col = c || '#c83028';
+      poly(x, [[18, 12], [46, 12], [48, 54], [34, 54], [32, 32], [30, 54], [16, 54]],
+        grad(x, 16, 12, 48, 54, col, 1.2, 0.6));
+      x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(18, 12, 28, 4);
+    },
+    santaboots: (x, c) => {
+      rr(x, 12, 16, 18, 32, 4, '#242428'); rr(x, 34, 16, 18, 32, 4, '#242428');
+      rr(x, 10, 42, 22, 12, 4, '#1a1a1e'); rr(x, 32, 42, 22, 12, 4, '#1a1a1e');
+      rr(x, 11, 14, 20, 8, 3, '#f2f0e8'); rr(x, 33, 14, 20, 8, 3, '#f2f0e8');
+      x.fillStyle = '#101014'; x.fillRect(10, 52, 22, 2); x.fillRect(32, 52, 22, 2);
+    },
+    santasack: (x, c) => {
+      const col = c || '#b82c24', white = '#f2f0e8';
+      x.fillStyle = grad(x, 10, 20, 54, 56, col, 1.2, 0.55);
+      x.beginPath(); x.moveTo(24, 20); x.quadraticCurveTo(4, 34, 12, 52);
+      x.quadraticCurveTo(32, 62, 52, 52); x.quadraticCurveTo(60, 34, 40, 20);
+      x.closePath(); x.fill();
+      x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.5; x.stroke();
+      x.strokeStyle = '#d8b446'; x.lineWidth = 3;
+      x.beginPath(); x.moveTo(24, 21); x.quadraticCurveTo(32, 25, 40, 21); x.stroke();
+      rr(x, 24, 14, 16, 8, 3, white); // fur tie
+      x.strokeStyle = 'rgba(0,0,0,0.18)'; x.lineWidth = 2;
+      x.beginPath(); x.moveTo(18, 36); x.quadraticCurveTo(32, 44, 46, 36); x.stroke();
     }
   };
 

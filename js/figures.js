@@ -249,13 +249,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // top of a low shoe. Tuck the last stretch inside the footwear: deep boots hide more of it,
     // low shoes just a little. Bare feet keep the full leg.
     const id = spec.feetId;
-    const tuck = (id === 'boots' || id === 'policeboots' || id === 'milboots' || id === 'clericalshoes') ? 0.93
+    const tuck = (id === 'boots' || id === 'policeboots' || id === 'milboots' || id === 'clericalshoes' || id === 'santaboots') ? 0.93
       : (id === 'sneakers' || id === 'runners' || id === 'casualshoes') ? 0.92 : 1;
     // Capsule radii are in sprite pixels (SC) while height is in world units (ZU), so a capsule
     // centred on the z=0 ankle reaches below the floor. Lift the ground contact per footwear so
     // the lowest visible piece - sole, shoe or bare shin - rests on the floor instead of sinking.
     // A player without footwear has feetId null, which must use the barefoot offset too.
-    const ground = { barefoot: 0.08, sneakers: 0.046, runners: 0.048, casualshoes: 0.046, boots: 0.04, policeboots: 0.042, milboots: 0.046, clericalshoes: 0.046 };
+    const ground = { barefoot: 0.08, sneakers: 0.046, runners: 0.048, casualshoes: 0.046, boots: 0.04, policeboots: 0.042, milboots: 0.046, clericalshoes: 0.046, santaboots: 0.04 };
     const gz = ground[id || 'barefoot'] || 0;
     const groundJ = gz ? Object.assign({}, J, {
       footL: [J.footL[0], J.footL[1], J.footL[2] + gz],
@@ -323,19 +323,27 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
   // and behind the near arm at side angles. The 'bag' kind only breaks exact depth ties.
   function drawBag(J, spec, cap, pr) {
     if (!spec.bag) return;
-    const big = spec.bagId === 'bigpack', small = spec.bagId === 'fannypack', tac = spec.bagId === 'policepack', mil = spec.bagId === 'milpack';
+    const big = spec.bagId === 'bigpack', small = spec.bagId === 'fannypack', tac = spec.bagId === 'policepack', mil = spec.bagId === 'milpack', sack = spec.bagId === 'santasack';
     // Every pack, including police and military duty packs, rides the pelvis -> neck line, so it
     // tilts with the back when crouching. Duty packs keep their square block shape.
     const sx = J.neck[0] - J.pel[0], sz = J.neck[2] - J.pel[2], sl = Math.hypot(sx, sz) || 1;
     const ux = sx / sl, uz = sz / sl, nx = uz, nz = -ux;
-    const off = small ? 0.1 : 0.22, mid = small ? 0.25 : 0.5;
+    const off = small ? 0.1 : (sack ? 0.26 : 0.22), mid = small ? 0.25 : 0.5;
     const bk = [J.pel[0] + sx * mid - nx * off, 0, J.pel[2] + sz * mid - nz * off + (small ? 0 : 0.02)];
     // Pack-local point: local z runs along the back, local x perpendicular to it.
     const bp = (x, y, z) => [bk[0] + nx * x + ux * z, y, bk[2] + nz * x + uz * z];
     // Every pack piece carries the same kind. Each piece keeps its own natural depth, so a
     // side pouch or strap can sit behind the near arm; the kind only breaks exact depth ties.
     const bcap = (a, b, r, col, extra) => cap(a, b, r, col, Object.assign({ kind: 'bag' }, extra || {}));
-    if (small) {
+    if (sack) {
+      // Santa's toy sack: a bulging red canvas bag with a gathered neck and white fur tie,
+      // slung further back than a normal pack so it reads as a full sack over the shoulder.
+      const dk = spec.bag.map(v => v * 0.65), white = [242, 240, 232];
+      bcap(bp(-0.06, -0.16, -0.18), bp(-0.06, 0.16, 0.14), 0.19, spec.bag); // bulging body
+      bcap(bp(-0.08, -0.11, 0.15), bp(-0.08, 0.11, 0.15), 0.1, dk); // gathered neck
+      bcap(bp(-0.1, -0.09, 0.22), bp(-0.1, 0.09, 0.22), 0.075, white); // white fur tie / cuff
+      bcap(bp(-0.17, -0.1, -0.08), bp(-0.17, 0.1, 0.1), 0.025, dk); // canvas fold
+    } else if (small) {
       // Fanny pack: small pouch on the lower back / hip. It sits much lower than the tall torso
       // capsule, so at rear and side headings its natural depth lost to the shirt and the pouch
       // disappeared into the back. Sort it in front of the torso whenever the back faces the
@@ -388,7 +396,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       const stc = spec.bag.map(v => v * 0.6);
       cap([J.shL[0] + 0.03, -0.128, J.shL[2] + 0.06], [J.shL[0] + 0.09, -0.1, J.shL[2] - 0.11], 0.02, stc, { kind: 'strap' });
       cap([J.shR[0] + 0.03, 0.128, J.shR[2] + 0.06], [J.shR[0] + 0.09, 0.1, J.shR[2] - 0.11], 0.02, stc, { kind: 'strap' });
-      if (!big && !tac && !mil) bcap(bp(0.06, -0.06, 0.1), bp(0.06, 0.06, -0.06), 0.03, stc); // side pocket seam
+      if (!big && !tac && !mil && !sack) bcap(bp(0.06, -0.06, 0.1), bp(0.06, 0.06, -0.06), 0.03, stc); // side pocket seam
     }
   }
 
@@ -648,6 +656,22 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       cap(J.pel, hem, 0.12, [shirt[0] * 0.62, shirt[1] * 0.62, shirt[2] * 0.62]); // torn hem
       const slit = [shirt[0] * 0.4, shirt[1] * 0.4, shirt[2] * 0.4];
       for (const y of [-0.05, 0.05]) cap([J.pel[0] + 0.015, y, J.pel[2] + 0.02], [J.pel[0] + 0.015, y, hem[2] + 0.03], 0.016, slit);
+    },
+    // Santa coat: thick red fur-trimmed winter coat with a white collar, front placket and hem,
+    // and a black belt with a gold buckle.
+    santacoat: (J, cap, shirt, covered, pr) => {
+      const white = [242, 240, 232], gold = [216, 180, 70];
+      cap([J.neck[0] - 0.02, -0.1, J.neck[2] - 0.02], [J.neck[0] - 0.02, 0.1, J.neck[2] - 0.02], 0.075, white); // fur collar
+      cap([J.shL[0], J.shL[1], J.shL[2] + 0.02], [J.neck[0], J.shL[1] * 0.7, J.neck[2] - 0.02], 0.085, shirt);
+      cap([J.shR[0], J.shR[1], J.shR[2] + 0.02], [J.neck[0], J.shR[1] * 0.7, J.neck[2] - 0.02], 0.085, shirt);
+      cap([J.pel[0] + 0.02, 0, J.pel[2] - 0.02], [J.neck[0], 0, J.neck[2] - 0.06], 0.16, shirt, { hem: true });
+      cap([J.pel[0] + 0.02, -0.13, J.pel[2] - 0.03], [J.pel[0] + 0.02, 0.13, J.pel[2] - 0.03], 0.042, white); // fur hem
+      if (!covered) {
+        const xf = J.pel[0] + 0.16;
+        cap([xf, 0, J.pel[2] + 0.02], [xf, 0, J.neck[2] - 0.08], 0.026, white); // white front trim
+        cap([J.pel[0] + 0.02, -0.15, J.pel[2] + 0.14], [J.pel[0] + 0.02, 0.15, J.pel[2] + 0.14], 0.028, [28, 28, 32]); // black belt
+        cap([xf + 0.01, -0.03, J.pel[2] + 0.14], [xf + 0.01, 0.03, J.pel[2] + 0.14], 0.022, gold); // buckle
+      }
     }
   };
 
@@ -912,6 +936,21 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       // soft crease across the crown top
       x.strokeStyle = rgb(spec.hat, 0.8); x.lineWidth = 1;
       x.beginPath(); x.ellipse(hp.x, top + hr * 0.14, r * 0.36, hr * 0.12, 0, 0, Math.PI); x.stroke();
+    },
+    // Santa hat: long drooping red felt cone with a white fur brim and a pom-pom at the tip.
+    santahat: (x, spec, hp, ht, hr, rgb) => {
+      const white = [244, 242, 234], base = hp.y - hr * 0.08;
+      const tipX = ht.x - hr * 0.55, tipY = ht.y - hr * 1.55;
+      x.fillStyle = rgb(spec.hat, 1); x.beginPath();
+      x.moveTo(hp.x - hr * 1.05, base);
+      x.quadraticCurveTo(hp.x - hr * 0.85, ht.y - hr * 0.9, tipX, tipY);
+      x.quadraticCurveTo(hp.x + hr * 0.65, ht.y - hr * 0.75, hp.x + hr * 1.05, base);
+      x.closePath(); x.fill();
+      x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.2; x.stroke();
+      x.strokeStyle = rgb(white, 1); x.lineWidth = 5; x.lineCap = 'round';
+      x.beginPath(); x.ellipse(hp.x, base, hr * 1.06, hr * 0.26, 0, Math.PI, 2 * Math.PI); x.stroke();
+      x.fillStyle = rgb(white, 1); x.beginPath(); x.arc(tipX, tipY - 1, hr * 0.27, 0, 7); x.fill();
+      x.strokeStyle = 'rgba(0,0,0,0.4)'; x.lineWidth = 1; x.stroke();
     }
   };
 
@@ -1058,6 +1097,11 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       const pR = lerp3(J.hipR, J.kneeR, 0.45), pR2 = lerp3(J.hipR, J.kneeR, 0.63);
       cap([pL[0] + 0.03, pL[1] - 0.06, pL[2]], [pL2[0] + 0.03, pL2[1] - 0.06, pL2[2]], 0.055, tan); // cargo pockets
       cap([pR[0] + 0.03, pR[1] + 0.06, pR[2]], [pR2[0] + 0.03, pR2[1] + 0.06, pR2[2]], 0.055, tan);
+    },
+    // Santa trousers: full-length red cloth, slightly fuller than ordinary pants.
+    santapants: (J, cap, pr, skin, col, legR) => {
+      cap(J.hipL, J.kneeL, legR * 1.04, col); cap(J.kneeL, J.footL, 0.075, col);
+      cap(J.hipR, J.kneeR, legR * 1.04, col); cap(J.kneeR, J.footR, 0.075, col);
     }
   };
   // footwear: shaft / laces / foot / heel / sole per item; barefoot is the default
@@ -1199,6 +1243,18 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         cap([ft[0] - 0.06 * s, ft[1], ft[2] + 0.025 * s], [ft[0] + 0.14 * s, ft[1], ft[2] + 0.025 * s], 0.055 * s, shoes, { d: front }); // toe box
         cap([ft[0] - 0.065 * s, ft[1], ft[2] + 0.018 * s], [ft[0] - 0.025 * s, ft[1], ft[2] + 0.045 * s], 0.046 * s, dk, { d: front }); // heel
         cap([ft[0] - 0.06 * s, ft[1], ft[2] + 0.004 * s], [ft[0] + 0.14 * s, ft[1], ft[2] + 0.004 * s], 0.043 * s, dk, { sole: true, d: front + 0.01 });
+      });
+    },
+    // Santa boots: tall black winter boots with a white fur cuff at the top of each shaft.
+    santaboots: (J, cap, pr, skin, shoes, shin, sc) => {
+      const s = sc === undefined ? 1 : sc, white = [242, 240, 232], dk = [20, 20, 24];
+      [[J.kneeL, J.footL, shin && shin.L], [J.kneeR, J.footR, shin && shin.R]].forEach(([kne, ft, sd]) => {
+        const front = Math.max(pr(ft).d, pr(kne).d, sd || -Infinity) + 0.05;
+        const t0 = lerp3(kne, ft, J.crouch ? 0.3 : 0.08), t1 = ft;
+        cap([t0[0], t0[1], t0[2] + 0.01 * s], [t1[0], t1[1], t1[2] + 0.015 * s], 0.08 * s, shoes, { d: front }); // black shaft
+        cap([t0[0], t0[1] - 0.04 * s, t0[2] + 0.02 * s], [t0[0], t0[1] + 0.04 * s, t0[2] + 0.02 * s], 0.075 * s, white, { d: front + 0.012 }); // white fur cuff
+        cap([ft[0] - 0.055 * s, ft[1], ft[2] + 0.025 * s], [ft[0] + 0.135 * s, ft[1], ft[2] + 0.025 * s], 0.05 * s, shoes, { d: front }); // toe box
+        cap([ft[0] - 0.055 * s, ft[1], ft[2] + 0.004 * s], [ft[0] + 0.135 * s, ft[1], ft[2] + 0.004 * s], 0.038 * s, dk, { sole: true, d: front + 0.01 });
       });
     }
   };

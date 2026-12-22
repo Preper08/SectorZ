@@ -160,15 +160,21 @@
     for (let i = 0; i < P.hot.length; i++) P.hot[i] = null;
     for (const k in P.equip) P.equip[k] = null;
     Inv.refreshAll(P, Game.dropFn(S));
-    // Empty bag only: it supplies the grid that admin items are placed into.
-    Inv.equip(P, Inv.make('policepack'), Game.dropFn(S));
+    // Admin dress: the Santa outfit with a sack on the back (which also supplies the grid for
+    // admin-spawned items, replacing the old police backpack).
+    Inv.equip(P, Inv.make('santasack'), Game.dropFn(S));
+    Inv.equip(P, Inv.make('santacoat'), Game.dropFn(S));
+    Inv.equip(P, Inv.make('santapants'), Game.dropFn(S));
+    Inv.equip(P, Inv.make('santaboots'), Game.dropFn(S));
+    Inv.equip(P, Inv.make('santahat'), Game.dropFn(S));
     Game.refreshEquipVisuals(S);
-    Game.toast(S, 'God mode: empty inventory. Spawn gear from the admin list.');
+    Game.toast(S, 'God mode: Santa gear equipped. Spawn items from the admin list.');
   };
 
   // ---------------------------------------------------------------- equipment visuals
   const hexRgb = h => { const m = /^#([0-9a-f]{6})$/i.exec(h || ''); return m ? [1, 3, 5].map(i => parseInt(m[1].slice(i - 1, i + 1), 16)) : null; };
-  const CLOTH_COL = { jacket: [74, 90, 106], hoodie: [106, 74, 74], flannel: [156, 58, 52], sweater: [184, 134, 46], leather: [62, 46, 38], padded: [56, 65, 78], raincoat: [200, 168, 40], wintercoat: [165, 96, 44], vest: [44, 56, 82], helmet: [32, 48, 82], policeshirt: [32, 49, 84], policepants: [28, 42, 74], policeboots: [20, 26, 43], milhelmet: [74, 80, 54], miltop: [107, 112, 72], milpants: [107, 112, 72], milboots: [122, 98, 70], milvest: [75, 81, 54], milpack: [74, 80, 54], cap: [42, 58, 90], beanie: [122, 74, 74], buckethat: [106, 106, 82], boots: [90, 64, 40], backpack: [92, 106, 70], bigpack: [138, 74, 48], policepack: [20, 28, 48], fannypack: [74, 74, 82], tshirt: [232, 232, 232], shorts: [200, 180, 138], jeans: [58, 90, 140], trousers: [138, 143, 150], tracksuit: [60, 90, 72], cargopants: [90, 98, 72], sneakers: [138, 138, 138], casualshoes: [42, 42, 46], surgicalcoat: [58, 175, 156], scrubpants: [58, 175, 156], surgicalcap: [58, 175, 156], hardhat: [232, 180, 24], prisonertop: [228, 100, 28], prisonerpants: [212, 85, 26] };
+  const CLOTH_COL = { jacket: [74, 90, 106], hoodie: [106, 74, 74], flannel: [156, 58, 52], sweater: [184, 134, 46], leather: [62, 46, 38], padded: [56, 65, 78], raincoat: [200, 168, 40], wintercoat: [165, 96, 44], vest: [44, 56, 82], helmet: [32, 48, 82], policeshirt: [32, 49, 84], policepants: [28, 42, 74], policeboots: [20, 26, 43], milhelmet: [74, 80, 54], miltop: [107, 112, 72], milpants: [107, 112, 72], milboots: [122, 98, 70], milvest: [75, 81, 54], milpack: [74, 80, 54], cap: [42, 58, 90], beanie: [122, 74, 74], buckethat: [106, 106, 82], boots: [90, 64, 40], backpack: [92, 106, 70], bigpack: [138, 74, 48], policepack: [20, 28, 48], fannypack: [74, 74, 82], tshirt: [232, 232, 232], shorts: [200, 180, 138], jeans: [58, 90, 140], trousers: [138, 143, 150], tracksuit: [60, 90, 72], cargopants: [90, 98, 72], sneakers: [138, 138, 138], casualshoes: [42, 42, 46], surgicalcoat: [58, 175, 156], scrubpants: [58, 175, 156], surgicalcap: [58, 175, 156], hardhat: [232, 180, 24], prisonertop: [228, 100, 28], prisonerpants: [212, 85, 26],
+  santahat: [200, 48, 40], santacoat: [200, 48, 40], santapants: [200, 48, 40], santaboots: [36, 36, 40], santasack: [184, 44, 36] };
   // p.look carries only what the figure renderer consumes: an id per equipment slot
   // (selects the draw entry in CLOTHING/VEST/HEADWEAR/FOOTWEAR/LEGS_FIGS) and its colour
   Game.refreshEquipVisuals = function (S) {

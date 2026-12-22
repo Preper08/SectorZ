@@ -198,6 +198,14 @@
   // well short of the hiking pack. The extra capacity is paid for by rarity, not by being best.
   it('policepack', 'Tactical Police Backpack', 'bag', { w: 2, h: 3, slot: 'bag', cols: 9, rows: 5, col: '#141c30', desc: '+ storage · MOLLE webbing' });
   it('fannypack', 'Fanny Pack', 'bag', { slot: 'bag', cols: 5, rows: 2, col: '#4a4a52' });
+  // Admin-mode Santa outfit: absent from every LOOT table, equipped automatically when god mode
+  // is switched on, and also spawnable from the admin item list. Stats match comparable winter
+  // gear so the costume is cosmetic rather than a hidden power-up.
+  it('santahat', 'Santa Hat', 'clothes', { slot: 'head', def: 4, warm: 6, col: '#c83028', desc: 'Red felt hat with white fur trim and a pom-pom.' });
+  it('santacoat', 'Santa Coat', 'clothes', { w: 2, h: 2, slot: 'body', def: 10, warm: 14, cols: 3, rows: 2, col: '#c83028', desc: 'Red fur-trimmed winter coat with a black belt.' });
+  it('santapants', 'Santa Pants', 'clothes', { w: 2, h: 2, slot: 'legs', def: 6, warm: 9, cols: 3, rows: 1, col: '#c83028', desc: 'Matching red trousers.' });
+  it('santaboots', 'Santa Boots', 'clothes', { w: 2, h: 2, slot: 'feet', def: 6, warm: 8, quiet: 3, col: '#242428', desc: 'Black winter boots with white fur cuffs.' });
+  it('santasack', 'Santa Sack', 'bag', { w: 2, h: 3, slot: 'bag', cols: 9, rows: 5, col: '#b82c24', desc: 'Big red toy sack slung over the back.' });
   // Optional colour ways for common civilian clothes. The chosen tint lives on the item instance,
   // never in the definition, so item ids, stats, loot tables and old saves are all unchanged.
   DSZ.CLOTH_TINTS = {
