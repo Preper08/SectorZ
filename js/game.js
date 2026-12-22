@@ -24,7 +24,7 @@
       carInput: { thr: 0, str: 0, hand: false }, toasts: [], state: 'play', search: null, prying: null, sleeping: null, spawnT: 20, saveT: 60, cinema: 0, paused: false, mouse: { wx: 0, wy: 0 },
       horde: { night: 0, active: false, announced: false, surgeT: 0, spawned: 0, left: 0, nights: 0 },
       // First-night objectives: 0 find a radio, 1 close two doors, 2 survive until dawn.
-      objectives: { step: 0, doors: [], done: false }
+      objectives: { step: 0, doors: [], done: false, phase: 0, buildBase: 0, built: 0, repaired: false }
     };
     const sp = Gn.playerSpawn;
     const p = S.player = {
@@ -279,13 +279,29 @@
   };
   Game.repairNearby = function (S) {
     const p = S.player;
-    let car = p.driving; if (!car) for (const c of S.cars) if (c.drivable && Math.hypot(c.x - p.x, c.y - p.y) < DSZ.CarArt.reach(c.kind) + 1.5) { car = c; break; }
-    if (!car) { Game.toast(S, 'No vehicle nearby.'); return false; }
-    if (car.hp >= 100) { Game.toast(S, 'Vehicle is fine.'); return true; }
-    const kit = Inv.first(p.inv, 'repairkit'); if (!kit) { Game.toast(S, 'No repair kit.'); return false; }
-    // Restore 20% of max HP, consume one repair kit
-    const restore = Math.min(20, 100 - car.hp); car.hp += restore; kit.qty--; if (kit.qty <= 0) Inv.removeItem(P, kit); car.fix();
-    Game.toast(S, 'Restored ' + restore + '% HP'); return true;
+    // Roadside wrecks are repairable too: once a kit brings their hull back up they become
+    // drivable. Only burnt-out shells (dead) are beyond saving.
+    const repairable = c => c.drivable || (c.state === 'wreck' && !c.dead);
+    let car = p.driving; if (!car) for (const c of S.cars) if (repairable(c) && Math.hypot(c.x - p.x, c.y - p.y) < DSZ.CarArt.reach(c.kind) + 1.5) { car = c; break; }
+    if (!car) { Game.toast(S, 'No repairable vehicle nearby.'); return false; }
+    const max = car.maxhp || 140;
+    if (car.hp >= max) { Game.toast(S, 'Vehicle is fine.'); return true; }
+    if (!Inv.take(p.inv, 'repairkit', 1)) { Game.toast(S, 'No repair kit.'); return false; }
+    // Restore 20% of the vehicle's own hull, not a fixed 100-point cap: armoured cars carry
+    // more. Inv.take removes the kit (and its stack) through the normal inventory path.
+    const restore = Math.min(Math.round(max * 0.2), max - car.hp);
+    const wasWreck = !car.drivable;
+    car.hp += restore;
+    if (car.smoke && car.hp >= max * 0.3) car.smoke = 0;
+    if (wasWreck && car.hp >= max * 0.3) {
+      car.drivable = true; car.state = 'ok';
+      if (car.fuel < 10) car.fuel = 10; // enough to drive it away; refuel with a gas can
+      Game.toast(S, 'Vehicle restarted.');
+    }
+    A.play('build', car.x, car.y, 0.7);
+    E.sparks(S, car.x, car.y, 0.8, 5);
+    if (S.objectives && S.objectives.phase === 1) S.objectives.repaired = true;
+    Game.toast(S, 'Restored ' + restore + ' hull'); return true;
   };
   Game.toggleLight = function (S) {
     const p = S.player, L = p.inv.equip.light; if (!L) { Game.toast(S, 'No light equipped.'); return; }
@@ -366,7 +382,7 @@
 
   // ---------------------------------------------------------------- interaction
   function findFocus(S) {
-    const p = S.player; if (p.driving) { const car = p.driving; return { kind: 'car', ref: car, x: car.x, y: car.y, label: 'E  Exit vehicle' + (car.fuel < car.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') + (car.hp < 100 && Inv.has(p.inv, 'repairkit') ? '    K  Repair' : '') }; }
+    const p = S.player; if (p.driving) { const car = p.driving; return { kind: 'car', ref: car, x: car.x, y: car.y, label: 'E  Exit vehicle' + (car.fuel < car.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') + (car.hp < (car.maxhp || 140) && Inv.has(p.inv, 'repairkit') ? '    K  Repair' : '') }; }
     let best = null, bs = 1e9;
     const consider = (kind, ref, x, y, label, maxd, bias) => { const d = Math.hypot(x - p.x, y - p.y); if (d > maxd) return; const a = Math.abs(U.angDiff(p.aimAng, Math.atan2(y - p.y, x - p.x))); const s = d + (d > 0.9 ? a * 0.5 : 0) + (bias || 0); if (s < bs) { bs = s; best = { kind, ref, x, y, label }; } };
     for (const d of S.drops) consider('drop', d, d.x, d.y, 'E  ' + (Game.autoEquipSlot(p.inv, d.item) ? 'Equip ' : 'Pick up ') + I[d.item.id].name + (d.item.q > 1 ? ' x' + d.item.q : ''), 1.5, -0.3);
@@ -404,7 +420,11 @@
       else if (o.pump) consider('pump', o, cx, cy, 'E  Siphon fuel' + (o.fuelLeft === undefined || o.fuelLeft > 0 ? '' : ' (empty)'), 1.6);
     }
     for (const z of S.zombies) if (z.dead && z.deadT <= 0 && Math.hypot(z.x - p.x, z.y - p.y) < 1.5) consider('corpse', z, z.x, z.y, z.grid || z.searched ? 'E  Open corpse' : 'E  Search body', 1.5, 0.1);
-    for (const c of S.cars) { if (Math.abs(c.x - p.x) > 4.6 || Math.abs(c.y - p.y) > 4.6) continue; const dd = Math.min(...E.carCircles(c, []).map(q => Math.hypot(q[0] - p.x, q[1] - p.y) - q[2])); if (dd < 1.5) { const label = c.drivable ? 'E  Drive    T  Search' + (c.fuel < c.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') : (c.dead ? 'Burnt out' : 'E  Search vehicle'); if (!(c.dead && !c.drivable)) consider('car', c, c.x, c.y, label, DSZ.CarArt.reach(c.kind) + 1.2, dd * 0.6); } }
+    for (const c of S.cars) { if (Math.abs(c.x - p.x) > 4.6 || Math.abs(c.y - p.y) > 4.6) continue; const dd = Math.min(...E.carCircles(c, []).map(q => Math.hypot(q[0] - p.x, q[1] - p.y) - q[2])); if (dd < 1.5) {
+      const repair = !c.dead && (c.drivable || c.state === 'wreck') && c.hp < (c.maxhp || 140) && Inv.has(p.inv, 'repairkit') ? '    K  Repair' : '';
+      const label = c.drivable ? 'E  Drive    T  Search' + (c.fuel < c.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') + repair : (c.dead ? 'Burnt out' : 'E  Search vehicle' + repair);
+      if (!(c.dead && !c.drivable)) consider('car', c, c.x, c.y, label, DSZ.CarArt.reach(c.kind) + 1.2, dd * 0.6);
+    } }
     return best;
   }
   function doInteract(S) {
@@ -1289,20 +1309,36 @@
     if ((o.water || 0) > 0) o.water = Math.max(0, (o.water || 0) - 0.05);
   }
   // ---------------------------------------------------------------- main update
-  // Optional first-night chain. Deliberately small: it gives the opening a direction without
-  // turning the sandbox into a tutorial, and once dawn arrives it disappears for good.
+  // Optional three-phase arc: survive the first night, build a base, hold it through a horde.
+  // Every phase is a small tracker; the sandbox keeps running whether the player follows it or not.
   Game.updateObjectives = function (S) {
     const q = S.objectives;
     if (!q || q.done || !S.player || S.player.dead || S.state !== 'play') return;
     const P = S.player.inv;
-    if (q.step === 0 && Inv.has(P, 'radio')) { q.step = 1; Game.toast(S, 'Radio found. Now close two doors.'); A.play('click'); }
-    if (q.step === 1 && q.doors.length >= 2) { q.step = 2; Game.toast(S, 'Shelter secured. Survive until dawn.'); A.play('click'); }
-    // 17.2 -> 06:00 next day is 12.8 in-game hours from the start.
-    if (q.step === 2 && (S.day - 1) * 24 + S.hour - C.START_HOUR >= 12.8) {
-      q.done = true;
-      const left = Inv.give(P, Inv.make('repairkit'));
-      if (left) Game.dropFn(S)(left); // full pack: leave the reward at the player's feet
-      Game.toast(S, 'You made it through the first night. +Repair Kit'); A.play('pickup');
+    const elapsed = (S.day - 1) * 24 + S.hour - C.START_HOUR;
+    if (q.phase === 0) {
+      if (q.step === 0 && Inv.has(P, 'radio')) { q.step = 1; Game.toast(S, 'Radio found. Now close two doors.'); A.play('click'); }
+      if (q.step === 1 && q.doors.length >= 2) { q.step = 2; Game.toast(S, 'Shelter secured. Survive until dawn.'); A.play('click'); }
+      // 17.2 -> 06:00 next day is 12.8 in-game hours from the start.
+      if (q.step === 2 && elapsed >= 12.8) {
+        const left = Inv.give(P, Inv.make('repairkit'));
+        if (left) Game.dropFn(S)(left); // full pack: leave the reward at the player's feet
+        Game.toast(S, 'You made it through the first night. +Repair Kit'); A.play('pickup');
+        q.phase = 1; q.buildBase = S.stats.built; q.built = 0;
+        Game.toast(S, 'Next: build four structures and repair a vehicle.');
+      }
+    } else if (q.phase === 1) {
+      q.built = Math.max(0, S.stats.built - q.buildBase);
+      if (q.built >= 4 && q.repaired) {
+        q.phase = 2;
+        Game.toast(S, 'Base ready. Hold it until the next dawn.'); A.play('click');
+      }
+    } else if (q.phase === 2) {
+      // The second dawn is 36.8 hours after the 17.2 start.
+      if (elapsed >= 36.8) {
+        q.done = true;
+        Game.toast(S, 'You held the base through the horde.'); A.play('pickup');
+      }
     }
   };
   Game.closeDoorForQuest = function (S, o) {
@@ -1347,7 +1383,8 @@
     const p = S.player;
     return {
       horde: { active: S.horde.active, night: S.horde.night, announced: S.horde.announced, surgeT: S.horde.surgeT, spawned: S.horde.spawned, left: S.horde.left, nights: S.horde.nights, killed: S.horde.killed || 0 },
-      objectives: { step: S.objectives.step, doors: S.objectives.doors.slice(), done: S.objectives.done },
+      objectives: { step: S.objectives.step, doors: S.objectives.doors.slice(), done: S.objectives.done,
+        phase: S.objectives.phase, buildBase: S.objectives.buildBase, built: S.objectives.built, repaired: S.objectives.repaired },
       v: 1, seed: S.seed, hour: S.hour, day: S.day, difficulty: S.difficulty || 'normal', stats: S.stats,
       bathroom: DSZ.Gen.hasBathroom ? 1 : 0,
       weather: { rain: S.weather.rain, target: S.weather.target, snow: S.weather.snow || 0, targetSnow: S.weather.targetSnow || 0, front: S.weather.front, phase: S.weather.phase, dur: S.weather.dur, pt: S.weather.pt, peak: S.weather.peak, anom: S.weather.anom || 0 }, snowCover: S.snowCover || 0,
@@ -1413,6 +1450,10 @@
       S.objectives.step = Math.min(2, Math.max(0, d.objectives.step | 0));
       S.objectives.doors = Array.isArray(d.objectives.doors) ? d.objectives.doors.slice(0, 2) : [];
       S.objectives.done = !!d.objectives.done;
+      S.objectives.phase = Math.min(2, Math.max(0, d.objectives.phase | 0));
+      S.objectives.buildBase = d.objectives.buildBase | 0;
+      S.objectives.built = d.objectives.built | 0;
+      S.objectives.repaired = !!d.objectives.repaired;
     }
     Object.assign(p, d.player); p.inv = d.player.inv; Inv.migrateEquip(p.inv, Game.dropFn(S)); Inv.refreshAll(p.inv, Game.dropFn(S)); p.dead = false; p.vx = p.vy = 0;
     // An item can change size between builds (torso garments went to two tiles wide), which can

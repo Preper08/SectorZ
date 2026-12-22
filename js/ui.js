@@ -987,15 +987,28 @@
     const q = state.objectives, el = els.quest;
     if (!el) return;
     if (!q || q.done) { if (questSig) { el.classList.add('hidden'); el.innerHTML = ''; questSig = ''; } return; }
-    const sig = q.step + ':' + q.doors.length + ':' + Math.floor(state.hour * 4);
+    const sig = q.phase + ':' + q.step + ':' + q.doors.length + ':' + q.built + ':' + q.repaired + ':' + Math.floor(state.hour * 4);
     if (sig === questSig) return;
     questSig = sig;
     const row = (label, cls, count) => '<div class="qrow ' + cls + '"><span>' + label + '</span>' +
       (count ? '<span class="qcount">' + count + '</span>' : '') + '</div>';
-    el.innerHTML = '<div class="qtitle"><span>FIRST NIGHT</span><span>' + (q.step + 1) + '/3</span></div>' +
-      row('Find a radio', q.step > 0 ? 'done' : 'active') +
-      row('Close two doors', q.step > 1 ? 'done' : (q.step === 1 ? 'active' : ''), q.doors.length + '/2') +
-      row('Survive until dawn', q.step > 1 ? 'active' : '', '06:00');
+    let html;
+    if (q.phase === 0) {
+      html = '<div class="qtitle"><span>FIRST NIGHT</span><span>' + (q.step + 1) + '/3</span></div>' +
+        row('Find a radio', q.step > 0 ? 'done' : 'active') +
+        row('Close two doors', q.step > 1 ? 'done' : (q.step === 1 ? 'active' : ''), q.doors.length + '/2') +
+        row('Survive until dawn', q.step > 1 ? 'active' : '', '06:00');
+    } else if (q.phase === 1) {
+      html = '<div class="qtitle"><span>BASE CAMP</span><span>' + ((q.built >= 4 ? 1 : 0) + (q.repaired ? 1 : 0)) + '/2</span></div>' +
+        row('Survived the first night', 'done') +
+        row('Build four structures', q.built >= 4 ? 'done' : 'active', Math.min(4, q.built) + '/4') +
+        row('Repair a vehicle', q.repaired ? 'done' : 'active');
+    } else {
+      html = '<div class="qtitle"><span>HOLD THE BASE</span><span>1/1</span></div>' +
+        row('Base established', 'done') +
+        row('Hold until next dawn', 'active', '06:00');
+    }
+    el.innerHTML = html;
     el.classList.remove('hidden');
   }
   UI.update = function (state, dt) {
