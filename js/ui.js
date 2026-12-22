@@ -1098,10 +1098,10 @@
     }
     // prompt
     const f = S.focus, pr = els.prompt;
-    if (f && !UI.open.win && !S.search && !S.prying && !UI.open.death) { const sp = DSZ.Render.toScreenCss(f.x, f.y, 1.7); pr.classList.remove('hidden'); if (pr.textContent !== f.label) pr.textContent = f.label; pr.style.left = sp[0] + 'px'; pr.style.top = sp[1] + 'px'; } else pr.classList.add('hidden');
+    if (f && !UI.open.win && !S.search && !S.prying && !S.repair && !UI.open.death) { const sp = DSZ.Render.toScreenCss(f.x, f.y, 1.7); pr.classList.remove('hidden'); if (pr.textContent !== f.label) pr.textContent = f.label; pr.style.left = sp[0] + 'px'; pr.style.top = sp[1] + 'px'; } else pr.classList.add('hidden');
     // progress
-    const pg = els.progress, pgs = S.search || S.prying || (S.sleeping && { t: S.sleeping.t, total: 8, label: 'Sleeping' }) || (p.reload > 0 && { t: 1 - p.reload / (p.reloadItem ? I[p.reloadItem.id].reload : 1), total: 1, label: 'Reloading' });
-    if (pgs) { pg.classList.remove('hidden'); els.proglabel.textContent = pgs.label || (S.prying ? 'Prying door open' : 'Searching'); els.progressBar.style.width = Math.min(100, pgs.t / pgs.total * 100) + '%'; } else pg.classList.add('hidden');
+    const pg = els.progress, pgs = S.search || S.prying || S.repair || (S.sleeping && { t: S.sleeping.t, total: 8, label: 'Sleeping' }) || (p.reload > 0 && { t: 1 - p.reload / (p.reloadItem ? I[p.reloadItem.id].reload : 1), total: 1, label: 'Reloading' });
+    if (pgs) { pg.classList.remove('hidden'); els.proglabel.textContent = pgs.label || (S.prying ? 'Prying door open' : S.repair ? 'Repairing vehicle' : 'Searching'); els.progressBar.style.width = Math.min(100, pgs.t / pgs.total * 100) + '%'; } else pg.classList.add('hidden');
     renderBuild();
     if (S.sleeping) { /* handled in render via fade */ }
   };

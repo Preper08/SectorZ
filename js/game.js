@@ -277,12 +277,22 @@
     it.fuel -= amt; if (DSZ.settings.godmode) it.fuel = Math.max(it.fuel, it.maxfuel || 100); // god mode: endless fuel
     car.fuel += amt; A.play('drink'); Game.toast(S, 'Added ' + Math.round(amt) + ' fuel'); return true;
   };
-  Game.repairNearby = function (S) {
+  // Roadside wrecks are repairable too: once a kit brings their hull back up they become
+  // drivable. Only burnt-out shells (dead) are beyond saving.
+  Game.findRepairCar = function (S) {
     const p = S.player;
-    // Roadside wrecks are repairable too: once a kit brings their hull back up they become
-    // drivable. Only burnt-out shells (dead) are beyond saving.
-    const repairable = c => c.drivable || (c.state === 'wreck' && !c.dead);
-    let car = p.driving; if (!car) for (const c of S.cars) if (repairable(c) && Math.hypot(c.x - p.x, c.y - p.y) < DSZ.CarArt.reach(c.kind) + 1.5) { car = c; break; }
+    if (p.driving) return p.driving;
+    let best = null, bd = Infinity;
+    for (const c of S.cars) {
+      if (!(c.drivable || (c.state === 'wreck' && !c.dead))) continue;
+      const d = Math.hypot(c.x - p.x, c.y - p.y);
+      if (d < DSZ.CarArt.reach(c.kind) + 1.5 && d < bd) { bd = d; best = c; }
+    }
+    return best;
+  };
+  Game.repairNearby = function (S, target) {
+    const p = S.player;
+    const car = target || Game.findRepairCar(S);
     if (!car) { Game.toast(S, 'No repairable vehicle nearby.'); return false; }
     const max = car.maxhp || 140;
     if (car.hp >= max) { Game.toast(S, 'Vehicle is fine.'); return true; }
@@ -382,7 +392,7 @@
 
   // ---------------------------------------------------------------- interaction
   function findFocus(S) {
-    const p = S.player; if (p.driving) { const car = p.driving; return { kind: 'car', ref: car, x: car.x, y: car.y, label: 'E  Exit vehicle' + (car.fuel < car.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') + (car.hp < (car.maxhp || 140) && Inv.has(p.inv, 'repairkit') ? '    K  Repair' : '') }; }
+    const p = S.player; if (p.driving) { const car = p.driving; return { kind: 'car', ref: car, x: car.x, y: car.y, label: 'E  Exit vehicle' + (car.fuel < car.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') + (car.hp < (car.maxhp || 140) && Inv.has(p.inv, 'repairkit') ? '    Hold K  Repair' : '') }; }
     let best = null, bs = 1e9;
     const consider = (kind, ref, x, y, label, maxd, bias) => { const d = Math.hypot(x - p.x, y - p.y); if (d > maxd) return; const a = Math.abs(U.angDiff(p.aimAng, Math.atan2(y - p.y, x - p.x))); const s = d + (d > 0.9 ? a * 0.5 : 0) + (bias || 0); if (s < bs) { bs = s; best = { kind, ref, x, y, label }; } };
     for (const d of S.drops) consider('drop', d, d.x, d.y, 'E  ' + (Game.autoEquipSlot(p.inv, d.item) ? 'Equip ' : 'Pick up ') + I[d.item.id].name + (d.item.q > 1 ? ' x' + d.item.q : ''), 1.5, -0.3);
@@ -421,7 +431,7 @@
     }
     for (const z of S.zombies) if (z.dead && z.deadT <= 0 && Math.hypot(z.x - p.x, z.y - p.y) < 1.5) consider('corpse', z, z.x, z.y, z.grid || z.searched ? 'E  Open corpse' : 'E  Search body', 1.5, 0.1);
     for (const c of S.cars) { if (Math.abs(c.x - p.x) > 4.6 || Math.abs(c.y - p.y) > 4.6) continue; const dd = Math.min(...E.carCircles(c, []).map(q => Math.hypot(q[0] - p.x, q[1] - p.y) - q[2])); if (dd < 1.5) {
-      const repair = !c.dead && (c.drivable || c.state === 'wreck') && c.hp < (c.maxhp || 140) && Inv.has(p.inv, 'repairkit') ? '    K  Repair' : '';
+      const repair = !c.dead && (c.drivable || c.state === 'wreck') && c.hp < (c.maxhp || 140) && Inv.has(p.inv, 'repairkit') ? '    Hold K  Repair' : '';
       const label = c.drivable ? 'E  Drive    T  Search' + (c.fuel < c.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') + repair : (c.dead ? 'Burnt out' : 'E  Search vehicle' + repair);
       if (!(c.dead && !c.drivable)) consider('car', c, c.x, c.y, label, DSZ.CarArt.reach(c.kind) + 1.2, dd * 0.6);
     } }
@@ -732,9 +742,21 @@
       if (In.pressed('KeyR') && !S.build.active) Game.reload(S);
       if (In.pressed('KeyQ')) Game.dropSelected(S);
       if (In.pressed('KeyG')) Game.refuelNearby(S);
-      // repairNearby finds the nearest repairable car itself; do not gate K on S.focus, which
-      // a dog or a ground pickup can steal even while the car is right next to the player.
-      if (In.pressed('KeyK') && !S.build.active && !p.dead && Inv.has(p.inv, 'repairkit')) Game.repairNearby(S);
+      // Hold K to repair: one kit per 1.4 s cycle, with the shared progress bar. Do not gate on
+      // S.focus, which a dog or a ground pickup can steal while the car is right next to you.
+      if (S.repair) {
+        const s = S.repair;
+        if (!In.down('KeyK') || S.build.active || p.dead || !Inv.has(P, 'repairkit') || s.o.hp >= (s.o.maxhp || 140) ||
+            Math.hypot(s.o.x - p.x, s.o.y - p.y) > 2.6) S.repair = null;
+        else {
+          s.t += dt;
+          if (Math.random() < dt * 3) { A.play('build', s.o.x, s.o.y, 0.35); E.sparks(S, s.o.x, s.o.y, 0.8, 2); }
+          if (s.t >= s.total) { Game.repairNearby(S, s.o); S.repair = null; }
+        }
+      } else if (In.down('KeyK') && !S.build.active && !p.dead && Inv.has(P, 'repairkit')) {
+        const car = Game.findRepairCar(S);
+        if (car && car.hp < (car.maxhp || 140)) S.repair = { o: car, t: 0, total: 1.4 };
+      }
       if (In.pressed('KeyV') && !p.driving) DSZ.Dog.command(S);
       if (In.pressed('KeyT')) {
       if (S.focus && S.focus.kind === 'bed' && D[S.focus.ref.t].cont) Game.searchBed(S, S.focus.ref);
