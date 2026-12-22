@@ -292,9 +292,9 @@
     // Mechanic's steel toolbox: hinged lid, carry handle, two chrome latches and a combination
     // wrench laid across the front. Reads as vehicle repair gear rather than a generic white cross.
     repairkit: (x, c) => {
-      rr(x, 10, 30, 44, 24, 3, grad(x, 10, 30, 54, 54, '#b83a2c', 1.15, 0.55));
+      rr(x, 10, 30, 44, 24, 3, grad(x, 10, 30, 54, 54, '#c89828', 1.15, 0.55));
       x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(12, 49, 40, 3);
-      rr(x, 8, 23, 48, 9, 2, grad(x, 8, 23, 56, 32, '#c84634', 1.2, 0.65));
+      rr(x, 8, 23, 48, 9, 2, grad(x, 8, 23, 56, 32, '#d6a838', 1.2, 0.65));
       x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(9, 31, 46, 1.5);
       // folded steel handle
       x.strokeStyle = '#23262a'; x.lineWidth = 4.5; x.lineCap = 'round';
@@ -306,9 +306,9 @@
       x.fillStyle = '#6a7076'; x.fillRect(19, 28, 2, 3); x.fillRect(43, 28, 2, 3);
       // combination wrench: ring end lower-left, open jaw upper-right
       capsule(x, 23, 45, 43, 25, 5, '#cfd4d8');
-      circ(x, 21, 47, 6.2, '#cfd4d8'); circ(x, 21, 47, 2.6, '#8a2a20');
+      circ(x, 21, 47, 6.2, '#cfd4d8'); circ(x, 21, 47, 2.6, '#8a6418');
       poly(x, [[39, 26], [44, 19], [51, 21], [47, 26], [44, 24], [42, 28]], '#cfd4d8');
-      x.fillStyle = '#a83426'; x.beginPath(); x.moveTo(45, 20.5); x.lineTo(49, 22); x.lineTo(45, 24.5); x.closePath(); x.fill();
+      x.fillStyle = '#9a741c'; x.beginPath(); x.moveTo(45, 20.5); x.lineTo(49, 22); x.lineTo(45, 24.5); x.closePath(); x.fill();
       x.strokeStyle = 'rgba(255,255,255,0.6)'; x.lineWidth = 1.2;
       x.beginPath(); x.moveTo(26, 43); x.lineTo(41, 28); x.stroke();
     },

@@ -1188,9 +1188,9 @@
     repairkit: { len: 0.1, th: 6, grip: 0, draw: W => {
       const { V, seg, ctx } = W;
       const P = (dx, n) => { const q = V(0, n); return [q[0] + dx, q[1]]; };
-      seg(P(0, 0)[0], P(0, 0)[1], P(0, 10)[0], P(0, 10)[1], 8, '#b4382c');      // steel body
-      seg(P(0, -1)[0], P(0, -1)[1], P(0, 2)[0], P(0, 2)[1], 8.6, '#c84634');     // lid
-      seg(P(-2.5, 4)[0], P(-2.5, 4)[1], P(-2.5, 8)[0], P(-2.5, 8)[1], 1, '#e25a4a'); // highlight
+      seg(P(0, 0)[0], P(0, 0)[1], P(0, 10)[0], P(0, 10)[1], 8, '#c4982e');      // steel body
+      seg(P(0, -1)[0], P(0, -1)[1], P(0, 2)[0], P(0, 2)[1], 8.6, '#d6a63c');     // lid
+      seg(P(-2.5, 4)[0], P(-2.5, 4)[1], P(-2.5, 8)[0], P(-2.5, 8)[1], 1, '#ecc060'); // highlight
       // carry handle
       const hl = V(0, -2), hr = [hl[0] + 5, hl[1]];
       ctx.strokeStyle = '#23252a'; ctx.lineWidth = 1.9; ctx.lineCap = 'round';
@@ -1203,7 +1203,7 @@
       seg(P(-2.6, 8.6)[0], P(-2.6, 8.6)[1], P(3.2, 2.8)[0], P(3.2, 2.8)[1], 2, '#cfd4d8');
       ctx.fillStyle = '#cfd4d8'; ctx.beginPath(); ctx.arc(P(-2.8, 8.8)[0], P(-2.8, 8.8)[1], 1.9, 0, 7); ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 0.9; ctx.stroke();
-      ctx.fillStyle = '#b4382c'; ctx.beginPath(); ctx.arc(P(-2.8, 8.8)[0], P(-2.8, 8.8)[1], 0.8, 0, 7); ctx.fill();
+      ctx.fillStyle = '#c4982e'; ctx.beginPath(); ctx.arc(P(-2.8, 8.8)[0], P(-2.8, 8.8)[1], 0.8, 0, 7); ctx.fill();
       seg(P(3, 3)[0], P(3, 3)[1], P(4.8, 1.2)[0], P(4.8, 1.2)[1], 2.4, '#cfd4d8');
     } }
   };
