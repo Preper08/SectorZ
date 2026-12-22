@@ -128,10 +128,10 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       hintR = [0, 0.5, -0.5]; hintL = [0, -0.5, -0.6];
     }
     else if (arms === 'light') { hR = [0.36, 0.2, pz + 0.37]; hL = [Math.sin(ph) * swing, -0.26, pz + 0.17]; hintR = [0, 0.6, -0.5]; }
-    // Fire extinguisher held low in the right hand; the free left arm hangs naturally at the side.
+    // Fire extinguisher: right hand on the valve/lever, left hand cradling the lower cylinder.
     else if (arms === 'extinguisher') {
-      hR = [0.3, 0.2, pz + 0.2]; hL = [Math.sin(ph) * swing * 0.5, -0.19, pz - 0.11 + Math.abs(Math.sin(ph)) * 0.02];
-      hintR = [0, 0.6, -0.5]; hintL = [0, 0, -1];
+      hR = [0.3, 0.2, pz + 0.2]; hL = [0.24, 0.14, pz - 0.06];
+      hintR = [0, 0.6, -0.5]; hintL = [0, 0.4, -0.7];
     }
     // Small carried tool (repair kit): right arm hangs relaxed at the side, left arm matches the
     // natural idle hang so the empty hand does not look bent or posed while carrying a toolbox.

@@ -1347,11 +1347,16 @@
       // Draw the gripping fingers over the handle so the hand reads as holding it.
       if (skin) {
         const c = 'rgb(' + (skin[0] | 0) + ',' + (skin[1] | 0) + ',' + (skin[2] | 0) + ')';
-        const kn = V(0, it.id === 'repairkit' ? -2.5 : -5.5);
-        ctx.strokeStyle = 'rgba(12,8,6,0.4)'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(kn[0] - 2, kn[1] - 0.8); ctx.lineTo(kn[0] + 2, kn[1] + 0.8); ctx.stroke();
-        ctx.strokeStyle = c; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(kn[0] - 2.4, kn[1] - 1); ctx.lineTo(kn[0] + 2.4, kn[1] + 1); ctx.stroke();
+        const drawKnuckle = (n, reach) => {
+          const kn = V(0, n);
+          ctx.strokeStyle = 'rgba(12,8,6,0.4)'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(kn[0] - reach, kn[1] - 0.8); ctx.lineTo(kn[0] + reach, kn[1] + 0.8); ctx.stroke();
+          ctx.strokeStyle = c; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(kn[0] - reach - 0.4, kn[1] - 1); ctx.lineTo(kn[0] + reach + 0.4, kn[1] + 1); ctx.stroke();
+        };
+        drawKnuckle(it.id === 'repairkit' ? -2.5 : -5.5, 2);
+        // The off hand wraps around the lower cylinder to support its weight.
+        if (it.id === 'fireextinguisher') drawKnuckle(6, 2.4);
       }
       return;
     }
