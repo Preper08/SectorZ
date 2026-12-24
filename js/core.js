@@ -15,7 +15,7 @@
     // vertical scale notes: characters use ZU = 39.2 px per world unit of height
     // (js/figures.js) and are drawn at 0.90 (CH_SCALE in js/render.js); objects like
     // walls/doors use the raw px values above. 1 world unit ~= 1 m of world space.
-    VERSION: '0.1.0'
+    VERSION: '0.4.0'
   };
 
   const U = DSZ.U = {};
