@@ -1,4 +1,4 @@
-/* Dead SectorZ — the dog: a small pale-cream chihuahua that follows the player.
+/* Dead SectorZ — Rozika, a small white chihuahua that follows the player.
    Drawn as its own four-legged sprite rather than through Fig, because that whole system is a
    bipedal skeleton (hips, knees, shoulders) and a dog has a different topology: a long body on
    four short legs with the head out front. Reusing Fig would mean fighting it into a shape it
@@ -22,20 +22,15 @@
   // A real chihuahua is ~0.2 m at the shoulder, which would be eight pixels tall here and
   // unreadable, so these are scaled up to roughly a third of the player's height: unmistakably
   // a small dog, still clearly an animal rather than a second human.
-  const BODY_L = 0.40, BODY_R = 0.062;        // long, thin barrel
-  const LEG_L = 0.145;
+  const BODY_L = 0.36, BODY_R = 0.074;
+  const LEG_L = 0.16;
   const SHOULDER_H = LEG_L + BODY_R;          // where the barrel sits
-  const HEAD_R = 0.105;
+  const HEAD_R = 0.119;
   const HEAD_Z = SHOULDER_H + 0.155;          // head carried high, on an upright neck
   const HEAD_X = 0.235;
   const CH_SCALE = 0.9;                       // matches characters in render.js
 
-  // Pale cream coat: near-white with a faint warm cast, which is what the user asked for
-  // ("svetlo bez boje" - light, without colour). Deliberately not pure white, so it still
-  // reads against snow-grey asphalt and hospital walls.
-  const COAT = [233, 227, 210];
-  const COAT_DARK = [197, 188, 166];
-  const NOSE = [88, 78, 72];
+  const COAT = [250, 250, 248], COAT_DARK = [207, 214, 224];
 
   const rgb = (col, k) => 'rgb(' +
     Math.min(255, Math.round(col[0] * k)) + ',' +
@@ -48,7 +43,7 @@
   // exactly the same height as a character's feet, in the same lighting and depth order.
   const VX = 0.612, VY = 0.612, VZ = 0.5, ZU = 39.2, SC = 45.25;
 
-  function buildSprite(ang, gait) {
+  function buildSprite(ang, gait, mode) {
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const pr = p => {
       const wx = p[0] * ca - p[1] * sa, wy = p[0] * sa + p[1] * ca;
@@ -56,46 +51,52 @@
     };
 
     const parts = [];
-    const cap = (a, b, r, col, extra) => { parts.push(Object.assign({ pa: pr(a), pb: pr(b), w: r * 2 * SC, col, d: (pr(a).d + pr(b).d) / 2 }, extra || {})); };
-
-    // gait: legs in diagonal pairs, like a real trot
+    const cap = (a, b, r, col) => {
+      const pa = pr(a), pb = pr(b);
+      parts.push({pa, pb, w: r * 2 * SC, col, d: (pa.d + pb.d) / 2});
+    };
+    const run = mode === 'run', walk = mode === 'walk', moving = run || walk || mode === 'trot';
+    const alert = mode === 'alert', happy = mode === 'happy', sit = mode === 'sit';
     const ph = gait * Math.PI * 2;
-    const sw = Math.sin(ph) * 0.055, sw2 = Math.sin(ph + Math.PI) * 0.055;
-    const lift1 = Math.max(0, Math.cos(ph)) * 0.035, lift2 = Math.max(0, Math.cos(ph + Math.PI)) * 0.035;
-
     const halfL = BODY_L / 2;
-    const bodyZ = SHOULDER_H;
+    const bob = run ? .034 * Math.sin(ph) : moving ? -.014 * Math.cos(2*ph) : .009 * Math.sin(ph);
+    const bodyZ = SHOULDER_H + bob, rump = sit ? .09 : bodyZ;
     // barrel: thin and level, so the dog reads as a long animal, not a white blob
-    cap([-halfL, 0, bodyZ], [halfL * 0.55, 0, bodyZ + 0.005], BODY_R, COAT, { body: true });
+    cap([-halfL, 0, rump], [halfL * 0.55, 0, bodyZ + 0.005], BODY_R, COAT);
     // rump, slightly higher, the way a small dog carries itself
-    cap([-halfL * 1.06, 0, bodyZ + 0.012], [-halfL * 0.72, 0, bodyZ + 0.006], BODY_R * 1.1, COAT, { body: true });
+    cap([-halfL, 0, rump], [-halfL * .72, 0, rump + .006], BODY_R * 1.1, COAT);
     // chest: fuller, and it is what the neck rises from
-    cap([halfL * 0.45, 0, bodyZ], [halfL * 0.86, 0, bodyZ + 0.03], BODY_R * 1.25, COAT, { body: true });
+    cap([halfL * 0.45, 0, bodyZ], [halfL * 0.86, 0, bodyZ + 0.03], BODY_R * 1.25, COAT);
 
     // four legs. Front pair under the chest, rear under the rump; diagonal pairs swing together.
-    const legs = [
-      [halfL * 0.66, -0.052, sw, lift1],
-      [halfL * 0.66, 0.052, sw2, lift2],
-      [-halfL * 0.74, -0.052, sw2, lift2],
-      [-halfL * 0.74, 0.052, sw, lift1]
-    ];
-    for (const [lx, ly, swing, lift] of legs) {
-      const knee = [lx + swing * 0.45, ly, LEG_L * 0.52 + lift * 0.5];
-      const foot = [lx + swing, ly, lift];
-      cap([lx, ly, bodyZ - BODY_R * 0.5], knee, 0.030, COAT_DARK);
-      cap(knee, foot, 0.026, COAT);
+    for (const front of [true,false]) for (const side of [-1,1]) {
+      const lx = front ? .135 : -.145, ly = side * .058;
+      const phase = ph + (side > 0 ? (run ? .73 : Math.PI) : 0) + (front ? 0 : walk ? Math.PI/2 : Math.PI);
+      const swing = moving ? Math.sin(phase) * (run ? .131 : walk ? .055 : .092) : 0;
+      const lift = moving ? Math.max(0, Math.cos(phase)) * (run ? .096 : .065) : 0;
+      const knee = [lx + swing*.48 + (front ? -.022 : .035), ly, .107 + lift*.54];
+      const foot = [lx + swing + (sit && !front ? .096 : 0), ly, lift+.019];
+      const fur = (ca-sa)*side < 0 ? COAT_DARK : COAT;
+      cap([lx, ly, (front ? bodyZ : rump)-.032], knee, front ? .033 : .043, fur);
+      cap(knee, foot, .023, fur);
+      cap(foot, [foot[0]+.034,ly,foot[2]], .024, fur);
     }
 
     // neck: rises steeply from the chest. This separation is what stops the head merging into
     // the body, which is what happened with the first, squatter version.
-    const neckTop = [HEAD_X - 0.055, 0, HEAD_Z - 0.035];
-    cap([halfL * 0.72, 0, bodyZ + 0.03], neckTop, 0.042, COAT);
-    const hp = pr([HEAD_X, 0, HEAD_Z]);
+    const hx = HEAD_X + (run ? .046 : sit ? -.04 : 0);
+    const hz = HEAD_Z + bob*.75 + (alert ? .046 : run ? -.05 : happy ? .023 : 0);
+    const turn = moving || alert ? 0 : .42 * Math.sin(ph);
+    const face = (a,b,z) => pr([hx+a*Math.cos(turn)-b*Math.sin(turn),a*Math.sin(turn)+b*Math.cos(turn),hz+z]);
+    cap([.136,0,bodyZ+.025], [hx-.028,0,hz-.028], .061, COAT);
+    const hp = face(0,0,0);
     const hr = HEAD_R * SC;
 
-    // tail: short and angled back at about 45 degrees. Long versions read as a fifth leg, and a
-    // fully vertical one reads as a chimney; this length is what keeps it looking like a tail.
-    cap([-halfL * 1.04, 0, bodyZ + 0.015], [-halfL * 1.34, 0, bodyZ + 0.13], 0.032, COAT);
+    const wag = Math.sin(ph) * (happy ? .165 : alert ? .012 : .065);
+    const bend = [-.285,wag*.45,rump+.093], curl = [-.248,wag,rump+.175];
+    cap([-.18,0,rump+.01],bend,.032,COAT);
+    cap(bend,curl,.027,COAT);
+    cap(curl,[-.17,wag,rump+.19],.021,COAT);
 
     parts.sort((a, b) => a.d - b.d);
 
@@ -112,62 +113,52 @@
     x.translate(ox, oy); x.lineCap = 'round'; x.lineJoin = 'round';
 
     let headDrawn = false;
-    const headDepth = pr([HEAD_X, 0, HEAD_Z]).d;
+    const headDepth = hp.d;
     const drawHead = () => {
-      const fwdW = [ca, sa], fv = fwdW[0] * VX + fwdW[1] * VY;   // >0 = facing the camera
-      // muzzle first, so it pokes out from under the skull
-      const mz = pr([HEAD_X + 0.10, 0, HEAD_Z - 0.018]);
-      x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = hr * 0.5 + 1.6;
-      x.beginPath(); x.moveTo(hp.x, hp.y); x.lineTo(mz.x, mz.y); x.stroke();
-      x.strokeStyle = rgb(COAT, 0.96); x.lineWidth = hr * 0.5;
-      x.beginPath(); x.moveTo(hp.x, hp.y); x.lineTo(mz.x, mz.y); x.stroke();
+      const front = Math.cos(ang+turn-Math.PI/4);
+      const dot = (p, rx, ry, color) => {
+        x.fillStyle = color; x.beginPath(); x.ellipse(p.x,p.y,rx,ry,0,0,7); x.fill();
+      };
+      for (const side of [-1,1]) {
+        const base = face(-.034,side*.074,.05);
+        const tip = face(-.061,side*(alert ? .108 : .149),.233 + (alert ? .027 : .013*side*Math.sin(ph)));
+        const ear = (w,t,col) => {
+          x.beginPath(); x.moveTo(base.x-w,base.y); x.lineTo(base.x+w,base.y);
+          x.lineTo(tip.x,t); x.closePath(); x.fillStyle=col; x.fill();
+        };
+        ear(3.9,tip.y-1.6,'#43444b');
+        ear(3.15,tip.y,'#fffefa');
+        if (front > -.2) ear(1.95,tip.y+1.9,'#e7a5a1');
+      }
       // skull
       x.fillStyle = 'rgba(0,0,0,0.5)'; x.beginPath(); x.arc(hp.x, hp.y, hr + 1, 0, 7); x.fill();
       const g = x.createRadialGradient(hp.x - hr * 0.35, hp.y - hr * 0.4, hr * 0.1, hp.x, hp.y, hr);
       g.addColorStop(0, rgb(COAT, 1.22)); g.addColorStop(1, rgb(COAT, 0.8));
       x.fillStyle = g; x.beginPath(); x.arc(hp.x, hp.y, hr, 0, 7); x.fill();
-      // nose tip
-      x.fillStyle = rgb(NOSE, 1); x.beginPath(); x.arc(mz.x, mz.y, hr * 0.17, 0, 7); x.fill();
-      // ears: large upright triangles, the most recognisable thing about the breed. They are
-      // wide at the base and only moderately tall - the first version was narrow and tall, which
-      // read as insect antennae rather than ears.
-      const eL = pr([HEAD_X - 0.025, -0.052, HEAD_Z + 0.055]);
-      const eR = pr([HEAD_X - 0.025, 0.052, HEAD_Z + 0.055]);
-      for (const e of [eL, eR]) {
-        x.fillStyle = rgb(COAT, 1.08);
-        x.beginPath();
-        x.moveTo(e.x - hr * 0.62, e.y + hr * 0.30);
-        x.lineTo(e.x + hr * 0.56, e.y + hr * 0.30);
-        x.lineTo(e.x - hr * 0.02, e.y - hr * 0.78);
-        x.closePath(); x.fill();
-        x.strokeStyle = 'rgba(0,0,0,0.34)'; x.lineWidth = 0.9; x.stroke();
-        // inner ear, a shade darker, so the triangle reads as a surface and not a spike
-        x.fillStyle = rgb(COAT_DARK, 1.02);
-        x.beginPath();
-        x.moveTo(e.x - hr * 0.34, e.y + hr * 0.22);
-        x.lineTo(e.x + hr * 0.30, e.y + hr * 0.22);
-        x.lineTo(e.x - hr * 0.02, e.y - hr * 0.50);
-        x.closePath(); x.fill();
-      }
-      // eyes, only when the face is toward the camera
-      if (fv > 0.02) {
-        const e1 = pr([HEAD_X + 0.075, -0.034, HEAD_Z + 0.012]);
-        const e2 = pr([HEAD_X + 0.075, 0.034, HEAD_Z + 0.012]);
-        x.fillStyle = 'rgba(26,20,18,0.92)';
-        x.globalAlpha = Math.min(1, fv * 2.4);
-        x.beginPath(); x.arc(e1.x, e1.y, hr * 0.14, 0, 7); x.fill();
-        x.beginPath(); x.arc(e2.x, e2.y, hr * 0.14, 0, 7); x.fill();
-        x.globalAlpha = 1;
-      }
       x.strokeStyle = 'rgba(0,0,0,0.32)'; x.lineWidth = 0.8;
       x.beginPath(); x.arc(hp.x, hp.y, hr, 0, 7); x.stroke();
+      if (front < -.42) return;
+      const nose = face(.16,0,-.021);
+      dot(face(.123,0,-.035),2.85,2.1,'#faf9f3');
+      if ((happy || run) && front > .1) dot(face(.145,0,-.081),1.04,1.35,'#d76877');
+      dot(nose,1.36,1.08,'#211d21');
+      for (const side of [-1,1]) {
+        const eye = face(.078,side*.062,.031);
+        if (eye.d < hp.d+.014) continue;
+        const blink = (mode === 'idle' || sit) && gait === 0;
+        dot(eye,1.18,blink ? .38 : 1.39,'#231b19');
+        if (!blink) dot({x:eye.x-.28,y:eye.y-.52},.44,.44,'white');
+      }
     };
 
+    // Outline the silhouette once so overlapping joints share a continuous coat.
+    for (const p of parts) {
+      x.lineWidth = p.w + 1.55; x.strokeStyle = 'rgba(32,34,41,0.58)';
+      x.beginPath(); x.moveTo(p.pa.x, p.pa.y); x.lineTo(p.pb.x, p.pb.y); x.stroke();
+    }
     for (const p of parts) {
       if (!headDrawn && p.d > headDepth) { drawHead(); headDrawn = true; }
       const col = p.col;
-      x.lineWidth = p.w + 1.6; x.strokeStyle = 'rgba(0,0,0,0.5)';
-      x.beginPath(); x.moveTo(p.pa.x, p.pa.y); x.lineTo(p.pb.x, p.pb.y); x.stroke();
       x.lineWidth = p.w; x.strokeStyle = rgb(col, 0.86);
       x.beginPath(); x.moveTo(p.pa.x, p.pa.y); x.lineTo(p.pb.x, p.pb.y); x.stroke();
       x.lineWidth = p.w * 0.6; x.strokeStyle = rgb(col, 1.1);
@@ -183,14 +174,14 @@
   // Sprites are cached per (heading bucket, gait bucket). Both are quantised so the cache stays
   // tiny: the dog is small enough that its gait only needs a few frames to read as a trot.
   const cache = new Map();
-  const NANG = 16, NGAIT = 8;
-  function sprite(ang, gait) {
+  const NANG = 16, NGAIT = 16;
+  function sprite(ang, gait, mode = 'trot') {
     const ai = ((Math.round(ang / (Math.PI * 2) * NANG) % NANG) + NANG) % NANG;
     const gi = Math.round(gait * NGAIT) % NGAIT;
-    const key = ai * 100 + gi;
+    const key = mode + ':' + (ai * NGAIT + gi);
     let s = cache.get(key);
     if (!s) {
-      s = buildSprite(ai / NANG * Math.PI * 2, gi / NGAIT);
+      s = buildSprite(ai / NANG * Math.PI * 2, gi / NGAIT, mode);
       cache.set(key, s);
     }
     return s;
@@ -204,7 +195,7 @@
     const spot = Dog.findSpot(S, p.x, p.y);
     S.dog = {
       x: spot[0], y: spot[1], ang: p.ang, vx: 0, vy: 0,
-      gait: 0, moving: false, r: 0.2,
+      gait: 0, moving: false, r: 0.2, trail: [], following: false, mode: 'idle',
       barkT: 0, whineT: 6 + Math.random() * 10, wagT: 0, alert: 0,
       sprite: null, name: 'Rozika',
       // bond: 0-100. Starts friendly rather than devoted, so there is somewhere to go.
@@ -333,6 +324,7 @@
   Dog.command = function (S) {
     const d = S.dog; if (!d) return null;
     d.stay = !d.stay;
+    d.following = false; d.trail = [];
     d.vx = d.vy = 0;
     if (DSZ.Audio && DSZ.Audio.play) DSZ.Audio.play(d.stay ? 'dogWhine' : 'dogBark', d.x, d.y, 0.3);
     if (DSZ.Ents && DSZ.Ents.floatText) DSZ.Ents.floatText(S, d.x, d.y, d.stay ? 'Stay' : 'Follow', '#ffd070', 12);
@@ -348,6 +340,14 @@
   // matters for a companion - being left behind forever).
   const MIN_D = 0.62;     // closer than this and it steps aside, so it never stands inside you
   const TELEPORT_D = 16;  // beyond this it is considered lost and is recalled
+
+  // Keep a short route through doorways. Only look for a detour when the
+  // straight path is blocked, and test with paw clearance, not a thin ray.
+  function clearRoute(d, x, y) {
+    const dx = x-d.x, dy = y-d.y, n = Math.ceil(Math.hypot(dx,dy)/.18);
+    for (let i=1; i<=n; i++) if (W.hitCircle(d.x+dx*i/n,d.y+dy*i/n,d.r)) return false;
+    return true;
+  }
 
   Dog.update = function (S, dt) {
     const d = S.dog, p = S.player;
@@ -372,57 +372,81 @@
     if (d.unfed > 180) d.bond = Math.max(0, d.bond - 0.004 * dt);
 
     const dx = p.x - d.x, dy = p.y - d.y;
-    const dist = Math.hypot(dx, dy) || 1;
+    const dist = Math.hypot(dx, dy);
+    const trail = d.trail || (d.trail = []);
 
     // recall: never leave the dog behind. A dog told to stay is not behind by accident, so
     // recall only applies in follow mode.
     if (!d.stay && dist > TELEPORT_D) {
       const spot = Dog.findSpot(S, p.x, p.y);
       d.x = spot[0]; d.y = spot[1]; d.vx = d.vy = 0;
+      trail.length = 0; d.following = d.moving = false; d.mode = 'idle';
       return;
     }
 
     let mx = 0, my = 0, spd = 0;
+    if (!d.stay && dt > 0) {
+      const last = trail[trail.length-1];
+      if (!last || Math.hypot(p.x-last.x,p.y-last.y) > .32) {
+        trail.push({x:p.x,y:p.y});
+        if (trail.length > 48) trail.shift();
+      }
+      d.following = dist > (d.following ? HEEL+.04 : MAX_D);
+    }
     if (d.stay) {
       // hold the spot exactly: no heel chase and no step-away drift, so the place she was left
       // stays the place she is found
       d.vx = 0; d.vy = 0;
-    } else if (dist > MAX_D) {
-      // aim at a point HEEL behind the player rather than at the player itself
-      const tx = p.x - (dx / dist) * HEEL, ty = p.y - (dy / dist) * HEEL;
-      const ddx = tx - d.x, ddy = ty - d.y, dd = Math.hypot(ddx, ddy) || 1;
-      mx = ddx / dd; my = ddy / dd;
-      // a little faster than the player walks, so it can actually catch up
-      spd = dist > 4 ? 3.4 : 2.9;
-      if (p.running) spd = 5.2;
-    } else if (dist < MIN_D && dist > 0.02) {
+    } else if (d.following) {
+      mx = dx/dist; my = dy/dist;
+      if (!clearRoute(d,p.x,p.y)) {
+        for (let i=trail.length-1; i>=0; i--) {
+          const q = trail[i], qx = q.x-d.x, qy = q.y-d.y, len = Math.hypot(qx,qy);
+          if (len < .2) { trail.splice(0,i+1); break; }
+          if (!clearRoute(d,q.x,q.y)) continue;
+          mx = qx/len; my = qy/len;
+          trail.splice(0,i);
+          break;
+        }
+      } else if (trail.length > 1) trail.splice(0,trail.length-1);
+      spd = Math.min(p.running ? 5.2 : dist > 4 ? 3.4 : 2.9, (dist-HEEL)*5);
+    } else if (dist < MIN_D) {
       // too close: step directly away from the player at a walk, so it clears your feet without
       // bolting. This is what stops it disappearing behind the player sprite at the heel.
-      mx = -dx / dist; my = -dy / dist;
+      mx = dist ? -dx/dist : -Math.cos(p.ang); my = dist ? -dy/dist : -Math.sin(p.ang);
       spd = 1.5;
     }
 
-    d.vx += (mx * spd - d.vx) * Math.min(1, dt * 10);
-    d.vy += (my * spd - d.vy) * Math.min(1, dt * 10);
+    const accel = 1 - Math.exp(-dt*12);
+    d.vx += (mx * spd - d.vx) * accel;
+    d.vy += (my * spd - d.vy) * accel;
     const sp = Math.hypot(d.vx, d.vy);
-    d.moving = sp > 0.25;
+    const oldX = d.x, oldY = d.y;
 
     if (sp > 0.01) {
       const r = W.moveCircle(d.x, d.y, d.vx * dt, d.vy * dt, d.r);
       d.x = r.x; d.y = r.y;
-      if (r.hitX && r.hitY) { d.vx *= 0.5; d.vy *= 0.5; }
+      if (r.hitX) d.vx = 0;
+      if (r.hitY) d.vy = 0;
     }
     // if it gets wedged against geometry, pop it out rather than letting it grind a wall
     const u = W.unstick(d.x, d.y, d.r);
     d.x = u[0]; d.y = u[1];
 
+    const step = Math.hypot(d.x-oldX,d.y-oldY), speed = step / Math.max(dt,.001);
+    d.moving = speed > .13;
     if (d.moving) {
-      d.gait = (d.gait + sp * dt * 2.1) % 1;
-      d.ang += U.angDiff(d.ang, Math.atan2(d.vy, d.vx)) * Math.min(1, dt * 7);
+      d.mode = speed > 3.1 ? 'run' : speed > 1.65 ? 'trot' : 'walk';
+      d.gait = (d.gait + Math.min(step / (.46 + speed*.146), dt*4.6)) % 1;
+      d.ang += U.angDiff(d.ang, Math.atan2(d.y-oldY,d.x-oldX)) * accel;
     } else if (dist < 6) {
       d.ang += U.angDiff(d.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 2);
     }
 
+    if (!d.moving) {
+      d.mode = d.alert > 0 ? 'alert' : d.happy > 0 ? 'happy' : d.stay ? 'sit' : 'idle';
+      d.wagT = ((d.wagT || 0) + dt*(d.mode === 'happy' ? 3.6 : .45)) % 1;
+    }
     // ---- voice. Silent most of the time; a whine now and then, and a bark when something is
     // close. This is the one thing the dog gives the player that is mechanically useful, and how
     // much of it you get is the visible reward for bonding: a wary dog barely warns you, a
@@ -455,7 +479,7 @@
   // this only needs the plain iso projection, the same one drawZombie uses.
   Dog.draw = function (S) {
     const d = S.dog; if (!d) return;
-    const s = sprite(d.ang, d.moving ? d.gait : 0);
+    const s = sprite(d.ang, d.moving ? d.gait : d.wagT || 0, d.mode || 'idle');
     const i = [(d.x - d.y) * 32, (d.x + d.y) * 16];
     d.sprite = s;
     const ctx = ctxRef; if (!ctx) return;
