@@ -1187,20 +1187,137 @@
   B3[O.TRAFFIC] = (o) => { const f = B(-0.03, -0.03, 0, 0.03, 0.03, 2.8, [60, 62, 66]); f.push(...B(-0.1, -0.1, 2.5, 0.1, 0.1, 3.18, [30, 30, 34])); for (const s of f) if (s.role === 'px' || s.role === 'py') s.d = (x, w, h) => { if (w < 4) return; x.fillStyle = '#6a1010'; x.beginPath(); x.arc(w / 2, h * 0.2, w * 0.28, 0, 7); x.fill(); x.fillStyle = '#4a4410'; x.beginPath(); x.arc(w / 2, h * 0.5, w * 0.28, 0, 7); x.fill(); x.fillStyle = '#103a14'; x.beginPath(); x.arc(w / 2, h * 0.8, w * 0.28, 0, 7); x.fill(); }; return f; };
   B3[O.STREETLAMP] = (o) => { const f = B(-0.04, -0.04, 0, 0.04, 0.04, 3.1, [58, 60, 64]); f.push(...B(-0.04, -0.04, 3.04, 0.5, 0.04, 3.12, [58, 60, 64]), ...B(0.35, -0.1, 2.96, 0.6, 0.1, 3.06, o.dead ? [60, 60, 56] : [250, 226, 160])); f.push(...B(-0.12, -0.12, 0, 0.12, 0.12, 0.2, [50, 52, 56])); return f; };
   // base building
-  B3[O.BSTORAGE] = () => { const f = B(-0.38, -0.42, 0, 0.38, 0.42, 0.55, [120, 86, 54], { top: [140, 104, 66] }); for (const s of f) if (s.role === 'px' || s.role === 'py' || s.role === 'ny') s.d = (x, w, h) => { planks(x, w, h, 3, false); x.fillStyle = 'rgba(180,184,190,0.8)'; x.fillRect(0, h * 0.4, w, 3); x.fillRect(w / 2 - 3, h * 0.35, 6, 9); }; return f; };
-  B3[O.BWORKBENCH] = () => { const f = B(-0.32, -0.48, 0, 0.32, 0.48, 0.84, [132, 96, 60], { top: [166, 130, 88] }); f.push(...B(-0.28, -0.1, 0.84, -0.1, 0.1, 0.92, [200, 60, 40]), ...B(0.05, 0.12, 0.84, 0.22, 0.34, 0.9, [90, 94, 100])); for (const s of f) if (s.role === 'px') s.d = (x, w, h) => { planks(x, w, h, 2, true); }; return f; };
-  B3[O.BFIRE] = () => { const f = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; f.push(...B(Math.cos(a) * 0.3 - 0.07, Math.sin(a) * 0.3 - 0.07, 0, Math.cos(a) * 0.3 + 0.07, Math.sin(a) * 0.3 + 0.07, 0.1, [96, 94, 90])); } f.push(...B(-0.25, -0.05, 0.04, 0.25, 0.05, 0.14, [74, 46, 28]), ...B(-0.05, -0.25, 0.04, 0.05, 0.25, 0.14, [64, 40, 24])); return f; };
-  B3[O.BBED] = (o) => { const f = B(-0.5, -0.44, 0, 0.5, 0.44, 0.18, [120, 90, 58]); f.push(...B(-0.46, -0.4, 0.18, 0.46, 0.4, 0.3, [82, 96, 80]), ...B(-0.44, -0.28, 0.3, -0.2, 0.28, 0.36, [220, 218, 208])); return f; };
-  B3[O.BLAMP] = () => { const f = B(-0.03, -0.03, 0, 0.03, 0.03, 1.7, [100, 70, 44]); f.push(...B(-0.1, -0.1, 1.7, 0.1, 0.1, 1.95, [255, 220, 150])); return f; };
-  B3[O.BBARR] = (o) => { const f = []; for (let i = 0; i < 5; i++) { const y = -0.4 + i * 0.2; f.push(...G3.prism(0, y, 0, 0.7, 0.04, 4, [130, 100, 66], { r1: 0.005, top: [130, 100, 66] })); } f.push(...B(-0.04, -0.45, 0.15, 0.04, 0.45, 0.22, [100, 76, 50])); return f; };
-  B3[O.BRAIN] = () => G3.prism(0, 0, 0, 0.8, 0.3, 10, [60, 90, 130], { top: [30, 60, 90] });
-  B3[O.BFURNACE] = () => { const f = B(-0.36, -0.36, 0, 0.36, 0.36, 0.8, [120, 114, 108]); f.push(...G3.prism(0.15, 0.15, 0.8, 1.7, 0.1, 8, [100, 96, 92])); for (const s of f) if (s.role === 'px') s.d = (x, w, h) => { x.fillStyle = '#100808'; x.fillRect(w * 0.25, h * 0.4, w * 0.5, h * 0.35); x.fillStyle = 'rgba(255,120,30,0.65)'; x.fillRect(w * 0.3, h * 0.55, w * 0.4, h * 0.15); grime(x, w, h, 0.4); }; return f; };
+  B3[O.BSTORAGE] = () => {
+    const f=B(-.38,-.42,0,.38,.42,.55,[131,89,52],{top:[165,119,72]});
+    for (const s of f) s.d=(x,w,h)=>{
+      const top=s.role==='top';
+      planks(x,w,h,top?5:3,top);
+      if (!top) { x.fillStyle='#38251c'; x.fillRect(0,6,w,2); }
+      for (const a of [4,w-9]) {
+        x.fillStyle='#383d40'; x.fillRect(a,0,5,h);
+        x.fillStyle='#929594'; x.fillRect(a,0,1.5,h);
+        for (const b of [3,h-5]) x.fillRect(a+2,b,2,2);
+      }
+      if (s.role==='px') {
+        x.fillStyle='#282725'; x.fillRect(w/2-4,2,8,13);
+        x.fillStyle='#e2af55'; x.fillRect(w/2-3,6,6,6);
+      }
+    };
+    return f;
+  };
+  B3[O.BWORKBENCH] = () => {
+    const f=[], steel=[78,87,92], wood=[118,80,48];
+    for (const a of [-.25,.25]) for (const b of [-.41,.41])
+      f.push(...B(a-.05,b-.05,0,a+.05,b+.05,.76,wood));
+    f.push(...B(-.29,-.45,.14,.29,.45,.21,wood),...B(-.22,-.35,.21,.18,.05,.43,steel));
+    const top=B(-.32,-.48,.73,.32,.48,.84,[165,117,70]);
+    for (const s of top) if (s.role==='top') s.d=(x,w,h)=>planks(x,w,h,4,false);
+    f.push(...top);
+    // Tool case with raised handle, bench vise and a loose hammer.
+    f.push(...B(-.28,-.4,.84,.04,.03,1.08,[174,54,34]),
+      ...B(-.16,-.29,1.08,-.09,-.09,1.14,[47,44,41]),
+      ...B(.07,.1,.84,.32,.35,.97,steel),
+      ...B(.06,.1,.96,.15,.35,1.08,[116,130,138]),
+      ...B(.24,.1,.96,.33,.35,1.08,[116,130,138]),
+      ...B(.13,-.39,.84,.18,-.03,.89,[83,54,31]),
+      ...B(.04,-.11,.88,.26,-.04,.96,steel));
+    return f;
+  };
+  B3[O.BFIRE] = o => {
+    const f=G3.prism(0,0,0,.045,.36,12,[45,39,34],{top:o.lit?[199,70,23]:[82,80,74]});
+    for (let i=0;i<10;i++) {
+      const a=i*Math.PI/5;
+      f.push(...G3.prism(Math.cos(a)*.35,Math.sin(a)*.35,0,.12+i%3*.02,.107,6,
+        i%2?[117,111,97]:[91,91,88],{rot:a}));
+    }
+    for (const a of [-.13,.13]) f.push(...B(a-.05,-.24,.04,a+.05,.24,.14,[73,45,28]));
+    f.push(...B(-.23,-.055,.14,.23,.055,.23,[98,60,37]));
+    return f;
+  };
+  B3[O.BBED] = () => {
+    const f=B(-.5,-.44,0,.5,.44,.18,[120,90,58]);
+    const mattress=B(-.46,-.4,.18,.46,.4,.3,[176,167,139]);
+    const blanket=B(-.15,-.41,.3,.47,.41,.37,[78,102,79]);
+    for (const s of blanket) if (s.role==='top') s.d=(x,w,h)=>{
+      planks(x,w,h,5,false);
+      x.fillStyle='#d3bd85'; x.fillRect(0,h-5,w,3);
+    };
+    const pillow=B(-.44,-.3,.3,-.21,.3,.42,[220,218,208]);
+    for (const s of mattress) s.layer=1;
+    for (const s of [...blanket,...pillow]) s.layer=2;
+    return f.concat(mattress,blanket,pillow);
+  };
+  B3[O.BLAMP] = () => {
+    const iron=[69,66,59];
+    return [...B(-.13,-.13,0,.13,.13,.19,iron),...B(-.05,-.05,.19,.05,.05,1.61,[124,87,49]),
+      ...B(-.16,-.16,1.61,.16,.16,1.68,iron),...B(-.115,-.115,1.68,.115,.115,1.96,[255,224,151]),
+      ...B(-.17,-.17,1.96,.17,.17,2.03,iron),...B(-.08,-.08,2.03,.08,.08,2.1,iron)];
+  };
+  B3[O.BBARR] = o => {
+    const f=[], wear=DSZ.Walls.damage(o);
+    for (const a of [-.14,.14]) f.push(...B(a-.07,-.48,.01,a+.07,.48,.14,[92,62,38]));
+    for (let i=0;i<5;i++) {
+      const y=-.4+i*.2, a=i%2 ? -.1 : .1;
+      const h=(i===1 && wear || i===4 && wear===2) ? .21 : .44+(i%3)*.06;
+      const tip=G3.prism(a,y,h,h+.22,.078,5,[212,174,113],{r1:.004});
+      f.push(...G3.prism(a,y,.06,h,.078,5,[123,84,48]),...tip.filter(s=>s.role!=='top'));
+    }
+    return f;
+  };
+  B3[O.BRAIN] = o => {
+    const f=G3.prism(0,0,0,.78,.31,12,[60,102,142],{top:o.water>=1?[101,170,194]:[29,42,56]});
+    for (const h of [.08,.55,.77]) f.push(...G3.prism(0,0,h,h+.046,.325,12,[71,78,83]).filter(s=>s.role!=='top'));
+    f.push(...B(.27,-.04,.17,.43,.04,.24,[187,144,71]),...B(.34,-.07,.24,.39,.07,.29,[176,49,32]));
+    return f;
+  };
+  B3[O.BFURNACE] = o => {
+    const f=B(-.36,-.36,0,.36,.36,.8,[125,102,84]);
+    for (const s of f) if (s.role!=='top') s.d=(x,w,h)=>{
+      planks(x,w,h,4,false);
+      for (let i=0;i<4;i++) x.fillRect(w*(i%2?.28:.65),i*h/4,1.5,h/4);
+      if (s.role==='px') {
+        x.fillStyle='#191919'; x.fillRect(5,6,w-10,h-10);
+        x.fillStyle=o.lit?'#ff8b28':'#484341'; x.fillRect(8,12,w-16,h-19);
+        x.fillStyle='#342c29'; for (let a=10;a<w-7;a+=5) x.fillRect(a,10,2,h-15);
+      }
+      grime(x,w,h,.32);
+    };
+    f.push(...B(-.37,-.37,.8,.37,.37,.88,[77,73,71]),
+      ...G3.prism(-.18,.15,.8,1.56,.105,8,[86,83,82]),
+      ...G3.prism(-.18,.15,1.55,1.64,.14,8,[66,63,61],{top:[24,24,24]}));
+    return f;
+  };
   // fences (axis chosen in get())
   function fenceFaces(o, d) {
     const wood = o.t === O.FENCE || o.t === O.BFENCE || o.t === O.BGATE, f = [];
     const axisX = !((o.f | 0) & 1);
     const p = (a0, a1, b0, b1, z0, z1, c, op) => axisX ? B(a0, b0, z0, a1, b1, z1, c, op) : B(b0, a0, z0, b1, a1, z1, c, op);
-    if (wood) {
+    if (o.t===O.BFENCE || o.t===O.BGATE) {
+      const gate=o.t===O.BGATE, wear=DSZ.Walls.damage(o), iron=[68,73,76];
+      for (const a of [-.44,.44]) {
+        f.push(...p(a-.055,a+.055,-.065,.065,0,1,[95,64,39]),
+          ...p(a-.064,a+.064,-.074,.074,.93,1.015,iron));
+      }
+      if (gate && o.open) {
+        // Two leaves swing back along the posts, leaving the central path clear.
+        for (const a of [-.42,.42]) {
+          f.push(...p(a-.04,a+.04,-.45,-.04,.1,.83,[138,89,49]));
+          for (const h of [.18,.66]) f.push(...p(a-.06,a+.06,-.44,-.03,h,h+.085,iron));
+        }
+        return f;
+      }
+      for (let i=0;i<6;i++) {
+        const a=-.39+i*.13, broken=(i===1 && wear) || (i===4 && wear===2);
+        f.push(...p(a,a+.12,-.04,.04,.06,broken ? .31 : gate ? .85 : .86+(i%3)*.035,
+          i%2?[154,107,63]:[132,87,49]));
+      }
+      for (const h of [.17,.63]) {
+        if (gate) {
+          for (const a of [-.43,.02]) f.push(...p(a,a+.41,.04,.09,h,h+.09,iron));
+        } else f.push(...p(-.48,.48,.04,.1,h,h+.095,[96,65,41]));
+      }
+      if (gate) f.push(...p(-.09,.09,.05,.13,.38,.52,[191,151,77]));
+    } else if (wood) {
       const c = o.t === O.FENCE ? [150, 144, 132] : [140, 100, 62];
       for (const px of [-0.46, 0.0, 0.46]) f.push(...p(px - 0.04, px + 0.04, -0.04, 0.04, 0, 1.0, mul(c, 0.8)));
       f.push(...p(-0.5, 0.5, -0.03, 0.03, 0.2, 0.3, c), ...p(-0.5, 0.5, -0.03, 0.03, 0.62, 0.72, c));
@@ -1336,15 +1453,32 @@
     return { c, ox: 40, oy: 40 };
   }
 
+  // Bake scuffs into the individual damage variant, clipped to opaque pixels.
+  function wearSprite(s, damage, t) {
+    const x=s.c.getContext('2d'), r=U.mulberry32(t*77);
+    x.save(); x.setTransform(1,0,0,1,0,0);
+    x.globalCompositeOperation='source-atop';
+    x.fillStyle=damage===2?'#2419114a':'#2419111a'; x.fillRect(0,0,s.c.width,s.c.height);
+    for (let i=0;i<damage*5;i++) {
+      const a=s.c.width*(.21+r()*.58), b=s.c.height*(.24+r()*.56);
+      x.strokeStyle='#271914cc'; x.lineWidth=1.6;
+      x.beginPath(); x.moveTo(a-3,b+3); x.lineTo(a,b); x.lineTo(a+3,b-1); x.stroke();
+      x.fillStyle='#e3ba8377'; x.fillRect(a-1,b+1,3,1);
+    }
+    x.restore();
+  }
   const lastProps = new WeakMap();
   Props.get = function (o) {
     const t = o.t, d = DSZ.OBJDEF[t];
     const f = (d.tree || d.bush || d.fence || t === O.BARRIER || t === O.CONTAINER) ? (o.f & 1) : (o.f & 3), v = o.v & 3;
     const sign = t === O.BARRIER ? DSZ.Aftermath?.signs.get(o) : null;
-    const flags = (o.dead ? 1 : 0) | (o.pump ? 2 : 0) | (t === O.BGATE && o.open ? 4 : 0) | (sign ? sign==='HALT' ? 8 : 16 : 0);
+    const damage = d.base ? DSZ.Walls.damage(o) : 0;
+    const flags = (o.dead ? 1 : 0) | (o.pump ? 2 : 0) | (t === O.BGATE && o.open ? 4 : 0) |
+      (sign ? sign==='HALT' ? 8 : 16 : 0) | (damage << 5) | (d.base && d.fire && o.lit ? 128 : 0) |
+      (t===O.BRAIN && o.water>=1 ? 256 : 0) | (o.prison ? 512 : 0);
     let last = lastProps.get(o);
     if (last && last.t === t && last.f === f && last.v === v && last.flags === flags) return last.sprite;
-    const key = t + '|' + f + '|' + v + (o.dead ? 'd' : '') + (o.pump ? 'p' : '') + (o.prison ? 'j' : '') + (t === O.BGATE && o.open ? 'o' : '') + (sign || '');
+    const key = t + '|' + f + '|' + v + '|' + flags;
     let s = cache.get(key);
     if (!s) {
       if (d.tree) s = tree(o);
@@ -1358,6 +1492,7 @@
         const ang = ((o.f | 0) & 3) * Math.PI / 2;
         const a = (t === O.BARRIER || t === O.CONTAINER) ? ((o.f & 1) ? Math.PI / 2 : 0) : (d.fence ? 0 : ang);
         s = G3.render(faces, a);
+        if (damage) wearSprite(s,damage,t);
       }
       cache.set(key, s);
     }

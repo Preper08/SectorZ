@@ -267,6 +267,69 @@
     } else return false;
     return true;
   }
+  // Saved base objects may have maxhp set to their remaining HP. Compare
+  // against the construction definition so wear survives a reload.
+  Walls.damage = o => {
+    if (o.hp == null) return 0;
+    const fraction = o.hp / DSZ.OBJDEF[o.t].hp;
+    return fraction <= .33 ? 2 : fraction <= .67 ? 1 : 0;
+  };
+  function fortification(x, metal, kind, damage) {
+    const rect=(col,a,b,w,h)=>{ x.fillStyle=col; x.fillRect(a,b,w,h); };
+    const bolt=(a,b)=>{
+      rect('#242222',a-2,b-2,4,4); rect('#d0c7ad',a-1,b-2,2,2);
+    };
+    const rail=(a,b,w,h)=>{
+      rect('#231d19bb',a,b+2,w,h+1);
+      rect(metal?'#535c62':'#60432c',a,b,w,h);
+      rect(metal?'#b0b3ac':'#c1925e',a,b,w,1.5);
+      bolt(a+5,b+h/2); bolt(a+w-5,b+h/2);
+    };
+    for (const a of [0,57]) {
+      rect('#19181999',a,0,7,WH);
+      rect(metal?'#444b4c':'#745035',a+1,0,5,WH);
+      rect('#ebcd9855',a+1,0,1.5,WH);
+    }
+    rail(0,2,64,7);
+    if (kind==='plain') {
+      rail(0,WH-12,64,9);
+      if (metal) {
+        rail(0,41,64,8);
+        for (const a of [4,60]) for (const b of [21,34,59,75]) bolt(a,b);
+        rect('#343738',18,54,28,13);
+        for (let a=18;a<45;a+=7) {
+          x.fillStyle='#bc8b38'; x.beginPath(); x.moveTo(a,66); x.lineTo(a+4,55);
+          x.lineTo(a+7,55); x.lineTo(a+3,66); x.fill();
+        }
+      } else {
+        x.save(); x.translate(32,45); x.rotate(-.94); rail(-39,-4,78,8); x.restore();
+      }
+    } else if (kind==='door') {
+      for (const b of [24,68]) {
+        rect('#302b29',6,b,24,7); rect('#716965',6,b,24,2);
+        bolt(10,b+3); bolt(26,b+3);
+      }
+      rect('#383333',41,48,13,13); rect('#cba04d',44,52,9,4);
+    } else if (kind==='boarded') {
+      x.save(); x.translate(32,43); x.rotate(-.67); rail(-31,-4,62,8); x.restore();
+    }
+    if (!damage) return;
+    const r=U.mulberry32(metal?314:719);
+    for (let i=0;i<damage*4;i++) {
+      const a=8+r()*48,b=14+r()*65;
+      if (kind==='doorOpen' && a>17 && a<52) continue;
+      x.save(); x.translate(a,b); x.rotate(r()-.5);
+      rect(metal?'#91472ccc':'#e0ad7199',-6,-1,14,4);
+      rect('#291b18',-5,-2,12,3);
+      rect('#221917',-2,-4,5,5); x.restore();
+    }
+    if (damage===2 && kind!=='doorOpen') {
+      x.beginPath(); x.moveTo(20,9);
+      for (let b=15;b<84;b+=8) x.lineTo(22+r()*18,b);
+      x.strokeStyle='#1e1614'; x.lineWidth=3; x.stroke();
+      rect('#1b1716cc',11,58,27,6); rect('#c58954',12,64,21,1);
+    }
+  }
   Walls.art = function (mat, kind, v, detail) {
     const [c, x] = U.canvas2d(AW, WH);
     const rng = U.mulberry32((mat.length * 7919 + v * 104729 + kind.length * 31337) >>> 0);
@@ -278,7 +341,8 @@
     else if (kind === 'doorOpen') doorArt(x, rng, v & 3, true);
     else if (kind === 'store') storeArt(x, rng, v);
     else if (kind === 'garage') garageArt(x, rng);
-    if (detail && !interior(x,detail,v)) facade(x, kind, detail, rng, v);
+    if (mat==='bwood' || mat==='bmetal') fortification(x,mat==='bmetal',kind,Number(detail)||0);
+    else if (detail && !interior(x,detail,v)) facade(x, kind, detail, rng, v);
     return c;
   };
 
@@ -310,6 +374,15 @@
     const [c, x] = U.canvas2d(64, 32);
     x.fillStyle = color; x.beginPath(); x.moveTo(32, 0); x.lineTo(64, 16); x.lineTo(32, 32); x.lineTo(0, 16); x.closePath(); x.fill();
     x.strokeStyle = 'rgba(255,255,255,0.1)'; x.lineWidth = 1; x.stroke();
+    if (color==='#8a6a44' || color==='#7a8088') {
+      x.clip(); x.setTransform(.5,.25,-.5,.25,32,0);
+      const metal=color==='#7a8088';
+      for (let y=0;y<64;y+=metal?32:16) {
+        x.fillStyle='#211d1c99'; x.fillRect(0,y,64,3);
+        x.fillStyle='#e7d8b566'; x.fillRect(0,y+3,64,2);
+        x.fillStyle='#292525'; x.fillRect(5,y+7,3,3); x.fillRect(56,y+7,3,3);
+      }
+    }
     topCache.set(color, c); return c;
   };
   const joined = new Map(), faceIds = new WeakMap();

@@ -845,18 +845,16 @@
     if (a < 0.99) ctx.globalAlpha = a;
     if (d.tree) { const sc = o.s || 1; if (sc !== 1) { ctx.drawImage(s.c, cx - s.ox * sc, cy - s.oy * sc + 8, s.c.width * sc, s.c.height * sc); } else ctx.drawImage(s.c, cx - s.ox, cy - s.oy + 8); }
     else if (o.t === O.BUSH || o.t === O.ROCK) ctx.drawImage(s.c, cx - s.ox, cy - s.oy + 8);
-    else {
-      let sc = s;
-      if (o.t === O.BGATE && o.open) { ctx.globalAlpha = a * 0.35; }
-      ctx.drawImage(sc.c, cx - sc.ox, cy - sc.oy);
-    }
+    else ctx.drawImage(s.c, cx - s.ox, cy - s.oy);
     ctx.globalAlpha = 1;
     // dynamic bits: fire
     if (d.fire && o.lit !== false) {
       const f = 0.85 + 0.15 * Math.sin(T * 19 + tx * 3.1) + 0.1 * Math.sin(T * 31 + ty);
-      const h = o.t === O.BFURNACE ? 40 : (o.t === O.WRECKFIRE ? 34 : 6);
+      const h = o.t === O.BFURNACE ? 12 : (o.t === O.WRECKFIRE ? 34 : 6);
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9 * f;
-      const sz = (o.t === O.BFIRE ? 30 : 40) * f; ctx.drawImage(sprites.fire, cx - sz / 2, cy - h - sz * 0.8, sz, sz * 1.2);
+      const sz = (o.t === O.BFIRE ? 30 : o.t === O.BFURNACE ? 22 : 40) * f;
+      const fireX = o.t === O.BFURNACE ? cx + ((o.f&3)===0 ? 11 : (o.f&3)===1 ? -11 : 0) : cx;
+      ctx.drawImage(sprites.fire, fireX - sz / 2, cy - h - sz * 0.8, sz, sz * 1.2);
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     }
     if (o.t === O.TRAFFIC && !o.dead) { const ph = ((S.time * 0.3 + (o.phase | 0)) | 0) % 3; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = ph === 0 ? 'rgba(255,50,40,0.9)' : (ph === 1 ? 'rgba(255,200,40,0.9)' : 'rgba(60,255,90,0.9)'); const hs = (S.time * 0.5 + tx) % 7 < 2; if (!hs) { ctx.beginPath(); ctx.arc(cx + 3, cy - 3 * 39.2 + 20 + ph * 7, 2.2, 0, 7); ctx.fill(); } ctx.globalCompositeOperation = 'source-over'; }
@@ -1033,11 +1031,12 @@
     const b = o.b && o.t < O.BWALL_W ? W.blds[o.b] : null;
     const smat = (sInner || o.inner) ? (o.imat || mat0) : mat0, emat = (eInner || o.inner) ? (o.imat || mat0) : mat0;
     const topColor = !b || b.roofA < 0.98 || o.fa < 0.9 ? (o.t >= O.BWALL_W ? (o.t === O.BWALL_M ? '#7a8088' : '#8a6a44') : '#5a5650') : null;
+    const damage = D[o.t].base ? Wl.damage(o) : 0;
     let parts = wallParts.get(o);
-    if (!parts || parts.drawS !== drawS || parts.drawE !== drawE || parts.smat !== smat || parts.emat !== emat || parts.sKind !== sKind || parts.eKind !== eKind || parts.v !== v || parts.topColor !== topColor) {
-      parts = { drawS, drawE, smat, emat, sKind, eKind, v, topColor,
-        left: drawS ? Wl.get(facadeMat(b,smat), sKind, 'L', v, wallDetail(b,tx,ty,sKind,'L')) : null,
-        right: drawE ? Wl.get(facadeMat(b,emat), eKind, 'R', v, wallDetail(b,tx,ty,eKind,'R')) : null,
+    if (!parts || parts.damage !== damage || parts.drawS !== drawS || parts.drawE !== drawE || parts.smat !== smat || parts.emat !== emat || parts.sKind !== sKind || parts.eKind !== eKind || parts.v !== v || parts.topColor !== topColor) {
+      parts = { drawS, drawE, smat, emat, sKind, eKind, v, topColor, damage,
+        left: drawS ? Wl.get(facadeMat(b,smat), sKind, 'L', v, damage || wallDetail(b,tx,ty,sKind,'L')) : null,
+        right: drawE ? Wl.get(facadeMat(b,emat), eKind, 'R', v, damage || wallDetail(b,tx,ty,eKind,'R')) : null,
         top: topColor ? Wl.top(topColor) : null };
       wallParts.set(o, parts);
     }
@@ -1981,7 +1980,7 @@
     ctx.save();
     ctx.globalAlpha = 0.9; ctx.fillStyle = ok ? 'rgba(80,220,120,0.28)' : 'rgba(240,70,60,0.32)'; ctx.strokeStyle = ok ? 'rgba(120,255,160,0.9)' : 'rgba(255,100,90,0.9)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(i[0], i[1] - 16); ctx.lineTo(i[0] + 32, i[1]); ctx.lineTo(i[0], i[1] + 16); ctx.lineTo(i[0] - 32, i[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
-    const o = { t: def.obj, f: b.rot | 0, v: 0, mat: null };
+    const o = { t: def.obj, f: b.rot | 0, v: 0, mat: null, lit: !!D[def.obj].fire };
     const od = D[def.obj];
     if (od.wall) {
       const mat = def.obj === O.BWALL_M ? 'bmetal' : 'bwood', wh = C.WH, Wl = DSZ.Walls, ex = (tx - ty) * 32, ey = (tx + ty) * 16;
