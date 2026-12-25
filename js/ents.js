@@ -510,7 +510,7 @@
         if (!z.hitDone && t > 0.5) { z.hitDone = true; if (dist < 1.15 + z.r && !p.dead && (!living || sees)) E.zombieHitPlayer(S, z); }
         spd *= 0.15;
       } else if (z.state === 'chase' && dist < 0.78 + z.r * 0.4 && z.cool <= 0 && !p.dead && !p.driving) {
-        z.atkT = 0.55; z.cool = z.rate + Math.random() * 0.4; z.hitDone = false; z.ang = Math.atan2(dy, dx);
+        z.atkT = 0.55; z.pose.af = 0; z.cool = z.rate + Math.random() * 0.4; z.hitDone = false; z.ang = Math.atan2(dy, dx);
       } else if (z.state === 'chase' && p.driving && dist < DSZ.CarArt.reach(p.driving.kind) + 0.8 && z.cool <= 0) { z.cool = 1.0; E.damageCar(S, p.driving, z.dmg * 0.6, z.x, z.y); A.play('thud', z.x, z.y, 0.7); }
       // --- integrate
       const tvx = mx * spd, tvy = my * spd;
@@ -553,7 +553,8 @@
       // --- animation
       const gait = z.type === 'runner' ? 'zrun' : 'zwalk';
       sp = Math.hypot(z.vx, z.vy);
-      if (z.type === 'crawler') { z.pose.legs = 'crawl'; z.ph += sp * dt * 5; z.pose.lf = ((z.ph | 0) & 7); z.pose.arms = 'zreach'; }
+      if (z.atkT<=0) z.pose.af=0;
+      if (z.type === 'crawler') { z.pose.legs = 'crawl'; z.ph += sp * dt * 5; z.pose.lf = ((z.ph | 0) & 7); z.pose.arms = z.atkT>0 ? 'zatk' : 'zreach'; }
       else if (z.atkT > 0) { z.pose.arms = 'zatk'; z.pose.legs = sp > 0.3 ? gait : 'idle'; z.ph += sp * dt * 3; z.pose.lf = (z.ph | 0) & 7; }
       else if (z.lie && z.state === 'idle') { z.pose.legs = 'dead'; z.pose.lf = Math.min(6, Math.max(2, z.pose.lf || 5)); z.pose.arms = 'down'; }
       else if (sp > 0.15) { z.ph += sp * dt * (z.type === 'runner' ? 2.0 : 3.3); z.pose.legs = gait; z.pose.lf = (z.ph | 0) & 7; z.pose.arms = z.state === 'chase' ? 'zreach' : (z.state === 'investigate' ? 'zreach' : 'down'); }

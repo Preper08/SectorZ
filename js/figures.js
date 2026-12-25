@@ -93,7 +93,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
   const actionTravel = [ .48, 1, .7, .23 ];
   Fig.actionTravel = af => actionTravel[af - 13] || 0;
   const gunKick = { pistol: .068, smg: .032, shotgun: .099, rifle: .082, arifle: .049 };
-  function pose(P, player) {
+  function pose(P, player, style) {
     const J = {};
     const arms = P.arms || 'walk', legs = P.legs || 'idle', af = P.af || 0, lf = P.lf || 0;
     const run = legs === 'run';
@@ -133,13 +133,33 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       pz -= .012 + stride * stride * (crouch ? .015 : run ? .077 : .033);
       lean = crouch ? .44 : run ? .12 + .15 * forward : .055 + .035 * forward;
     } else if (moving) pz -= Math.abs(Math.sin(ph)) * .025;
-    if (arms === 'zatk') lean += 0.1 + 0.12 * Math.sin(af / 4 * Math.PI);
+    // Four attack phases match the existing 0.55 s timer: contact starts halfway.
+    const bite = arms === 'zatk' ? [0,.28,1,.42][af & 3] : 0;
+    const lead = style & 1 ? -1 : 1;
+    const shuffle = legs === 'zwalk', sprint = legs === 'zrun';
+    const stalk = !player && (shuffle || sprint || legs === 'idle');
+    if (stalk) {
+      pz -= (P.limp && shuffle ? .065*Math.max(0,pass) : 0) + (sprint ? .055*stride*stride : 0);
+      lean += .07 + (style&2 ? .085 : 0) + .28*bite;
+      if (shuffle) lean += .045*pass;
+    }
     if (arms === 'swing') lean += 0.04;
     const pel = [0, 0, pz];
     const neck = [lean * 0.55, 0, pz + 0.5], head = [lean * 0.8 + (P.hx || 0), 0, pz + 0.7];
     J.pel = pel; J.neck = neck; J.head = head; J.lean = lean; J.crouch = crouch;
     J.shL = [lean * 0.45, -0.2, pz + 0.46]; J.shR = [lean * 0.45, 0.2, pz + 0.46];
     J.hipL = [0, -0.1, pz]; J.hipR = [0, 0.1, pz];
+    if (stalk) {
+      const sway = lead*.025 + (moving ? pass*(P.limp ? .07 : .037) : 0);
+      const twist = (moving ? stride*(sprint ? .09 : .055) : 0) + lead*(.025+.075*bite);
+      neck[1]=sway; head[1]=sway*1.35+lead*.021;
+      head[0]+=.058+.05*bite;
+      head[2]-=.045+.055*bite+(shuffle ? .035*stride : 0);
+      for (const [sh,side] of [[J.shL,-1],[J.shR,1]]) {
+        sh[1]+=sway; sh[0]+=side*twist;
+        sh[2]+=side*(sway*.46-lead*.028);
+      }
+    }
     let fL = [0, -0.1, 0], fR = [0, 0.1, 0];
     if (gait) {
       const reach = stride * A;
@@ -163,7 +183,8 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       fR = [ reach * forward,  width + sideStep, Math.max(0, pass) * lift];
     } else if (moving) {
       const sL = Math.sin(ph + Math.PI) * A, sR = Math.sin(ph) * A;
-      fL = [sL, -0.1, Math.max(0, Math.cos(ph + Math.PI)) * lift * (legs === 'zwalk' && (P.limp ? 0.3 : 1))]; fR = [sR, 0.1, Math.max(0, Math.cos(ph)) * lift];
+      fL = [sL, -.1, Math.max(0,-pass)*lift*(shuffle && P.limp ? .3 : 1)];
+      fR = [sR, .1, Math.max(0,pass)*lift];
       if (P.limp && legs === 'zwalk') fL[0] *= 0.4;
     } else if (legs === 'idle') { fL = [0.03, -0.12, 0]; fR = [-0.03, 0.12, 0]; }
     // vault: both legs fold up and forward over the sill. The feet stay high through the middle
@@ -294,8 +315,21 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         hintR = [0, 0.7, -0.2]; hintL = [0, -0.5, -0.5];
       }
     }
-    else if (arms === 'zreach') { const w = Math.sin(ph) * 0.05; hR = [0.58, 0.17, pz + 0.5 + w]; hL = [0.52, -0.17, pz + 0.43 - w]; hintR = [0, 0.4, -0.7]; hintL = [0, -0.4, -0.7]; }
-    else if (arms === 'zatk') { const t = af / 3, s = Math.sin(t * Math.PI); hR = [0.5 + 0.2 * s, 0.14, pz + 0.55 - 0.3 * s]; hL = [0.5 + 0.2 * s, -0.14, pz + 0.5 - 0.3 * s]; hintR = [0, 0.4, -0.7]; hintL = [0, -0.4, -0.7]; }
+    else if (stalk && (arms==='zreach' || arms==='zatk' || arms==='down')) {
+      const wrist=side=>{
+        const main=side===lead, swing=moving ? side*stride : 0;
+        if (arms==='zatk') return [
+          (main ? .34 : .29)+bite*(main ? .52 : .37),
+          side*(.32-.21*bite)+neck[1],
+          pz+(main ? .62 : .44)-bite*(main ? .27 : .22)
+        ];
+        if (arms==='down') return [(main ? .21 : .06)-swing*.18,side*.27+neck[1],pz+(main ? -.045 : -.095)+.055*Math.abs(swing)];
+        if (sprint) return [.43-swing*.29,side*.23+neck[1],pz+.31-swing*.19];
+        return [(main ? .61 : .47)-swing*.08,side*.19+neck[1],pz+(main ? .48 : .31)+side*pass*.077-swing*.04];
+      };
+      hL=wrist(-1); hR=wrist(1);
+      hintL=[-.45,-.45,-.7]; hintR=[-.45,.45,-.7];
+    }
     else if (arms === 'guard') { // empty hands held up in front of the chest, ready stance
       hR = [0.3, 0.14, pz + 0.55]; hL = [0.28, -0.14, pz + 0.52];
       hintR = [0, 0.35, -0.6]; hintL = [0, -0.35, -0.6];
@@ -326,20 +360,45 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
 
     // whole-body transforms for crawl / dead
     if (legs === 'dead' || legs === 'crawl') {
-      const th = legs === 'dead' ? (Math.min(lf, 6) / 6) * (Math.PI / 2) * (P.face ? -1 : 1) : -Math.PI / 2;
+      const crawlerFall = legs==='dead' && !!(style&4);
+      const fall = player ? Math.min(lf,6)/6 : [0,.07,.19,.38,.66,.94,1][Math.min(lf,6)];
+      const th = legs === 'dead' && !crawlerFall ? fall * (Math.PI / 2) * (P.face ? -1 : 1) : -Math.PI / 2;
       const c = Math.cos(th), s = Math.sin(th), lift2 = legs === 'dead' ? 0.12 : 0.17;
       const tf = p => [p[0] * c - p[2] * s, p[1], Math.max(0.07, p[0] * s + p[2] * c + (th !== 0 ? lift2 : 0))];
       for (const k of ['pel', 'neck', 'head', 'shL', 'shR', 'hipL', 'hipR', 'kneeL', 'kneeR', 'footL', 'footR', 'elL', 'elR', 'handL', 'handR']) J[k] = tf(J[k]);
-      if (legs === 'crawl') {
-        const w = Math.sin(ph) * 0.12;
-        J.handR = [J.shR[0] + 0.5 + w, 0.3, 0.1]; J.handL = [J.shL[0] + 0.5 - w, -0.3, 0.1];
-        J.elR = [J.shR[0] + 0.25, 0.32, 0.18]; J.elL = [J.shL[0] + 0.25, -0.32, 0.18];
+      if (legs === 'crawl' || crawlerFall) {
+        const pull=crawlerFall ? 1-fall : 1;
+        const w=stride*.13*pull;
+        J.head[2]+=(.12+.05*Math.abs(pass)+.09*bite)*pull;
+        J.neck[2]+=.08*pull;
+        J.head[1]+=w*.45;
+        for (const side of [-1,1]) {
+          const right=side===1, sh=right?J.shR:J.shL;
+          const lift=Math.max(0,pass*side)*pull;
+          sh[2]+=.08*pull;
+          J[right?'handR':'handL']=[sh[0]+.24+.16*pull+side*w+.12*bite,side*(.5-.21*pull),.08+.11*lift];
+          J[right?'elR':'elL']=[sh[0]+.16+side*w*.6,side*.36,.1+.13*lift];
+        }
         // Trail the legs behind the rotated hips instead of placing them at fixed world
         // coordinates: with the body lying forward the hips sit far along +x, so absolute
         // values here stretched each thigh to well over twice its real length.
         const hxL = J.hipL[0], hxR = J.hipR[0], sw = Math.sin(ph) * 0.06;
         J.kneeL = [hxL - 0.47, -0.12, 0.11]; J.kneeR = [hxR - 0.47, 0.12, 0.11];
         J.footL = [hxL - 0.90 + sw, -0.1, 0.08]; J.footR = [hxR - 0.90 - sw, 0.1, 0.08];
+      } else if (!player && lf>=2) {
+        const settle=Math.min(1,(lf-1)/5), dir=P.face ? 1 : -1;
+        for (const side of [-1,1]) {
+          const main=side===lead, sh=side===1?J.shR:J.shL;
+          const arm=side===1?'handR':'handL', elbow=side===1?'elR':'elL';
+          const reach=main ? .35 : -.38;
+          J[arm]=lerp3(J[arm],[sh[0]+dir*reach,side*(main ? .51 : .32),.085],settle);
+          J[elbow]=lerp3(J[elbow],[sh[0]+dir*reach*.38,side*.43,.105],settle);
+          const foot=side===1?'footR':'footL', knee=side===1?'kneeR':'kneeL';
+          const bent=main===!!(style&2);
+          J[knee]=lerp3(J[knee],[dir*.47,side*(bent ? .38 : .13),bent ? .18 : .1],settle);
+          J[foot]=lerp3(J[foot],[dir*(bent ? .12 : 0),side*(bent ? .21 : .18),.075],settle);
+        }
+        J.head[1]+=lead*.065*settle;
       } else if (lf >= 3) { // dead: sprawl arms
         const sp = Math.min(1, (lf - 2) / 4);
         J.handL = lerp3(J.handL, [J.shL[0] + 0.1, -0.55, 0.08], sp); J.handR = lerp3(J.handR, [J.shR[0] - 0.1, 0.55, 0.08], sp);
@@ -1553,22 +1612,29 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
   }
 
   const poseCache = new Map();
-  function cachedPose(P, player) {
+  function cachedPose(P, player, style) {
     const key = (player ? 'P' + (P.travel || 0) : 'Z') + '|' + (P.arms || 'walk') + '|' + (P.af || 0) + '|' + (P.legs || 'idle') + '|' + (P.lf || 0) + '|' + !!P.limp + '|' + !!P.face + '|' + (P.hx || 0) + '|' + !!P.crouch + '|' + (P.grip || '') + '|' + (P.held || '') + '|' + (P.heldType || '');
-    let J = poseCache.get(key);
+    const poseKey=player ? key : key+'|'+style;
+    let J = poseCache.get(poseKey);
     if (!J) {
-      J = pose(P, player); poseCache.set(key, J);
+      J = pose(P, player, style); poseCache.set(poseKey, J);
       if (poseCache.size > 256) poseCache.delete(poseCache.keys().next().value);
     }
     return J;
   }
   function render(spec, ang, P) {
     const player = spec.id[0] === 'P';
-    const J = cachedPose(P, player);
+    const J = cachedPose(P, player, spec.style || 0);
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const pr = p => { const wx = p[0] * ca - p[1] * sa, wy = p[0] * sa + p[1] * ca; return { x: (wx - wy) * 32, y: (wx + wy) * 16 - p[2] * ZU, d: wx * VX + wy * VY + p[2] * VZ }; };
     const parts = [];
-    const cap = (a, b, r, col, extra) => { const pa = pr(a), pb = pr(b); parts.push(Object.assign({ pa, pb, w: r * 2 * SC, col, d: (pa.d + pb.d) / 2, kind: 'body' }, extra || {})); };
+    const tornElbow = spec.decay ? (spec.style&1 ? J.elL : J.elR) : null;
+    const cap = (a, b, r, col, extra) => {
+      const pa = pr(a), pb = pr(b);
+      const part = Object.assign({ pa, pb, w: r * 2 * SC, col, d: (pa.d + pb.d) / 2, kind: 'body' }, extra || {});
+      if (b===tornElbow) part.torn=true;
+      parts.push(part);
+    };
     // Flat decal: four body-local corners projected to a filled polygon. Used for patch pockets
     // and flaps, which read as thin sewn-on cloth instead of round capsules.
     const quad = (pts, col, extra) => {
@@ -1641,15 +1707,34 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
           // The face must be opaque: at oblique headings a translucent one let hair bleed
           // through as a bright patch on the forehead.
           x.globalAlpha = 1; x.fillStyle = g2; x.beginPath(); x.arc(fx.x, fx.y + 1, hr * 0.8, 0, 7); x.fill(); x.globalAlpha = 1;
-          // eyes
-          const e1 = pr([J.head[0] + 0.115, J.head[1] - 0.045, J.head[2] + 0.01]), e2 = pr([J.head[0] + 0.115, J.head[1] + 0.045, J.head[2] + 0.01]);
-          x.fillStyle = spec.eye || 'rgba(14,10,10,0.9)'; x.globalAlpha = Math.min(1, fv * 2.5);
-          x.fillRect(e1.x - 0.9, e1.y - 0.7, 1.8, 1.6); x.fillRect(e2.x - 0.9, e2.y - 0.7, 1.8, 1.6); x.globalAlpha = 1;
           x.restore();
         }
-      } else if (fv > 0.02) {
-        const e1 = pr([J.head[0] + 0.115, J.head[1] - 0.045, J.head[2] + 0.01]), e2 = pr([J.head[0] + 0.115, J.head[1] + 0.045, J.head[2] + 0.01]);
-        x.fillStyle = spec.eye || 'rgba(14,10,10,0.9)'; x.globalAlpha = Math.min(1, fv * 2.5); x.fillRect(e1.x - 0.9, e1.y - 0.7, 1.8, 1.6); x.fillRect(e2.x - 0.9, e2.y - 0.7, 1.8, 1.6); x.globalAlpha = 1;
+      }
+      if (fv>.02 && !(P.legs==='dead' && P.face && P.lf>=5)) {
+        const side=(ca-sa)*Math.SQRT1_2, attack=P.arms==='zatk' && P.af===2;
+        x.save(); x.beginPath(); x.arc(hp.x,hp.y,hr,0,7); x.clip();
+        x.translate(hp.x+side*3.65,hp.y+fv*1.9);
+        x.rotate((spec.style&1 ? -.13 : .13)+side*.09);
+        const width=.48+.59*fv;
+        x.scale(width,1);
+        x.fillStyle=rgb(skin,.94); x.beginPath(); x.ellipse(0,.1,4.7,4.4,0,0,7); x.fill();
+        if (spec.decay) {
+          x.fillStyle=spec.decay===2?'#592422':'#4b433a99';
+          x.fillRect(spec.style&1?-4:2,.25,2.4,2.3);
+        }
+        for (const sign of [-1,1]) {
+          if (sign*side>.8) continue;
+          x.fillStyle='#252222'; x.beginPath(); x.ellipse(sign*2,-.68,1.7,1.33,-sign*.24,0,7); x.fill();
+          if (P.legs!=='dead' && !(spec.decay===2 && sign===1)) {
+            x.fillStyle=spec.eye; x.fillRect(sign*2-.67,-1.15,1.34,1.08);
+          }
+        }
+        x.fillStyle='#463933'; x.fillRect(-.65,.12,1.3,1.1);
+        x.fillStyle='#371517'; x.fillRect(-2,1.7,4,attack?2.8:1.55);
+        if (attack || spec.decay===2) {
+          x.fillStyle='#d7c6a1'; x.fillRect(-1.6,1.7,1.2,.8); x.fillRect(.3,1.7,1.3,.8);
+        }
+        x.restore();
       }
       // Ear: a small skin patch ON the skull, not a nub sticking out of it. Clipping to the head
       // circle keeps the silhouette clean while turning - an ear outside the outline read as
@@ -1729,9 +1814,25 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
           x.beginPath(); x.moveTo(saddle[0][0], saddle[0][1]); x.lineTo(saddle[1][0], saddle[1][1]); x.stroke();
         }
       }
+      if (p.torn) {
+        const u=p.pa.x*.35+p.pb.x*.65, v=p.pa.y*.35+p.pb.y*.65;
+        x.fillStyle='#3b2220'; x.beginPath(); x.ellipse(u,v,p.w*.46,1.95,-.46,0,7); x.fill();
+        x.fillStyle=spec.decay===2 ? '#902f24' : rgb(skin,.77);
+        x.fillRect(u-1.6,v-.7,3.2,1.7);
+        x.fillStyle='#ccb49aaf'; x.fillRect(u-2.2,v+1.4,1,1.7);
+      }
       if (p.torso && spec.blood) { // gore on torso
         const r = U.mulberry32(spec.seed | 0);
         for (let i = 0; i < spec.blood; i++) { const t = r(), bx = p.pa.x + (p.pb.x - p.pa.x) * t + (r() - 0.5) * p.w * 0.7, by = p.pa.y + (p.pb.y - p.pa.y) * t + (r() - 0.5) * p.w * 0.3; x.fillStyle = 'rgba(' + (96 + r() * 40 | 0) + ',8,8,' + (0.5 + r() * 0.4) + ')'; x.beginPath(); x.ellipse(bx, by, 1 + r() * 3.2, 1 + r() * 2.2, r() * 3, 0, 7); x.fill(); }
+        if (spec.decay) {
+          // Short frayed slashes follow the projected garment, including during falls.
+          for (let j=0;j<=spec.decay;j++) {
+            const t=.28+j*.15, bx=p.pa.x+(p.pb.x-p.pa.x)*t, by=p.pa.y+(p.pb.y-p.pa.y)*t;
+            x.strokeStyle='#271919cc'; x.lineWidth=2;
+            x.beginPath(); x.moveTo(bx-3,by+1); x.lineTo(bx,by-.5); x.lineTo(bx+2.6,by-1.6); x.stroke();
+            x.fillStyle='#cfb796a0'; x.fillRect(bx-2,by+1,2,.8);
+          }
+        }
       }
     }
     if (!headDone) drawHead();
@@ -2012,6 +2113,12 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       if (spec.feetId && DSZ.ITEMS[spec.feetId]) spec.worn.push(spec.feetId);
       if (spec.headId === 'cap' || spec.headId === 'buckethat') spec.worn.push(spec.headId);
     }
+    spec.style=(seed&3) | (type==='crawler'?4:0);
+    // Independent of the uniform/loot RNG and stable across reloads.
+    spec.decay=(seed>>>2)%3;
+    spec.eye=spec.decay===0?'#d98865':'#ddd8a5';
+    const tint=[[1,.94,.96],[.87,.95,.9],[.82,.83,.88]][spec.decay];
+    spec.skin=spec.skin.map((n,i)=>n*tint[i]);
     return spec;
   };
   Fig.SKIN = SKIN;
