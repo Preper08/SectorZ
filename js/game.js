@@ -833,7 +833,7 @@
       else if (gun) {
         p.pose.arms = h.id === 'shotgun' ? 'aimPump' : 'aim';
         p.pose.af = DSZ.Fig.gunFrame(p, h, p.heldDef);
-      } else if (h && h.id === 'fireextinguisher') { p.pose.arms = 'extinguisher'; p.pose.af = 0; } else if (h && h.id === 'repairkit') { p.pose.arms = 'carry'; p.pose.af = 0; } else if (P.equip.light && p.lightOn && !mel) { p.pose.arms = 'light'; } else if (mel && p.aiming) { p.pose.arms = 'walk'; } else { p.pose.arms = h ? 'walk' : 'idleEmpty'; p.pose.af = 0; }
+      } else if (h && h.id === 'fireextinguisher') { p.pose.arms = 'extinguisher'; p.pose.af = 0; } else if (h && h.id === 'repairkit') { p.pose.arms = 'carry'; p.pose.af = 0; } else if (mel && p.aiming) { p.pose.arms = 'walk'; } else { p.pose.arms = h ? 'walk' : 'idleEmpty'; p.pose.af = 0; }
       p.pose.grip = h && (h.id === 'bat' || h.id === 'spear') ? 'two' : null;
       // The figure needs the weapon id and type to place each hand at the right grip point.
       p.pose.held = h ? h.id : null;
@@ -903,6 +903,7 @@
         else if (p.heldDef.type === 'food' || p.heldDef.type === 'drink' || p.heldDef.type === 'med') { if (In.mouse.clicked) { Game.useItem(S, h); if (!P.hot[P.sel]) P.sel = -1; p.cool = 0.5; } }
       }
     }
+    p.handLight = DSZ.Fig.lightPose(p,p.pose,p.heldDef);
     // ---- interaction
     S.focus = (p.dead || S.build.active) ? null : findFocus(S);
     if (S.search) {

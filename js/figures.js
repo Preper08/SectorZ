@@ -64,6 +64,21 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     return m;
   };
 
+  // The grip is already part of both pose caches. Keep the actual hotbar
+  // definition separate so showing an equipped light never changes attacks.
+  Fig.lightLeft = pose => pose.arms === 'swingR' || (pose.heldType === 'melee' && pose.arms !== 'swingL');
+  Fig.lightPose = function (p, pose, held, preview = false) {
+    if (pose.legs === 'vault' || pose.grip === 'two' || held?.type === 'gun' ||
+        held?.id === 'fireextinguisher' || held?.id === 'repairkit') return null;
+    const light = p.lightOn && p.lightDef || (held?.type === 'light' ? held : preview ? p.lightDef : null);
+    if (!light) return null;
+    pose.grip = light.id;
+    if (held?.type !== 'melee' && pose.arms !== 'swingL' && pose.arms !== 'swingR') {
+      pose.arms = 'light'; pose.af = 0;
+    }
+    return light;
+  };
+
   // Bounded animation keys share the existing arm-frame sprite cache.
   // 0 ready, 1–3 recoil, 4–12 reload, 13–16 pump/bolt cycle.
   Fig.gunFrame = function (p, item, def) {
@@ -242,7 +257,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       }
       hintL = [-.25, -.36, -.94]; hintR = [-.2, .48, -.82];
     }
-    else if (arms === 'light') { hR = [0.36, 0.2, pz + 0.37]; hL = [Math.sin(ph) * swing, -0.26, pz + 0.17]; hintR = [0, 0.6, -0.5]; }
+    else if (arms === 'light') { hL = [Math.sin(ph)*swing,-.26,pz+.09]; }
     // Fire extinguisher: right hand on the valve/lever, left hand cradling the lower cylinder.
     else if (arms === 'extinguisher') {
       hR = [0.3, 0.2, pz + 0.2]; hL = [0.24, 0.14, pz - 0.06];
@@ -298,6 +313,14 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       hintR = [0.6, 0.5, -0.3]; hintL = [-0.6, -0.5, -0.1];
     }
     else { hL = [0, -0.27, pz + 0.12]; hR = [0, 0.27, pz + 0.12]; }
+    if (player && legs !== 'vault' && (arms === 'light' || P.grip === 'flashlight' || P.grip === 'torch' || P.grip === 'lantern')) {
+      const side = Fig.lightLeft(P) ? -1 : 1;
+      const bob = moving ? .034*Math.sin(ph)*side : 0;
+      const hand = P.grip === 'lantern' ? [.32+bob,.36*side,pz+.12+bob] :
+        P.grip === 'torch' ? [.39,.35*side,pz+.26+bob] : [.47,.24*side,pz+.35+bob*.5];
+      if (side < 0) { hL = hand; hintL = [0,-.6,-.5]; }
+      else { hR = hand; hintR = [0,.6,-.5]; }
+    }
     let eL = ik(J.shL, hL, sh, fa, hintL), eR = ik(J.shR, hR, sh, fa, hintR);
     J.elL = eL.knee; J.handL = eL.end; J.elR = eR.knee; J.handR = eR.end;
 

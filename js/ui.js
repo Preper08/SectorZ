@@ -575,35 +575,47 @@
         : { arms: 'walk', af: 0, grip: (hdef.id === 'bat' || hdef.id === 'spear') ? 'two' : '', held: hdef.id, heldType: hdef.type, legs: 'idle', lf: 0, face: true })
       : charPose === 1 ? { arms: 'walk', af: 2, held: hdef && hdef.id, heldType: hdef && hdef.type, legs: 'walk', lf: 2, face: true }
       : { arms: 'idleEmpty', af: 0, legs: 'idle', lf: 0, face: true };
+    const light = armed && DSZ.Fig.lightPose(S.player,pose,hdef,true);
+    const leftLight = light && DSZ.Fig.lightLeft(pose);
     const sp = DSZ.Fig.get(DSZ.Fig.playerSpec(S.player.look), charAng, pose);
     let left = 0, top = 0, right = sp.c.width, bottom = sp.c.height;
-    if (hdef && (gun || hdef.type === 'melee')) {
-      for (const [px, py] of DSZ.Render.weaponBounds(hdef, charAng, pose, sp)) {
-        left = Math.min(left, px - 7); top = Math.min(top, py - 7);
-        right = Math.max(right, px + 7); bottom = Math.max(bottom, py + (gun ? 11 : 7));
+    for (const item of [hdef,light]) {
+      if (!item || (item !== light && !gun && item.type !== 'melee')) continue;
+      const bounds = DSZ.Render.weaponBounds(item, charAng, pose, sp);
+      for (const [i,[px,py]] of bounds.entries()) {
+        // The second light anchor is the lens, flame or lantern glass.
+        const pad = item === light && i === 1 ? (item.id === 'torch' ? 16 : item.id === 'lantern' ? 13 : 10) : 7;
+        left = Math.min(left, px-pad); top = Math.min(top, py-pad);
+        right = Math.max(right, px+pad); bottom = Math.max(bottom, py+(gun ? 11 : pad));
       }
     }
     const sc = Math.min((cv.width - 16) / (right - left), (cv.height - 16) / (bottom - top));
     const dx = Math.round((cv.width - (right + left) * sc) / 2), dy = Math.round((cv.height - (bottom + top) * sc) / 2);
     x.imageSmoothingEnabled = false;
-    const drawWeapon = () => {
-      if (!hdef || !DSZ.Render.drawHeldTo) return;
-      const fake = { ang: charAng, pose, muzzle: 0, lightOn: false };
+    const drawWeapon = (item, left = false) => {
+      if (!item || !DSZ.Render.drawHeldTo) return;
+      const fake = { ang: charAng, pose, muzzle: 0, lightOn: !!S.player.lightOn };
       x.save(); x.translate(dx, dy); x.scale(sc, sc);
-      const hx = sp.hand[0] + sp.ox, hy = sp.hand[1] + sp.oy;
+      const hand = left ? sp.hand2 : sp.hand;
+      const hx = hand[0] + sp.ox, hy = hand[1] + sp.oy;
       const hx2 = sp.hand2[0] + sp.ox, hy2 = sp.hand2[1] + sp.oy;
-      DSZ.Render.drawHeldTo(x, hdef, fake, hx, hy, S.player.look.skinCol || [214, 166, 128], hx2, hy2);
+      DSZ.Render.drawHeldTo(x, item, fake, hx, hy, S.player.look.skinCol || [214, 166, 128], hx2, hy2);
       x.restore();
     };
     // Match the gameplay depth order: when the holding hand is on the far side, the figure —
     // including the head — must cover the weapon instead of the grip drawing over the face.
     const depthBias = hdef && hdef.id === 'smg' ? (Math.cos(charAng) < -0.2 ? 0.07 : 0.012) : 0.012;
     const farHand = !!hdef && sp.handD < sp.bodyD + depthBias;
-    if (farHand) drawWeapon();
+    const main = hdef?.type === 'light' ? null : hdef;
+    const farLight = light && (leftLight ? sp.hand2D : sp.handD) < sp.bodyD+.012;
+    if (farHand) drawWeapon(main);
+    if (farLight) drawWeapon(light,leftLight);
     x.drawImage(sp.c, dx, dy, sp.c.width * sc, sp.c.height * sc);
-    if (!farHand) drawWeapon();
+    if (!farHand) drawWeapon(main);
+    if (light && !farLight) drawWeapon(light,leftLight);
     els['char-pose'].textContent = 'Pose: ' + CHAR_POSES[charPose];
-    els['char-pose'].title = held ? 'Held: ' + I[held.id].name : (armed ? 'Select a weapon in the hotbar' : '');
+    const names = [main,light].filter(Boolean).map(item=>item.name);
+    els['char-pose'].title = names.length ? 'Held: ' + names.join(' + ') : (armed ? 'Select a weapon in the hotbar' : '');
     const ap = S.player.appearance || {};
     paintSwatches(els['skin-sw'], SKIN_SW, ap.skin, 'skin');
     paintSwatches(els['hair-sw'], HAIR_SW, ap.hair, 'hair');

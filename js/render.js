@@ -1053,7 +1053,14 @@
     // Held item (hand anchor scaled with the sprite). When the holding hand is on the far side
     // of the body, draw the item first so the torso covers it as the player rotates; the near
     // hand keeps drawing on top. Without this, weapons passed straight through the figure.
-    const it = p.pose.legs === 'vault' && p.heldDef?.type === 'melee' ? null : p.heldDef;
+    const it = p.heldDef?.type === 'light' || (p.pose.legs === 'vault' && p.heldDef?.type === 'melee') ? null : p.heldDef;
+    const light = p.handLight;
+    const leftLight = light && DSZ.Fig.lightLeft(p.pose);
+    const farLight = light && (leftLight ? s.hand2D : s.handD) < s.bodyD+.012;
+    const drawLight = () => {
+      const hand = leftLight ? s.hand2 : s.hand;
+      drawHeld(light,p,i[0]+hand[0]*CH_SCALE,i[1]-lift+hand[1]*CH_SCALE,S,spec.skin);
+    };
     // A left-hand swing is anchored to the left hand for every held melee weapon, not only for
     // the two-handed bat/spear. One-handed weapons used to stay glued to the right hand while
     // the left arm swung, which read as two separate strikes.
@@ -1072,8 +1079,10 @@
       drawHeld(it, p, hx, hy, S, spec.skin, hx2, hy2);
     };
     if (farHand) drawHeldItem();
+    if (farLight) drawLight();
     ctx.save(); ctx.translate(i[0], i[1] - lift); ctx.scale(CH_SCALE, CH_SCALE); ctx.drawImage(s.c, -s.ox, -s.oy); ctx.restore();
     if (it && !farHand) drawHeldItem();
+    if (light && !farLight) drawLight();
     if (p.flash > 0) { ctx.globalAlpha = p.flash * 0.35; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(whiteSil(s), i[0] - s.ox, i[1] - lift - s.oy); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
     if (p.hurt > 0) { ctx.globalAlpha = Math.min(0.5, p.hurt); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#f00'; ctx.drawImage(whiteSil(s), i[0] - s.ox, i[1] - lift - s.oy); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
   }
@@ -1393,11 +1402,39 @@
       hl(V(TOT * 0.28, -1)[0], V(TOT * 0.28, -1)[1], V(TOT * 0.95, -1)[0], V(TOT * 0.95, -1)[1], 1);
     } },
     // light ----------------------------------------------------------------
-    flashlight: { len: 0.2, th: 3.2, draw: W => {
-      const { segT, P0, V, hl, TOT, col } = W;
-      segT(TOT * -0.18, TOT * 0.68, 0, 0, 3.2, col); // body
-      segT(TOT * 0.68, TOT * 1.0, 0, 0, 4.2, '#d8c040'); // head / lens
-      hl(V(TOT * -0.12, -0.8)[0], V(TOT * -0.12, -0.8)[1], V(TOT * 0.6, -0.8)[0], V(TOT * 0.6, -0.8)[1], 0.8);
+    flashlight: { len: .22, draw: ({segT,P0,TOT,lit,glow}) => {
+      segT(-4,TOT*.65,0,0,4,'#34393d');
+      segT(1,TOT*.59,0,0,3.8,'#daa135');
+      segT(TOT*.58,TOT*.92,0,0,6,'#454e56');
+      segT(TOT*.94,TOT,0,0,4.7,lit ? '#ffface' : '#9baab3');
+      if (lit) glow(P0(TOT),sprites.beam,19);
+    } },
+    torch: { len: .12, draw: ({V,segV,ctx,TOT,lit,glow}) => {
+      segV(-TOT*.32,TOT,7,-17,2.7,'#91603a');
+      segV(TOT*.74,TOT,-12,-18,5.4,'#473329');
+      for (let j=0;j<3;j++) segV(TOT*(.76+j*.1),TOT*(.77+j*.1),-13-j*2,-13-j*2,4.2,lit ? '#cf5720' : '#ad9170');
+      if (!lit) return;
+      const [x,y] = V(TOT,-18), sway = Math.sin(T*13)*2, h = 11+Math.sin(T*19)*2;
+      glow([x,y-3],sprites.fire,32);
+      ctx.fillStyle='#ff8526'; ctx.beginPath(); ctx.moveTo(x-3,y+1);
+      ctx.quadraticCurveTo(x-5,y-3,x+sway,y-h);
+      ctx.quadraticCurveTo(x+1,y-4,x+3,y-7);
+      ctx.quadraticCurveTo(x+6,y+2,x-3,y+1); ctx.fill();
+      ctx.fillStyle='#ffe898'; ctx.beginPath(); ctx.ellipse(x,y-1,2.1,4,sway*.12,0,7); ctx.fill();
+    } },
+    lantern: { len: .1, draw: ({V,ctx,lit,glow,p}) => {
+      const [x,y] = V(0,0);
+      ctx.save(); ctx.translate(x,y);
+      if (p.moving) ctx.rotate(Math.sin(T*(p.running ? 14 : 10))*(p.running ? .21 : .12));
+      ctx.strokeStyle='#262326'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.arc(0,5,4,Math.PI,2*Math.PI); ctx.stroke();
+      ctx.fillStyle='#30282a'; ctx.fillRect(-5,5,10,13);
+      ctx.fillStyle=lit ? '#ffd373' : '#84939a'; ctx.fillRect(-3.5,8,7,7);
+      ctx.fillStyle=lit ? '#fffade' : '#c4cccc'; ctx.fillRect(-1,9,2,5);
+      ctx.fillStyle='#be7833'; ctx.fillRect(-4,5,8,2); ctx.fillRect(-5,16,10,2);
+      ctx.fillStyle='#e7b76b'; ctx.fillRect(-4,16,8,1);
+      if (lit) glow([0,11],sprites.fire,26);
+      ctx.restore();
     } },
     // Fire extinguisher: an upright red cylinder hanging below the wrist. All offsets are
     // screen-vertical (V), so the canister stays upright at every heading instead of tipping
@@ -1520,6 +1557,11 @@
     // full screen-space length of the weapon (behind-hand part + held part) in px
     const TOT = melee ? Math.max(L * 23, Math.hypot(tipx - ox, tipy - oy) * 1.35)
       : Math.hypot(tipx - bx, tipy - by) / 0.82;
+    if (measure && it.type === 'light') {
+      if (it.id === 'lantern') return [V(0,0),V(0,11)];
+      if (it.id === 'torch') return [V(-TOT*.32,7),V(TOT,-21)];
+      return [P0(-4),P0(TOT)];
+    }
     if (measure === 'effects') return [P0(TOT * wf.muzzleT, 0), V(TOT * .16, -1)];
     if (measure) return [P0(-Math.max(5, TOT * (melee ? .27 : .46))), P0(TOT * 1.08)];
     const dark = '#1e1e22';
@@ -1596,9 +1638,13 @@
       return;
     }
     if (it.type === 'light') {
-      if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
-      else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); }
-      if (p.lightOn) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; ctx.drawImage(sprites.glow, tipx - 10, tipy - 10, 20, 20); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+      const glow = ([x,y],sprite,size) => {
+        ctx.save(); ctx.globalCompositeOperation='lighter';
+        ctx.globalAlpha = it.id === 'flashlight' ? .85*(1-(p.lightFlick || 0)) : .68+.1*Math.sin(T*14);
+        ctx.drawImage(sprite,x-size/2,y-size/2,size,size); ctx.restore();
+      };
+      wf.draw({V,segV,segT,P0,ctx,TOT,p,glow,lit:p.lightOn});
+      if (skin) seg(hx-1,hy-.5,hx+1,hy+.5,2.9,'rgb('+skin.join(',')+')');
       return;
     }
     if (it.id === 'fireextinguisher' || it.id === 'repairkit') {
@@ -1658,8 +1704,10 @@
              y: p.y + grip[1] * CH_SCALE + sa * ce * L * k + gwy,
              z: grip[2] * CH_SCALE + Math.sin(el) * L };
   };
-  R.weaponBounds = (it, ang, pose, s) => drawHeld(it, { ang, pose },
-    s.ox + s.hand[0], s.oy + s.hand[1], null, null, s.ox + s.hand2[0], s.oy + s.hand2[1], true);
+  R.weaponBounds = (it, ang, pose, s) => {
+    const hand = it.type === 'light' && DSZ.Fig.lightLeft(pose) ? s.hand2 : s.hand;
+    return drawHeld(it, {ang,pose},s.ox+hand[0],s.oy+hand[1],null,null,s.ox+s.hand2[0],s.oy+s.hand2[1],true);
+  };
   R.drawHeldTo = function (target, it, p, hx, hy, skin, hx2, hy2) {
     const old = ctx; ctx = target;
     try { drawHeld(it, p, hx, hy, null, skin, hx2, hy2); } finally { ctx = old; }
