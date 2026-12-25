@@ -142,6 +142,38 @@
         x.fillStyle = '#79756b'; x.fillRect(-w,i+2,w*2,1);
       }
       for (const i of [-18,15]) { x.fillStyle = '#191b1d'; x.fillRect(i,-2,3,5); }
+    } else if (kind === 'verge' || kind === 'soil') {
+      const soil=kind==='soil';
+      const g=x.createLinearGradient(0,0,0,23);
+      g.addColorStop(0,soil?'#735433b0':'#485026af'); g.addColorStop(1,'#48351a00');
+      x.fillStyle=g; x.fillRect(0,0,64,23);
+      for (let i=0;i<55;i++) {
+        const u=rand()*64,v=rand()**2*20;
+        x.fillStyle=['#796042aa','#38452699','#9a905b88','#586b37bb'][i%4];
+        x.fillRect(u,v,1+rand()*5,1+rand()*3);
+      }
+    } else if (kind === 'weeds') {
+      let a=8+rand()*17,b=7;
+      x.lineWidth=2; x.strokeStyle='#24261fba';
+      for (let i=0;i<7;i++) {
+        x.beginPath(); x.moveTo(a,b);
+        a+=rand()*11-2; b+=5+rand()*3; x.lineTo(a,b); x.stroke();
+        for (let j=0;j<4;j++) {
+          x.fillStyle=['#344423','#78874a','#929558','#536733'][j];
+          x.beginPath(); x.ellipse(a+rand()*6-3,b,1.7,3+rand()*4,rand()*3,0,7); x.fill();
+        }
+      }
+    } else if (kind === 'log') {
+      x.translate(32,32); x.rotate(variant*.76);
+      x.fillStyle='#18170f77'; x.fillRect(-28,-4,57,17);
+      x.fillStyle='#463321'; x.fillRect(-28,-8,55,16); x.fillRect(-8,-20,5,16);
+      for (let i=0;i<22;i++) {
+        x.fillStyle=['#926c48','#5b462f','#2f251c','#68703b'][i%4];
+        x.fillRect(rand()*35-26,rand()*14-8,5+rand()*14,2);
+      }
+      for (const [radius,color] of [[8,'#33241b'],[6,'#b68c5c'],[4,'#805c3b'],[2,'#bf9865']]) {
+        x.fillStyle=color; x.beginPath(); x.ellipse(26,0,radius*.57,radius,0,0,7); x.fill();
+      }
     } else if (kind === 'drain') {
       x.fillStyle = '#383633'; x.fillRect(11,2,42,21);
       x.fillStyle = '#8b8576'; x.fillRect(12,3,40,18);
@@ -173,6 +205,15 @@
   const edges = [[0,-1],[1,0],[0,1],[-1,0]];
   function surfaceDetail(x, g, tx, ty, a, b) {
     const variant = (b * 8) | 0;
+    const grass=g===G.GRASS || g===G.FOREST;
+    if (grass || g===G.DIRT || g===G.SIDEWALK || g===G.ASPHALT || g===G.PARKING) {
+      for (let i=0;i<4;i++) {
+        const next=W.groundAt(tx+edges[i][0],ty+edges[i][1]);
+        if (grass ? next!==G.DIRT : next!==G.GRASS && next!==G.FOREST) continue;
+        x.save(); x.translate(32,32); x.rotate(i*Math.PI/2);
+        x.drawImage(stamp(grass?'soil':'verge',variant),-32,-32); x.restore();
+      }
+    }
     if (g === G.SIDEWALK || g === G.ASPHALT) {
       const pavement = g === G.SIDEWALK;
       for (let i = 0; i < 4; i++) {
@@ -193,11 +234,13 @@
       }
     }
     let kind;
-    if (g === G.GRASS && a < .17) kind = 'meadow';
+    if (g===G.FOREST && a<.037 && !W.getObj(tx,ty)) kind='log';
+    else if (g === G.GRASS && a < .17) kind = 'meadow';
     else if ((g === G.FOREST || g === G.DIRT) && a < .28) kind = 'leaves';
     else if (g === G.ASPHALT && tx % 12 === 3 && ty % 12 === 5) kind = 'cover';
     else if (g === G.SIDEWALK || g === G.PARKING || g === G.ASPHALT || g === G.CONCRETE) {
-      if (a > .956) kind = 'paper';
+      if (a>.895 && a<.956 && (g!==G.ASPHALT || b<.23)) kind='weeds';
+      else if (a > .956) kind = 'paper';
       else if (a < .08) kind = 'leaves';
     }
     if (kind) x.drawImage(stamp(kind,variant),0,0);

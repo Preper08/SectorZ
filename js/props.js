@@ -1215,47 +1215,117 @@
   }
 
   // ---- canvas-drawn organics
+  // Overlapping leaf sprays leave a broken silhouette and gaps between branches.
+  function foliage(x,r,px,py,rx,ry,palette) {
+    for (let layer=0;layer<3;layer++) {
+      const count=[17,22,12][layer];
+      for (let i=0;i<count;i++) {
+        const a=r()*Math.PI*2, d=Math.sqrt(r())*.88;
+        const u=px+Math.cos(a)*rx*d-layer*rx*.06;
+        const v=py+Math.sin(a)*ry*d-layer*ry*.19;
+        const size=rx*(.19+r()*.19)*(1-layer*.19);
+        x.fillStyle=palette[layer];
+        x.beginPath(); x.ellipse(u,v,size,size*.74,r()-.5,0,Math.PI*2); x.fill();
+        for (let j=0;j<5;j++) {
+          const angle=r()*6.28, dx=Math.cos(angle)*size, dy=Math.sin(angle)*size*.75;
+          x.fillStyle=palette[dy<0 && r()<.62 ? layer+1 : layer];
+          x.beginPath(); x.ellipse(u+dx,v+dy,size*.48,size*.23,angle+.55,0,Math.PI*2); x.fill();
+        }
+      }
+    }
+  }
+  const broadleaf=[
+    ['#233923','#395528','#557738','#88a852'],
+    ['#283e2e','#42643a','#678648','#abc566'],
+    ['#463a20','#76562a','#a07332','#d3a14d'],
+    ['#203b33','#335542','#52785a','#89a96b']
+  ];
   function tree(o) {
-    const v = (o.v | 0) & 3, r = U.mulberry32((o.t * 101 + v * 977) | 0), pine = o.t === O.TREE_PINE, dead = o.t === O.TREE_DEAD;
+    const v = o.v & 3, r = U.mulberry32(o.t*101+v*977+(o.f&1)*373), pine = o.t === O.TREE_PINE, dead = o.t === O.TREE_DEAD;
     const W = 150, H = pine ? 230 : 200, [c, x] = U.canvas2d(W, H), cx = W / 2, by = H - 24;
     // trunk
-    const trunk = (w, h, col) => { const g = x.createLinearGradient(cx - w, 0, cx + w, 0); g.addColorStop(0, 'rgb(' + col[0] * 1.2 + ',' + col[1] * 1.2 + ',' + col[2] * 1.2 + ')'); g.addColorStop(1, 'rgb(' + col[0] * 0.5 + ',' + col[1] * 0.5 + ',' + col[2] * 0.5 + ')'); x.fillStyle = g; x.beginPath(); x.moveTo(cx - w, by); x.quadraticCurveTo(cx - w * 0.7, by - h * 0.5, cx - w * 0.5, by - h); x.lineTo(cx + w * 0.5, by - h); x.quadraticCurveTo(cx + w * 0.7, by - h * 0.5, cx + w, by); x.fill(); x.fillStyle = 'rgba(0,0,0,0.25)'; for (let i = 0; i < 12; i++) x.fillRect(cx - w + r() * w * 2, by - r() * h, 1, 6 + r() * 14); };
-    const leafBlob = (px, py, rad, base, n) => {
-      const g = x.createRadialGradient(px - rad * 0.3, py - rad * 0.4, rad * 0.1, px, py, rad);
-      g.addColorStop(0, 'rgb(' + (base[0] * 1.35 | 0) + ',' + (base[1] * 1.35 | 0) + ',' + (base[2] * 1.3 | 0) + ')'); g.addColorStop(0.7, 'rgb(' + base[0] + ',' + base[1] + ',' + base[2] + ')'); g.addColorStop(1, 'rgb(' + (base[0] * 0.5 | 0) + ',' + (base[1] * 0.55 | 0) + ',' + (base[2] * 0.5 | 0) + ')');
-      x.fillStyle = g; x.beginPath(); x.arc(px, py, rad, 0, 7); x.fill();
-      for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * rad * 0.92; x.fillStyle = r() < 0.5 ? 'rgba(10,22,8,0.35)' : 'rgba(170,200,90,0.22)'; x.beginPath(); x.arc(px + Math.cos(a) * d, py + Math.sin(a) * d * 0.9, 1.5 + r() * 3.2, 0, 7); x.fill(); }
+    const trunk = (w,h,col) => {
+      const g=x.createLinearGradient(cx-w,0,cx+w,0);
+      g.addColorStop(0,G3.shade(col,1.2)); g.addColorStop(1,G3.shade(col,.5));
+      x.fillStyle=g; x.beginPath(); x.moveTo(cx-w,by);
+      x.quadraticCurveTo(cx-w*.7,by-h*.5,cx-w*.5,by-h);
+      x.lineTo(cx+w*.5,by-h); x.quadraticCurveTo(cx+w*.7,by-h*.5,cx+w,by);
+      x.fill(); x.save(); x.clip(); x.fillStyle='#00000040';
+      for (let i=0;i<12;i++) x.fillRect(cx-w+r()*w*2,by-r()*h,1,6+r()*14);
+      x.restore();
     };
+    x.fillStyle='#191c1688'; x.beginPath(); x.ellipse(cx,by,17,5,0,0,7); x.fill();
+    for (let i=0;i<7;i++) {
+      x.fillStyle=i%2?'#4a3628':'#30281d'; x.beginPath();
+      x.moveTo(cx-4,by-14); x.lineTo(cx+4,by-3); x.lineTo(cx+r()*35-17,by+r()*7-3); x.fill();
+    }
     if (pine) {
-      trunk(5, 60, [78, 52, 34]);
-      const base = [[26, 58, 36], [30, 64, 40], [24, 52, 34], [34, 66, 38]][v];
-      for (let i = 0; i < 6; i++) {
-        const y = by - 34 - i * 24, wd = 56 - i * 8.5 + r() * 4;
-        const g = x.createLinearGradient(cx - wd, y, cx + wd, y); g.addColorStop(0, 'rgb(' + base[0] * 1.5 + ',' + base[1] * 1.5 + ',' + base[2] * 1.4 + ')'); g.addColorStop(0.55, 'rgb(' + base[0] + ',' + base[1] + ',' + base[2] + ')'); g.addColorStop(1, 'rgb(' + base[0] * 0.45 + ',' + base[1] * 0.5 + ',' + base[2] * 0.45 + ')');
-        x.fillStyle = g; x.beginPath(); x.moveTo(cx, y - 42);
-        for (let k = 0; k <= 8; k++) { const t = k / 8; x.lineTo(cx + wd * t + (r() - 0.5) * 4, y - 42 + 56 * t + Math.sin(t * 9) * 3); }
-        x.quadraticCurveTo(cx, y + 20, cx - wd, y + 14);
-        for (let k = 8; k >= 0; k--) { const t = k / 8; x.lineTo(cx - wd * t + (r() - 0.5) * 4, y - 42 + 56 * t + Math.sin(t * 9) * 3); }
-        x.fill();
-        for (let k = 0; k < 40; k++) { const t = r(), px = cx + (r() - 0.5) * wd * 1.7 * t, py = y - 42 + 56 * t * (0.8 + r() * 0.3); x.strokeStyle = r() < 0.5 ? 'rgba(8,20,10,0.5)' : 'rgba(120,160,80,0.28)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (r() - 0.5) * 10, py + 3 + r() * 5); x.stroke(); }
+      trunk(5,172,[85,61,40]);
+      const tones=v&1 ? ['#152e2b','#20453b','#356454','#5e8870'] : ['#142c20','#23452c','#396338','#63864b'];
+      for (let i=0;i<10;i++) {
+        const y=by-63-i*14, width=(54-i*4.8)*(v<2?1:.76);
+        for (let j=0;j<9;j++) {
+          const t=(j%2?1:-1)*(1-j*.105), dx=width*t*(.83+r()*.34);
+          const dy=(22+r()*13+j)*(1-i*.051);
+          const tone=t<0?2:1;
+          x.fillStyle=tones[0]; x.beginPath(); x.moveTo(cx,y-7);
+          x.lineTo(cx+dx, y+dy); x.lineTo(cx-dx*.21,y+dy*.85); x.fill();
+          for (let k=0;k<14;k++) {
+            const u=k/14, a=cx+dx*u, b=y+dy*u;
+            const len=(1-u*.74)*(9+r()*12);
+            x.fillStyle=tones[r()<.19?tone+1:tone];
+            x.beginPath(); x.moveTo(a,b-6);
+            x.lineTo(a+Math.sign(t)*len*.6,b+len);
+            x.lineTo(a-Math.sign(t)*len*.5,b+len*.5); x.fill();
+          }
+        }
       }
     } else if (dead) {
       trunk(5, 70, [62, 52, 44]);
-      const br = (px, py, a, l, w, d) => { const ex = px + Math.cos(a) * l, ey = py + Math.sin(a) * l; x.strokeStyle = 'rgb(58,48,40)'; x.lineWidth = w; x.lineCap = 'round'; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo((px + ex) / 2 + (r() - 0.5) * 10, (py + ey) / 2 + (r() - 0.5) * 10, ex, ey); x.stroke(); x.strokeStyle = 'rgba(160,140,120,0.25)'; x.lineWidth = w * 0.3; x.beginPath(); x.moveTo(px - 1, py); x.lineTo(ex - 1, ey); x.stroke(); if (d > 0) { br(ex, ey, a - 0.5 - r() * 0.4, l * 0.7, w * 0.65, d - 1); br(ex, ey, a + 0.5 + r() * 0.4, l * 0.7, w * 0.65, d - 1); } };
-      br(cx, by - 66, -Math.PI / 2 - 0.1, 50, 5, 3); br(cx, by - 50, -Math.PI / 2 - 0.9, 38, 4, 2); br(cx, by - 44, -Math.PI / 2 + 0.9, 36, 4, 2);
+      const branch=(px,py,a,len,w,depth)=>{
+        const ex=px+Math.cos(a)*len, ey=py+Math.sin(a)*len;
+        x.strokeStyle='#392e27'; x.lineWidth=w; x.lineCap='round';
+        x.beginPath(); x.moveTo(px,py);
+        x.quadraticCurveTo((px+ex)/2+r()*10-5,(py+ey)/2+r()*10-5,ex,ey); x.stroke();
+        x.strokeStyle='#bba28170'; x.lineWidth=w*.3;
+        x.beginPath(); x.moveTo(px-1,py); x.lineTo(ex-1,ey); x.stroke();
+        if (depth && (w>3 || r()>.17)) {
+          for (const side of [-1,1]) branch(ex,ey,a+side*(.29+r()*.65),len*(.48+r()*.2),w*.64,depth-1);
+        } else if (w>2) {
+          x.fillStyle='#c39762'; x.fillRect(ex-w/2,ey-2,w,3);
+        }
+      };
+      branch(cx,by-66,-1.75+r()*.36,v===2?24:39,5,v===2?0:3);
+      branch(cx,by-50,-2.7+r()*.52,31,4,v===1?0:2);
+      branch(cx,by-44,-.92+r()*.6,32,4,v===3?0:2);
     } else {
-      trunk(7, 62, [82, 62, 44]);
-      const base = [[52, 88, 40], [60, 96, 44], [74, 90, 38], [58, 82, 46]][v];
-      const pts = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + r(), d = 24 + r() * 8; pts.push([cx + Math.cos(a) * d, by - 108 + Math.sin(a) * d * 0.55, 26 + r() * 10]); }
-      pts.sort((a, b) => a[1] - b[1]); for (const p of pts) leafBlob(p[0], p[1], p[2], base, 20); leafBlob(cx, by - 112, 30, base, 22);
+      const birch=v===1, spread=birch?24:36;
+      trunk(birch?5:7,106,birch?[184,173,148]:[88,65,41]);
+      if (birch) for (let i=0;i<14;i++) {
+        x.fillStyle='#383830'; x.fillRect(cx-4+r()*4,by-5-i*5,2+r()*4,1+r()*2);
+      }
+      const crowns=[];
+      for (let i=0;i<7;i++) {
+        const u=cx+Math.cos(i*2.4)*spread*(.7+r()*.3), y=by-80-i*9+r()*9;
+        x.strokeStyle=birch?'#817a68':'#493726'; x.lineWidth=4+r()*2;
+        x.beginPath(); x.moveTo(cx,by-41-i*4); x.quadraticCurveTo(u,y+24,u,y); x.stroke();
+        crowns.push([u,y,birch?18:24,17]);
+      }
+      crowns.push([cx,by-115,26,22],[cx-4,by-138,22,16]);
+      for (const p of crowns) foliage(x,r,...p,broadleaf[v]);
     }
     return { c, ox: cx, oy: by };
   }
   function bush(o) {
-    const r = U.mulberry32(o.v * 31 + 5), [c, x] = U.canvas2d(60, 44);
-    for (let i = 0; i < 6; i++) { const px = 14 + r() * 32, py = 20 + r() * 12, rad = 9 + r() * 6; const g = x.createRadialGradient(px - 3, py - 4, 1, px, py, rad); g.addColorStop(0, 'rgb(86,130,60)'); g.addColorStop(0.7, 'rgb(44,82,38)'); g.addColorStop(1, 'rgb(22,44,22)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, rad, 0, 7); x.fill(); }
-    for (let i = 0; i < 40; i++) { x.fillStyle = r() < 0.5 ? 'rgba(10,24,8,0.4)' : 'rgba(180,210,100,0.2)'; x.beginPath(); x.arc(10 + r() * 40, 10 + r() * 26, 1 + r() * 2, 0, 7); x.fill(); }
-    return { c, ox: 30, oy: 34 };
+    const v=o.v&3, r=U.mulberry32(v*31+5+(o.f&1)*127), [c,x]=U.canvas2d(76,54);
+    x.fillStyle='#15231077'; x.beginPath(); x.ellipse(38,40,29,8,0,0,7); x.fill();
+    for (let i=-1;i<=1;i++) foliage(x,r,38+i*15,26+Math.abs(i)*6,14,10+r()*4,broadleaf[v]);
+    if (v&1) for (let j=0;j<9;j++) {
+      const u=18+r()*40,y=21+r()*13;
+      x.fillStyle=v===1?'#bd4937':'#d6c68c';
+      x.fillRect(u,y,3,3); x.fillRect(u+3,y-2,2,2);
+    }
+    return { c, ox: 38, oy: 41 };
   }
   function rock(o) {
     const r = U.mulberry32(o.v * 17 + 3), [c, x] = U.canvas2d(80, 60), pts = [];
@@ -1269,7 +1339,7 @@
   const lastProps = new WeakMap();
   Props.get = function (o) {
     const t = o.t, d = DSZ.OBJDEF[t];
-    const f = (d.fence || t === O.BARRIER || t === O.CONTAINER) ? (o.f & 1) : (o.f & 3), v = o.v & 3;
+    const f = (d.tree || d.bush || d.fence || t === O.BARRIER || t === O.CONTAINER) ? (o.f & 1) : (o.f & 3), v = o.v & 3;
     const sign = t === O.BARRIER ? DSZ.Aftermath?.signs.get(o) : null;
     const flags = (o.dead ? 1 : 0) | (o.pump ? 2 : 0) | (t === O.BGATE && o.open ? 4 : 0) | (sign ? sign==='HALT' ? 8 : 16 : 0);
     let last = lastProps.get(o);
