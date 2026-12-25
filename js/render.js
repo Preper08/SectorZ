@@ -119,7 +119,13 @@
     let a, f, str;
     if (h > 5.5 && h < 18.5) { a = Math.PI / 4 + (h - 12) * 0.19 + 0.2; const alt = (8 + 54 * Math.sin(Math.PI * tt)) * Math.PI / 180; f = Math.min(5, 1 / Math.tan(alt)); str = 0.14 + 0.3 * dl; }
     else { a = 2.7; f = 1.4; str = 0.12; }
-    const dx = Math.cos(a), dy = Math.sin(a);
+    // Diffuse sky light reduces the contrast of directional shadows.
+    const cloud = Math.max(S.weather.rain, S.weather.snow || 0);
+    const horizon = U.clamp(Math.min(h-5.5,18.5-h)/.85,0,1);
+    str = (.12 + (str-.12)*horizon) * (1-.68*cloud);
+    f = 1.4+(f-1.4)*horizon;
+    const dx = U.lerp(Math.cos(2.7), Math.cos(a), horizon);
+    const dy = U.lerp(Math.sin(2.7), Math.sin(a), horizon);
     return { dx, dy, sx: (dx - dy) * 32 / ZU * f, sy: (dx + dy) * 16 / ZU * f, str, dl };
   }
 
@@ -246,6 +252,39 @@
     if (kind) x.drawImage(stamp(kind,variant),0,0);
   }
   function chunkKey(cx, cy) { return cy * 1000 + cx; }
+  // Half-resolution overlays live and expire with their ground chunks. Generate
+  // only on wet days, and only allocate a canvas for chunks with paved tiles.
+  function wetSurface(ch,cx,cy) {
+    let x;
+    for (let ty=cy*CH;ty<(cy+1)*CH;ty++) for (let tx=cx*CH;tx<(cx+1)*CH;tx++) {
+      const g=W.groundAt(tx,ty);
+      if ((g!==G.ASPHALT && g!==G.PARKING && g!==G.SIDEWALK && g!==G.CONCRETE) ||
+          W.room[ty*C.W+tx]) continue;
+      if (!x) {
+        const [c,paint]=U.canvas2d(ch.c.width/2,ch.c.height/2);
+        ch.wet=c; x=paint; x.scale(.5,.5);
+      }
+      const u=(tx-ty)*32-ch.ox, v=(tx+ty+1)*16-ch.oy;
+      const seed=U.hash2(tx,ty,213);
+      x.fillStyle=g===G.SIDEWALK ? '#17253a40' : '#0b182c58';
+      x.beginPath(); x.moveTo(u,v-16); x.lineTo(u+32,v); x.lineTo(u,v+16); x.lineTo(u-32,v); x.fill();
+      if (seed>(g===G.SIDEWALK ? .07 : .15)) continue;
+      const r=U.mulberry32((seed*1e8)|0);
+      const w=8+r()*15, h=3+r()*5, a=u+(r()-.5)*(25-w), b=v+(r()-.5)*(11-h);
+      const sky=x.createLinearGradient(a,b-h,a,b+h);
+      sky.addColorStop(0,'#1c2b38b8'); sky.addColorStop(.52,'#7392a584'); sky.addColorStop(1,'#b3c9d680');
+      x.beginPath();
+      for (let i=0;i<20;i++) {
+        const t=i*Math.PI/10, d=.54+r()*.46;
+        x.lineTo(a+w*d*Math.cos(t),b+h*d*Math.sin(t));
+      }
+      x.closePath(); x.fillStyle=sky; x.fill();
+      x.lineWidth=1.4; x.strokeStyle='#17222e9c'; x.stroke();
+      x.fillStyle='#cedfee88';
+      for (let i=0;i<3;i++) x.fillRect(a-w*.55+r()*w*.65,b-2+i*2,w*(.18+r()*.42),1);
+    }
+    if (!x) ch.wet=null;
+  }
   function chunkRect(cx, cy) {
     const x0 = cx * CH, y0 = cy * CH, pad = 6;
     return { ox: (x0 - (y0 + CH)) * 32 - pad, oy: (x0 + y0) * 16 - pad, w: CH * 64 + pad * 2, h: CH * 32 + pad * 2 + 4 };
@@ -410,6 +449,8 @@
     tx0 = Math.max(0, Math.floor(tx0) - 2); ty0 = Math.max(0, Math.floor(ty0) - 2); tx1 = Math.min(C.W - 1, Math.ceil(tx1) + 2); ty1 = Math.min(C.H - 1, Math.ceil(ty1) + 2);
     R.view = { tx0, ty0, tx1, ty1 };
     // ---- ground chunks
+    const wet = Math.max(S.weather.wetRoad || 0,S.weather.rain*.48) *
+      (1-U.clamp((S.snowCover || 0)*1.5,0,1));
     DSZ.Aftermath.prepare();
     const scenery = DSZ.Aftermath.props;
     bakeBudget = 3; let drawn = 0, preload = null, nearest = Infinity;
@@ -440,6 +481,14 @@
       const ix1 = (ch.ox + rc.w) < svx1 ? (ch.ox + rc.w) : svx1, iy1 = (ch.oy + rc.h) < svy1 ? (ch.oy + rc.h) : svy1;
       if (ix1 <= ix0 || iy1 <= iy0) continue;
       ctx.drawImage(ch.c, ix0 - ch.ox, iy0 - ch.oy, ix1 - ix0, iy1 - iy0, ix0, iy0, ix1 - ix0, iy1 - iy0);
+      if (wet>.01) {
+        if (ch.wet===undefined) wetSurface(ch,cx,cy);
+        if (ch.wet) {
+          ctx.globalAlpha=wet;
+          ctx.drawImage(ch.wet,(ix0-ch.ox)/2,(iy0-ch.oy)/2,(ix1-ix0)/2,(iy1-iy0)/2,ix0,iy0,ix1-ix0,iy1-iy0);
+          ctx.globalAlpha=1;
+        }
+      }
       drawn++;
     }
     // Keep the entire visible set resident even on a large, zoomed-out display.
@@ -2016,6 +2065,15 @@
     // little brighter and bluer. Lightning still owns the brightest flash.
     const k = 1 - rain * 0.22 + snow * 0.08, fl = flash * 120;
     lctx.fillStyle = 'rgb(' + Math.min(255, amb[0] * k + fl + snow * 8 | 0) + ',' + Math.min(255, amb[1] * k + fl + snow * 11 | 0) + ',' + Math.min(255, amb[2] * k + fl * 1.1 + snow * 15 | 0) + ')'; lctx.fillRect(0, 0, LW, LH);
+    // Directional sunset colour on the existing light buffer, before indoor
+    // masking. Keep daylight() untouched: it also controls zombie behaviour.
+    const sunset = Math.max(0,1-Math.abs(S.hour-17.85)/1.65)*(1-Math.max(rain,snow));
+    if (sunset>.01) {
+      const sky=lctx.createLinearGradient(0,LH,LW,0);
+      sky.addColorStop(0,'#726895'); sky.addColorStop(.52,'#ed9162'); sky.addColorStop(1,'#ffde98');
+      lctx.globalAlpha=sunset*.26; lctx.fillStyle=sky;
+      lctx.fillRect(0,0,LW,LH); lctx.globalAlpha=1;
+    }
     // interior ambient: buildings are darker inside than the street
     const ls = DSZ.settings.lightRes;
     const indoor = [Math.min(amb[0], 70 + amb[0] * 0.18), Math.min(amb[1], 66 + amb[1] * 0.18), Math.min(amb[2], 76 + amb[2] * 0.2)];
@@ -2194,8 +2252,33 @@
   }
 
   // ---------------------------------------------------------------- post
+  let dawnMist;
+  function drawMist(S) {
+    const w=S.weather, strength=Math.max(0,1-Math.abs(S.hour-6.55)/1.85) *
+      (1-Math.max(w.rain,w.snow || 0)) * (.19+.1*(w.wetRoad || 0));
+    if (strength<.005) return;
+    if (!dawnMist) {
+      const [c,x]=U.canvas2d(512,256), r=U.mulberry32(673);
+      for (let i=0;i<56;i++) {
+        x.save(); x.translate(r()*512,r()*256); x.scale(3.2,1);
+        const g=x.createRadialGradient(0,0,0,0,0,20+r()*32);
+        g.addColorStop(0,'#ced8de99'); g.addColorStop(1,'#d7e3eb00');
+        x.fillStyle=g; x.fillRect(-52,-52,104,104); x.restore();
+      }
+      // Keep the central play area clear, with denser banks at the edges.
+      x.globalCompositeOperation='destination-out'; x.scale(2,1);
+      const gap=x.createRadialGradient(128,128,12,128,128,96);
+      gap.addColorStop(0,'#000e'); gap.addColorStop(1,'#0000');
+      x.fillStyle=gap; x.fillRect(0,0,256,256); dawnMist=c;
+    }
+    ctx.globalAlpha=strength;
+    ctx.drawImage(dawnMist,32+22*Math.sin(T*.075+camIx*.001),16+10*Math.sin(T*.055+camIy*.001),
+      448,224,0,0,R.VW,R.VH);
+    ctx.globalAlpha=1;
+  }
   function drawPost(S, dl, insideB) {
     const VW = R.VW, VH = R.VH, p = S.player;
+    if (!insideB) drawMist(S);
     // rain: no streaks indoors, and skip streaks falling over an opaque roof
     if (S.weather.rain > 0.05 && !insideB) {
       ctx.strokeStyle = 'rgba(170,190,220,' + (0.16 + S.weather.rain * 0.18) + ')'; ctx.lineWidth = 1; ctx.beginPath();
@@ -2207,7 +2290,7 @@
         const rt = roofTileAt((px - VW / 2) * izx + camIx, (py - VH / 2) * izy + camIy);
         const b = W.inb(rt[0], rt[1]) && W.blds[W.room[rt[1] * C.W + rt[0]]];
         if (b && b.roofA > 0.5) continue; // covered by a visible roof
-        ctx.moveTo(px, py); ctx.lineTo(px - 5, py + 14);
+        ctx.moveTo(px, py); ctx.lineTo(px + 5, py + 14);
       }
       ctx.stroke();
     }

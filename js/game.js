@@ -22,7 +22,7 @@
       // Saves made before mode selection used nightly waves.
       worldMode: saved ? (saved.worldMode || 'horde') : DSZ.settings.worldMode,
       seed, time: 0, hour: C.START_HOUR, day: 1, difficulty: difficulty, cam: { x: 0, y: 0, zoom: 1, tz: 1, shake: 0 }, player: null, zombies: [], cars: [], drops: [], particles: [], decals: [], tracks: [], snowCover: 0, bullets: [], glowLights: [], noiseEvents: [],
-      weather: { rain: 0, target: 0, snow: 0, targetSnow: 0, temp: 12, anom: -6 + Math.random() * 10, front: 'clear', phase: 'hold', dur: 90, pt: 90, peak: 0, flash: 0, thunder: 0, lt: 30 }, stats: { kills: 0, distance: 0, looted: 0, built: 0 }, muzzle: 0, focus: null, build: { active: false, def: null, tile: null, ok: false, rot: 0, tab: 'Walls', itemId: null },
+      weather: { rain: 0, wetRoad: 0, target: 0, snow: 0, targetSnow: 0, temp: 12, anom: -6 + Math.random() * 10, front: 'clear', phase: 'hold', dur: 90, pt: 90, peak: 0, flash: 0, thunder: 0, lt: 30 }, stats: { kills: 0, distance: 0, looted: 0, built: 0 }, muzzle: 0, focus: null, build: { active: false, def: null, tile: null, ok: false, rot: 0, tab: 'Walls', itemId: null },
       carInput: { thr: 0, str: 0, hand: false }, toasts: [], state: 'play', search: null, prying: null, sleeping: null, spawnT: 20, saveT: 60, cinema: 0, paused: false, mouse: { wx: 0, wy: 0 },
       horde: { night: 0, active: false, announced: false, surgeT: 0, spawned: 0, left: 0, nights: 0 },
       // First-night objectives: 0 find a radio, 1 close two doors, 2 survive until dawn.
@@ -1320,9 +1320,10 @@
   // Snow settles everywhere outdoors. Building floors are skipped by the renderer, so the
   // cover can be a single global number instead of per-tile bookkeeping. Rain melts it quickly;
   // a clear, warm day melts it steadily, while a freezing night keeps it on the ground.
-  function updateSnowCover(S, dt) {
+  function updateGroundWeather(S, dt) {
     const w = S.weather;
-    let cover = S.snowCover || 0;
+    const previousCover = S.snowCover || 0;
+    let cover = previousCover;
     if (w.snow > 0.06) cover += dt * 0.022 * w.snow;
     else if (w.rain > 0.1) cover -= dt * 0.012 * w.rain;
     else {
@@ -1330,6 +1331,11 @@
       cover -= dt * melt * (0.5 + 0.5 * DSZ.Render.daylight(S.hour));
     }
     S.snowCover = U.clamp(cover, 0, 1);
+    // Surface sheen is cosmetic. Rain and thaw wet the road; sunshine dries it.
+    const thaw = Math.max(0, previousCover - S.snowCover);
+    const drying = .003 + .009 * DSZ.Render.daylight(S.hour);
+    w.wetRoad = U.clamp((w.wetRoad || 0) + thaw*.6 +
+      dt * (w.rain > .05 ? w.rain*.055 : -drying), 0, 1);
   }
   // Footprints are only worth leaving when there is snow on the ground. Each step drops one
   // boot mark, alternating left/right, and the marks fade faster while it is still snowing.
@@ -1371,7 +1377,7 @@
     if (w.thunder > 0) { w.thunder -= dt; if (w.thunder <= 0) { A.play('explosion', S.player.x, S.player.y, 0.5, 400); } }
     if (w.snow > 0.15 && !(w.snowWas > 0.15)) Game.toast(S, 'Snow begins to fall.');
     w.snowWas = w.snow;
-    updateSnowCover(S, dt); updateTracks(S, dt);
+    updateGroundWeather(S, dt); updateTracks(S, dt);
     const night = 1 - DSZ.Render.daylight(S.hour); A.setAmbient(night, w.rain, w.snow);
     A.setListener(S.player.x, S.player.y);
     updateHorde(S, dt, night);
@@ -1413,7 +1419,7 @@
     updateWeather(S, dt * 60, true);
     S.weather.rain += (S.weather.target - S.weather.rain) * Math.min(1, dt * 2);
     S.weather.snow += (S.weather.targetSnow - S.weather.snow) * Math.min(1, dt * 2);
-    updateSnowCover(S, dt * 60); updateTracks(S, dt * 60);
+    updateGroundWeather(S, dt * 60); updateTracks(S, dt * 60);
     for (const z of S.zombies) if (!z.dead && z.state === 'chase' && Math.hypot(z.x - p.x, z.y - p.y) < 14) { S.sleeping = null; Game.toast(S, 'Something woke you up!', 'bad'); return; }
     if (p.energy >= 100 || s.t > 8) { S.sleeping = null; Game.toast(S, 'You wake up refreshed.'); }
   }
@@ -1528,7 +1534,7 @@
         phase: S.objectives.phase, buildBase: S.objectives.buildBase, built: S.objectives.built, repaired: S.objectives.repaired },
       v: 1, seed: S.seed, hour: S.hour, day: S.day, difficulty: S.difficulty || 'normal', stats: S.stats,
       bathroom: DSZ.Gen.hasBathroom ? 1 : 0,
-      weather: { rain: S.weather.rain, target: S.weather.target, snow: S.weather.snow || 0, targetSnow: S.weather.targetSnow || 0, front: S.weather.front, phase: S.weather.phase, dur: S.weather.dur, pt: S.weather.pt, peak: S.weather.peak, anom: S.weather.anom || 0 }, snowCover: S.snowCover || 0,
+      weather: { rain: S.weather.rain, wetRoad: S.weather.wetRoad || 0, target: S.weather.target, snow: S.weather.snow || 0, targetSnow: S.weather.targetSnow || 0, front: S.weather.front, phase: S.weather.phase, dur: S.weather.dur, pt: S.weather.pt, peak: S.weather.peak, anom: S.weather.anom || 0 }, snowCover: S.snowCover || 0,
       player: { x: p.x, y: p.y, hp: p.hp, food: p.food, water: p.water, stamina: p.stamina, energy: p.energy, infection: p.infection, bleed: p.bleed, broken: p.broken, inv: p.inv, lightOn: p.lightOn, appearance: p.appearance, wet: p.wet || 0 },
       dog: S.dog ? { x: S.dog.x, y: S.dog.y, ang: S.dog.ang, name: S.dog.name, bond: S.dog.bond, unfed: S.dog.unfed, stay: !!S.dog.stay } : null,
       mods, base, removed: W.removed, drops: S.drops, cars: S.cars.map(c => ({ x: c.x, y: c.y, ang: c.ang, state: c.state, hp: c.hp, fuel: c.fuel, drivable: c.drivable, dead: c.dead, grid: c.grid, kind: c.kind, color: c.color, lightsOn: c.lightsOn, sirenOn: c.sirenOn }))
@@ -1569,6 +1575,7 @@
     const p = S.player; S.hour = d.hour; S.day = d.day; Object.assign(S.stats, d.stats);
     const sw = d.weather || {};
     S.weather.rain = sw.rain || 0; S.weather.target = sw.target || 0;
+    S.weather.wetRoad = sw.wetRoad ?? S.weather.rain;
     S.weather.snow = sw.snow || 0; S.weather.targetSnow = sw.targetSnow || 0;
     S.weather.anom = typeof sw.anom === 'number' ? sw.anom : 0;
     if (sw.front) {
