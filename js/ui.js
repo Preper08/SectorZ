@@ -327,7 +327,7 @@
     if (d.type === 'gun') { add('Magazine', it.mag + ' / ' + d.mag); add('Ammo', I[d.ammo].name); add('Range', d.range); }
     if (it.dur !== undefined && d.dur) add('Condition', Math.max(0, Math.round(it.dur / d.dur * 100)) + '%');
     if (d.food) add('Food', '+' + d.food); if (d.water) add('Water', (d.water > 0 ? '+' : '') + d.water); if (d.heal) add('Health', '+' + d.heal);
-    const wearable = S && d.type === 'clothes' && d.slot;
+    const wearable = S && (d.type === 'clothes' || d.type === 'bag') && d.slot;
     const equipped = wearable && S.player.inv.equip[d.slot];
     const compare = wearable && equipped !== it;
     const old = compare && equipped ? I[equipped.id] : {};
@@ -363,7 +363,10 @@
       const look = DSZ.Game.equipmentLook(p, { ...p.inv.equip, [slot]: it });
       const spec = DSZ.Fig.playerSpec(look);
       x.imageSmoothingEnabled = false;
-      for (const [cx, angle] of [[45, Math.PI / 8], [124, Math.PI * 9 / 8]]) {
+      // Show the back panel and side profile when trying on a bag.
+      const views = slot === 'bag' ? [[45, Math.PI * 5 / 4], [124, Math.PI * 7 / 8]]
+        : [[45, Math.PI / 8], [124, Math.PI * 9 / 8]];
+      for (const [cx, angle] of views) {
         const sp = DSZ.Fig.get(spec, angle, { arms: 'idleEmpty', legs: 'idle', face: true });
         const k = Math.min(78 / sp.c.width, 120 / sp.c.height);
         x.drawImage(sp.c, Math.round(cx - sp.c.width * k / 2), Math.round((120 - sp.c.height * k) / 2), sp.c.width * k, sp.c.height * k);

@@ -35,11 +35,16 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     return { knee: add(add(a, mul(dn, x)), mul(p, hh)), end: t };
   }
 
-  function pose(P) {
+  function pose(P, player) {
     const J = {};
     const arms = P.arms || 'walk', legs = P.legs || 'idle', af = P.af || 0, lf = P.lf || 0;
     const run = legs === 'run';
-    const ph = (lf / 8) * Math.PI * 2;
+    const gait = player && (legs === 'walk' || run);
+    const ph = (lf / (gait ? 16 : 8)) * Math.PI * 2;
+    const travel = (P.travel || 0) * Math.PI / 4;
+    const forward = Math.cos(travel), lateral = Math.sin(travel);
+    const stride = Math.sin(ph), pass = Math.cos(ph);
+    const breath = player && legs === 'idle' && arms === 'idleEmpty' ? .016 * Math.sin(ph) : 0;
     let pz = 0.93, lean = 0.03, A = 0, lift = 0.12;
     if (legs === 'walk') { A = 0.24; } else if (legs === 'run') { A = 0.4; lift = 0.2; lean = 0.2; } else if (legs === 'zwalk') { A = 0.17; lean = 0.13; lift = 0.07; } else if (legs === 'zrun') { A = 0.38; lean = 0.3; lift = 0.18; }
     const moving = legs !== 'idle' && legs !== 'crawl' && legs !== 'dead';
@@ -63,7 +68,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     }
     const crouch = (P.crouch && legs !== 'dead' && legs !== 'crawl') ? 1 : 0;
     if (crouch) { pz -= 0.33; lean += 0.36; }
-    if (moving) pz -= Math.abs(Math.sin(ph)) * 0.025 * (run ? 2 : 1);
+    if (gait) {
+      // Lower the hips at double support; straighten over the planted leg.
+      A = crouch ? .19 : run ? .39 : .265;
+      lift = crouch ? .065 : run ? .25 : .115;
+      pz -= .012 + stride * stride * (crouch ? .015 : run ? .077 : .033);
+      lean = crouch ? .44 : run ? .12 + .15 * forward : .055 + .035 * forward;
+    } else if (moving) pz -= Math.abs(Math.sin(ph)) * .025;
     if (arms === 'zatk') lean += 0.1 + 0.12 * Math.sin(af / 4 * Math.PI);
     if (arms === 'swing') lean += 0.04;
     const pel = [0, 0, pz];
@@ -72,7 +83,27 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     J.shL = [lean * 0.45, -0.2, pz + 0.46]; J.shR = [lean * 0.45, 0.2, pz + 0.46];
     J.hipL = [0, -0.1, pz]; J.hipR = [0, 0.1, pz];
     let fL = [0, -0.1, 0], fR = [0, 0.1, 0];
-    if (moving) {
+    if (gait) {
+      const reach = stride * A;
+      const sway = -pass * (crouch ? .018 : .032);
+      const twist = stride * forward * (run ? .058 : .035);
+      const bank = lateral * (run ? .075 : .035);
+      pel[1] = sway;
+      J.hipL[0] = -twist; J.hipR[0] = twist;
+      J.hipL[1] += sway; J.hipR[1] += sway;
+      neck[1] = sway * .55 + bank; head[1] = bank + sway * .3;
+      head[2] += stride * stride * (run ? .026 : .012);
+      for (const [sh, side] of [[J.shL,-1],[J.shR,1]]) {
+        sh[0] -= side * twist;
+        sh[1] += neck[1];
+        sh[2] += side * pass * .014;
+      }
+      // Side steps alternate a wide stance and a narrow one without crossing shins.
+      const width = .115 + Math.abs(lateral) * .045;
+      const sideStep = stride * lateral * (crouch ? .075 : .113);
+      fL = [-reach * forward, -width - sideStep, Math.max(0, -pass) * lift];
+      fR = [ reach * forward,  width + sideStep, Math.max(0, pass) * lift];
+    } else if (moving) {
       const sL = Math.sin(ph + Math.PI) * A, sR = Math.sin(ph) * A;
       fL = [sL, -0.1, Math.max(0, Math.cos(ph + Math.PI)) * lift * (legs === 'zwalk' && (P.limp ? 0.3 : 1))]; fR = [sR, 0.1, Math.max(0, Math.cos(ph)) * lift];
       if (P.limp && legs === 'zwalk') fL[0] *= 0.4;
@@ -90,14 +121,35 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       fR = [0.30 + 0.30 * arc, 0.12, base + 0.10 * arc];
     }
     // crouch: feet move slightly forward and keep their ground contact, so the knees bend
-    if (crouch) { fL = [fL[0] * 0.5 + 0.08, fL[1] - 0.02, Math.max(fL[2], 0.02)]; fR = [fR[0] * 0.5 + 0.08, fR[1] + 0.02, Math.max(fR[2], 0.02)]; }
+    if (crouch) {
+      const scale = gait ? 1 : .5;
+      fL = [fL[0] * scale + .08, fL[1] - .02, Math.max(fL[2], .02)];
+      fR = [fR[0] * scale + .08, fR[1] + .02, Math.max(fR[2], .02)];
+    }
+    if (player && legs === 'idle') {
+      neck[2] += breath; head[2] += breath * .8;
+      J.shL[2] += breath; J.shR[2] += breath;
+      fL[0] += .035; fR[0] -= .035;
+    }
     let kL = ik(J.hipL, fL, 0.47, 0.47, [1, 0, 0.1]), kR = ik(J.hipR, fR, 0.47, 0.47, [1, 0, 0.1]);
     J.kneeL = kL.knee; J.footL = kL.end; J.kneeR = kR.knee; J.footR = kR.end;
     // arms
     const sh = 0.29, fa = 0.28;
     let hL, hR, hintL = [-0.4, -0.7, -0.3], hintR = [-0.4, 0.7, -0.3];
     const swing = moving ? A * 0.9 : 0;
-    if (arms === 'walk') { hL = [Math.sin(ph) * swing, -0.26, pz + 0.04 + 0.12]; hR = [Math.sin(ph + Math.PI) * swing, 0.26, pz + 0.04 + 0.12]; hL[2] += 0.05; hR[2] += 0.05; }
+    if (player && (arms === 'idleEmpty' || (arms === 'walk' && !P.held))) {
+      // Opposite arm leads the advancing leg. Bend elbows more for a sprint.
+      const pump = gait ? Math.sin(ph - .16) * (run ? .31 : crouch ? .12 : .205) * (.45 + .55 * Math.abs(forward)) : 0;
+      const hand = side => {
+        const swingX = -side * pump;
+        const x = (run ? .28 : crouch ? .27 : .075) + swingX;
+        const z = (run ? .055 : crouch ? .09 : -.072) + Math.max(0, swingX) * (run ? .85 : .38) + Math.abs(swingX) * .12;
+        return [x, side * (run ? .21 : .235) + neck[1], pz + z + breath * .45];
+      };
+      hL = hand(-1); hR = hand(1);
+      hintL = [-.62, -.17, -.85]; hintR = [-.62, .17, -.85];
+    }
+    else if (arms === 'walk') { hL = [Math.sin(ph) * swing, -0.26, pz + 0.04 + 0.12]; hR = [Math.sin(ph + Math.PI) * swing, 0.26, pz + 0.04 + 0.12]; hL[2] += 0.05; hR[2] += 0.05; }
     else if (arms === 'idleEmpty') { // bare hands: left arm hangs beside the body, right rests on the hip
       hL = [Math.sin(ph) * swing * 0.5, -0.19, pz - 0.11 + Math.abs(Math.sin(ph)) * 0.02];
       hR = [0.08, 0.26, pz + 0.18];
@@ -287,8 +339,16 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
   // torso: pelvis-to-neck capsule + shoulder line + shorts hip piece, plus the clothing
   // details selected from CLOTHING_FIGS by bodyId (default: plain undershirt, no extras)
   function drawTorso(J, spec, cap, skin, pants, shirt, pr, quad) {
-    cap(J.pel, J.neck, 0.155, shirt, { torso: true });
-    cap(J.shL, J.shR, 0.075, shirt);
+    if (spec.id[0] === 'P') {
+      // Join sleeves with a single chest contour instead of a bar across the collar.
+      const shoulder = lerp3(J.pel, J.neck, .77);
+      const span = Math.abs(pr(J.shR).x - pr(J.shL).x);
+      // Keep depth at mid-spine so a pack on the back stays behind the chest.
+      cap(J.pel, shoulder, .161, shirt, { torso: true, chestWidth: .164 * SC + span * .14, d: (pr(J.pel).d + pr(J.neck).d) / 2 });
+    } else {
+      cap(J.pel, J.neck, .155, shirt, { torso: true });
+      cap(J.shL, J.shR, .075, shirt);
+    }
     cap(J.pel, [J.pel[0], J.pel[1], J.pel[2] - 0.05], 0.15, pants);
     const cf = CLOTHING_FIGS[spec.bodyId];
     // A fourth argument tells a garment that a vest is worn over it: front details must not be
@@ -1340,18 +1400,88 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     }
   };
 
+  // Rounded shoulders and a narrower waist/wrist/ankle. The contour follows the
+  // projected bone, so the same shading works when a knee or elbow bends.
+  function drawSegment(x, p, rgb) {
+    const a = p.pa, b = p.pb, dx = b.x - a.x, dy = b.y - a.y;
+    const length = Math.hypot(dx, dy), r = p.w / 2;
+    const nx = length ? -dy / length : 1, ny = length ? dx / length : 0;
+    const chest = p.torso || p.hem;
+    const ra = r * (chest ? .96 : 1), rb = p.chestWidth || r * (chest ? 1.13 : .79);
+    const theta = Math.atan2(dy, dx);
+    x.beginPath();
+    x.arc(a.x, a.y, ra, theta + Math.PI / 2, theta + Math.PI * 1.5);
+    x.arc(b.x, b.y, rb, theta - Math.PI / 2, theta + Math.PI / 2);
+    x.closePath();
+    const light = nx + ny * .5 > 0 ? -r : r;
+    const g = x.createLinearGradient(a.x + nx * light, a.y + ny * light, a.x - nx * light, a.y - ny * light);
+    g.addColorStop(0, rgb(p.col, .9)); g.addColorStop(.24, rgb(p.col, 1.17));
+    g.addColorStop(.6, rgb(p.col, .97)); g.addColorStop(1, rgb(p.col, .56));
+    x.lineWidth = 1.45; x.strokeStyle = 'rgba(12,9,10,.64)'; x.stroke();
+    x.fillStyle = g; x.fill();
+  }
+
+  function survivorHead(x, spec, hp, r, rgb, facing, side) {
+    const skin = spec.skin, hair = spec.hair;
+    x.save(); x.translate(hp.x, hp.y); x.scale(r, r);
+    const dot = (cx, cy, w, h, color) => {
+      x.fillStyle = color; x.beginPath(); x.ellipse(cx, cy, w, h, 0, 0, Math.PI * 2); x.fill();
+    };
+    // Skull narrows below the cheekbones; the chin follows the direction of view.
+    x.beginPath(); x.moveTo(-.97, -.06);
+    x.bezierCurveTo(-1.04, -1.42, 1.04, -1.42, .97, -.06);
+    x.quadraticCurveTo(.96, .65, .48 + side * .24, .99);
+    x.quadraticCurveTo(side * .32, 1.17, -.48 + side * .24, .99);
+    x.quadraticCurveTo(-.96, .65, -.97, -.06); x.closePath();
+    const g = x.createRadialGradient(-.28, -.24, .05, 0, .08, 1.16);
+    g.addColorStop(0, rgb(skin, 1.24)); g.addColorStop(.72, rgb(skin, .93)); g.addColorStop(1, rgb(skin, .56));
+    x.strokeStyle = '#211918'; x.lineWidth = .21; x.stroke(); x.fillStyle = g; x.fill(); x.clip();
+    if (!spec.bald) {
+      const edge = facing < 0 ? .18 - facing * 1.55 : -.21 + facing * .35;
+      x.fillStyle = rgb(hair, .78); x.beginPath();
+      x.moveTo(-1.1, -1.2); x.lineTo(1.1, -1.2);
+      x.lineTo(1.1, edge + .53 - side * .94);
+      x.lineTo(.64 + side * .54, edge - .19);
+      x.lineTo(side * .71, edge + .01);
+      x.lineTo(-.65 + side * .54, edge - .14);
+      x.lineTo(-1.1, edge + .53 + side * .94); x.closePath(); x.fill();
+      dot(-.16, -.68, .68, .3, rgb(hair, 1.16));
+      for (let i = -2; i <= 1; i++) dot(i * .28, -.52 + .1 * i, .16, .08, rgb(hair, 1.47));
+    }
+    if (facing > -.16) {
+      const center = side * .77;
+      for (const sign of [-1, 1]) {
+        if (sign * side > .84) continue;
+        const ex = center + sign * .36 * Math.max(.5, facing * 1.16);
+        const ey = .26 - side * sign * .12;
+        dot(ex, ey - .13, .206, .073, rgb(spec.bald ? skin : hair, .59));
+        dot(ex, ey + .04, .117, .112, '#241c1a');
+      }
+      dot(center + side * .08, .51, .11, .13, rgb(skin, .73));
+      dot(center, .46, .084, .083, rgb(skin, 1.25));
+      dot(center, .76, .2, .056, rgb(skin, .53));
+    }
+    if (Math.abs(side) > .3) {
+      const ear = -.84 * Math.sign(side) + side * .65;
+      dot(ear, .3, .18, .24, rgb(skin, .88));
+      dot(ear, .32, .073, .12, rgb(skin, .62));
+    }
+    x.restore();
+  }
+
   const poseCache = new Map();
-  function cachedPose(P) {
-        const key = (P.arms || 'walk') + '|' + (P.af || 0) + '|' + (P.legs || 'idle') + '|' + (P.lf || 0) + '|' + !!P.limp + '|' + !!P.face + '|' + (P.hx || 0) + '|' + !!P.crouch + '|' + (P.grip || '') + '|' + (P.held || '') + '|' + (P.heldType || '');
+  function cachedPose(P, player) {
+    const key = (player ? 'P' + (P.travel || 0) : 'Z') + '|' + (P.arms || 'walk') + '|' + (P.af || 0) + '|' + (P.legs || 'idle') + '|' + (P.lf || 0) + '|' + !!P.limp + '|' + !!P.face + '|' + (P.hx || 0) + '|' + !!P.crouch + '|' + (P.grip || '') + '|' + (P.held || '') + '|' + (P.heldType || '');
     let J = poseCache.get(key);
     if (!J) {
-      J = pose(P); poseCache.set(key, J);
+      J = pose(P, player); poseCache.set(key, J);
       if (poseCache.size > 256) poseCache.delete(poseCache.keys().next().value);
     }
     return J;
   }
   function render(spec, ang, P) {
-    const J = cachedPose(P);
+    const player = spec.id[0] === 'P';
+    const J = cachedPose(P, player);
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const pr = p => { const wx = p[0] * ca - p[1] * sa, wy = p[0] * sa + p[1] * ca; return { x: (wx - wy) * 32, y: (wx + wy) * 16 - p[2] * ZU, d: wx * VX + wy * VY + p[2] * VZ }; };
     const parts = [];
@@ -1373,7 +1503,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const prio = p => PART_PRIO[p.kind] === undefined ? PART_PRIO.body : PART_PRIO[p.kind];
     parts.sort((a, b) => Math.abs(a.d - b.d) > DEPTH_EPS ? a.d - b.d : prio(a) - prio(b));
     // head drawn in depth order too
-    const hp = pr(J.head), hr = 0.125 * SC;
+    const hp = pr(J.head), hr = (player ? .133 : .125) * SC;
     // bounds
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const p of parts) {
@@ -1389,8 +1519,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const ox = pad - x0, oy = pad - y0;
     x.translate(ox, oy); x.lineCap = 'round'; x.lineJoin = 'round';
     const rgb = (col, k) => 'rgb(' + Math.min(255, col[0] * k | 0) + ',' + Math.min(255, col[1] * k | 0) + ',' + Math.min(255, col[2] * k | 0) + ')';
-    const drawHead = () => {
-      const fwdW = [ca, sa], fv = (fwdW[0] * VX + fwdW[1] * VY); // >0 → face toward camera
+    function drawZombieHead(fv) {
       x.fillStyle = 'rgba(0,0,0,0.5)'; x.beginPath(); x.arc(hp.x, hp.y, hr + 1, 0, 7); x.fill();
       const g = x.createRadialGradient(hp.x - hr * 0.35, hp.y - hr * 0.4, hr * 0.1, hp.x, hp.y, hr);
       g.addColorStop(0, rgb(skin, 1.25)); g.addColorStop(1, rgb(skin, 0.72)); x.fillStyle = g; x.beginPath(); x.arc(hp.x, hp.y, hr, 0, 7); x.fill();
@@ -1448,6 +1577,11 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       x.fillStyle = rgb(skin, 0.88); x.beginPath(); x.ellipse(ear.x, ear.y + 0.3, 1.2, 1.7, 0, 0, 7); x.fill();
       x.fillStyle = 'rgba(60,30,25,0.3)'; x.beginPath(); x.ellipse(ear.x, ear.y + 0.45, 0.5, 0.8, 0, 0, 7); x.fill();
       x.restore();
+    }
+    const drawHead = () => {
+      const fv = ca * VX + sa * VY;
+      if (player) survivorHead(x, spec, hp, hr, rgb, fv, (ca - sa) * Math.SQRT1_2);
+      else drawZombieHead(fv);
       if (spec.hat) { // headwear from HEADWEAR_FIGS: cap dome + brim, helmet dome + rim
         const ht = pr([J.head[0] + 0.01, J.head[1], J.head[2] + 0.06]);
         const hw = HEADWEAR_FIGS[spec.headId];
@@ -1464,7 +1598,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 0.8; x.beginPath();
       if (spec.hat) x.arc(hp.x, hp.y, hr, 0.08, Math.PI - 0.08);
       else x.arc(hp.x, hp.y, hr, 0, 7);
-      if (spec.headId !== 'santahat' || fv < -.05) x.stroke();
+      if (!player && (spec.headId !== 'santahat' || fv < -.05)) x.stroke();
     };
     let headDone = false; const hd = pr(J.head).d;
     for (const p of parts) {
@@ -1478,7 +1612,11 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         continue;
       }
       // The outsole is a thin strip, not another full capsule over the upper and laces.
-      if (!p.sole || spec.id[0] !== 'P') {
+      if (player && p.w >= 4 && !p.sole && !p.lace && (p.torso || p.hem || Math.hypot(p.pa.x - p.pb.x, p.pa.y - p.pb.y) > 8)) {
+        drawSegment(x, p, rgb);
+        continue;
+      }
+      if (!p.sole || !player) {
       x.lineWidth = p.w + 1.6; x.strokeStyle = 'rgba(0,0,0,0.55)'; x.beginPath(); x.moveTo(p.pa.x, p.pa.y); x.lineTo(p.pb.x, p.pb.y); x.stroke();
       x.lineWidth = p.w; x.strokeStyle = rgb(col, 0.82); x.beginPath(); x.moveTo(p.pa.x, p.pa.y); x.lineTo(p.pb.x, p.pb.y); x.stroke();
       x.lineWidth = p.w * 0.62; x.strokeStyle = rgb(col, 1.08); x.beginPath(); x.moveTo(p.pa.x - p.w * 0.1, p.pa.y - p.w * 0.12); x.lineTo(p.pb.x - p.w * 0.1, p.pb.y - p.w * 0.12); x.stroke();
@@ -1545,9 +1683,11 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // quantised to eight steps: that is enough for a 0.45 s move to read as smooth at this size,
     // and it keeps the sprite cache from growing by one entry per frame.
     const vq = legs === 'vault' ? Math.round(U.clamp((P.af || 0) / 8, 0, 1) * 8) : -1;
+    const travel = P.travel || 0;
     let last = lastSprites.get(spec);
+    if (last && last.travel !== travel) last = null;
     if (last && last.id === spec.id && last.n === n && last.ai === ai && last.arms === arms && last.af === af && last.legs === legs && last.lf === lf && last.limp === limp && last.face === face && last.hx === hx && last.crouch === crouch && last.vq === vq && last.grip === grip && last.held === held && last.heldType === heldType) return last.sprite;
-    const key = spec.id + '|' + ai + '|' + (P.arms || 'walk') + (P.af | 0) + '|' + (P.legs || 'idle') + (P.lf | 0) + (P.limp ? 'l' : '') + (P.face ? 'f' : '') + (P.hx ? 'h' : '') + (P.crouch ? 'c' : '') + (vq >= 0 ? 'v' + vq : '') + (grip ? 'g' + grip : '') + (held ? 'w' + held : '') + (heldType ? 't' + heldType : '');
+    const key = spec.id + '|' + ai + '|' + (travel ? 'dir' + travel : '') + arms + af + '|' + legs + lf + (limp ? 'l' : '') + (face ? 'f' : '') + (hx ? 'h' : '') + (crouch ? 'c' : '') + (vq >= 0 ? 'v' + vq : '') + (grip ? 'g' + grip : '') + (held ? 'w' + held : '') + (heldType ? 't' + heldType : '');
     const entry = cache.get(key);
     let s;
     if (entry) { cache.delete(key); cache.set(key, entry); s = entry.sprite; }
@@ -1563,7 +1703,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       }
     }
     if (!last) { last = {}; lastSprites.set(spec, last); }
-    Object.assign(last, { id: spec.id, n, ai, arms, af, legs, lf, limp, face, hx, crouch, vq, grip, held, heldType, sprite: s });
+    Object.assign(last, { id: spec.id, n, ai, arms, af, legs, lf, limp, face, hx, crouch, vq, grip, held, heldType, travel, sprite: s });
     return s;
   };
   Fig.cacheSize = () => cache.size;

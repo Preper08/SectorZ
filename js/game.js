@@ -675,6 +675,7 @@
     if (p.infection > 60) spd *= 0.85; else if (p.infection > 30) spd *= 0.92; else if (p.infection > 0) spd *= 0.97;
     const wt = Inv.weight(P); if (wt > 40) spd *= Math.max(0.6, 1 - (wt - 40) / 120);
     p.vx += (mx * spd - p.vx) * Math.min(1, dt * 14); p.vy += (my * spd - p.vy) * Math.min(1, dt * 14);
+    const startX = p.x, startY = p.y;
     const sp = Math.hypot(p.vx, p.vy); p.moving = sp > 0.3;
     if (sp > 0.01) {
       const ignoring = p.vaultT > 0;
@@ -775,7 +776,17 @@
         E.noise(S, p.x, p.y, nz * (1 - .4 * snowQuiet));
       }
     }
-    p.ph += sp * dt * 5.3;
+    // Animate the displacement after collisions, independently of stamina and sound.
+    const dxStep = p.x - startX, dyStep = p.y - startY;
+    const distance = Math.min(sp * dt, Math.hypot(dxStep, dyStep));
+    const stepping = p.moving && distance > dt * .12;
+    p.pose.travel = 0;
+    if (stepping && !(p.vaultT > 0)) {
+      const direction = Math.atan2(dyStep, dxStep) - p.ang;
+      p.pose.travel = Math.round(direction * 4 / Math.PI) & 7;
+      const cycle = p.running ? 2.25 : p.crouch ? 1.18 : p.sneak ? 1.28 : 1.55;
+      p.ph = (p.ph + distance * 16 / cycle) % 16;
+    }
     // ---- pose
     const gun = p.heldDef && p.heldDef.type === 'gun', mel = p.heldDef && p.heldDef.type === 'melee';
     // The vault owns the pose while it runs: eight steps across 0.45 s, and the body goes over
@@ -791,7 +802,9 @@
       p.pose.af = Math.max(0, Math.min(8, Math.round(t * 8)));
       p.pose.lf = 0; p.pose.crouch = false;
     } else {
-      p.pose.legs = p.moving ? (p.running ? 'run' : 'walk') : 'idle'; p.pose.lf = Math.floor(p.ph) & 7; p.pose.crouch = p.crouch;
+      p.pose.legs = stepping ? (p.running ? 'run' : 'walk') : 'idle';
+      p.pose.lf = stepping ? Math.floor(p.ph) : Math.floor(S.time * 2.4) & 7;
+      p.pose.crouch = p.crouch;
       if (p.atkT > 0) { p.pose.arms = p.atkHand === 'right' ? 'swingR' : 'swingL'; p.pose.af = Math.min(4, Math.floor((1 - p.atkT / p.atkTotal) * 5)); }
       else if (gun) { p.pose.arms = h && h.id === 'shotgun' ? 'aimPump' : 'aim'; p.pose.af = 0; } else if (h && h.id === 'fireextinguisher') { p.pose.arms = 'extinguisher'; p.pose.af = 0; } else if (h && h.id === 'repairkit') { p.pose.arms = 'carry'; p.pose.af = 0; } else if (P.equip.light && p.lightOn && !mel) { p.pose.arms = 'light'; } else if (mel && p.aiming) { p.pose.arms = 'walk'; } else { p.pose.arms = h ? 'walk' : 'idleEmpty'; p.pose.af = 0; }
       // A baseball bat is swung with both hands. Mark the pose so the figure puts the off hand
