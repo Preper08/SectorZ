@@ -271,202 +271,91 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .setrow select { background: #1a1d22; color: var(--text); border: 1px solid var(--line-hi); padding: 5px; font: inherit; }
 .setnote { grid-column: 1 / -1; font-size: 12px; color: var(--dim); margin: -6px 0 4px; line-height: 1.4; }
 .ctl { display: grid; grid-template-columns: 150px 1fr; gap: 3px 12px; font-size: 15px; } .ctl b { color: var(--accent); text-align: right; font-weight: 700; }
-.title { background: radial-gradient(ellipse at 30% 60%, rgba(0,0,0,0.1), rgba(0,0,0,0.72)); align-items: stretch; justify-content: flex-start; z-index: 40; }
-/* ---- Christmas update: title-screen decorations only, no gameplay effect ---- */
-.xmas-badge { align-self: flex-start; position: relative;
-  display: inline-flex; align-items: center; gap: 14px;
-  font-size: 19px; letter-spacing: 0.26em; font-weight: 800; line-height: 1.15;
-  color: #fff2c2; text-transform: uppercase; padding: 4px 0; margin-bottom: -8px;
-  background: none; border: 0; border-radius: 0;
-  text-shadow: 0 0 13px rgba(246,215,119,0.8), 0 2px 0 rgba(0,0,0,0.75);
-  animation: xmasBadgeGlow 2.8s ease-in-out infinite alternate; }
-.xmas-badge-star { color: #ffdf7a; font-size: 21px; line-height: 1;
-  text-shadow: 0 0 12px #ffdf7a, 0 0 24px rgba(255,190,60,0.55);
-  animation: xmasStar 1.9s ease-in-out infinite alternate; }
-.xmas-badge-star:last-child { animation-delay: -0.95s; }
-.xmas-glow { position: absolute; inset: 0; pointer-events: none; z-index: -1;
-  background: radial-gradient(ellipse at 85% 15%, rgba(190, 52, 44, 0.22), transparent 45%),
-              radial-gradient(ellipse at 20% 85%, rgba(46, 120, 76, 0.20), transparent 50%); }
-.xmas-snow, .xmas-slow { position: absolute; inset: 0; pointer-events: none; z-index: -1; opacity: 0.75;
-  background-image: radial-gradient(circle, rgba(255,255,255,0.85) 1px, transparent 1.6px),
-                    radial-gradient(circle, rgba(255,255,255,0.6) 1px, transparent 1.5px),
-                    radial-gradient(circle, rgba(255,255,255,0.7) 1px, transparent 1.4px);
-  background-size: 170px 170px, 230px 230px, 310px 310px;
-  background-position: 20px 0, 90px 40px, 160px 110px;
-  animation: xmasSnow 26s linear infinite; }
-.xmas-slow { opacity: 0.4; transform: scale(1.4); animation-duration: 44s; animation-direction: reverse; }
-.xmas-dense { position: absolute; inset: 0; pointer-events: none; z-index: -1; opacity: 0.55;
-  background-image: radial-gradient(circle, rgba(255,255,255,0.7) 1px, transparent 1.5px);
-  background-size: 90px 90px, 130px 130px; background-position: 30px 0, 70px 50px;
-  animation: xmasSnow 19s linear infinite; }
-@keyframes xmasSnow { to { background-position: 20px 170px, 90px 270px, 160px 420px; } }
-/* A single bright meteor that streaks across the title sky every so often. */
+/* Christmas decorations frame the live title camera. */
+.title { background: transparent; overflow: hidden; z-index: 40; justify-content: flex-start; }
+.tree-scene, #garland { position: absolute; pointer-events: none; z-index: -1; }
+#winter, #garland { image-rendering: pixelated; }
+#winter { display: block; width: 100%; }
+.tree-scene { width: min(32vw, 42vh); bottom: 4vh; right: 3vw; filter: drop-shadow(0 5px 7px #0009); }
+/* Center the halo on the star's pixel (100, 32) in the 156 × 222 canvas. */
+.tree-scene::after { content: ""; position: absolute; left: 64.42%; top: 14.64%; width: 60%; aspect-ratio: 1;
+  translate: -50% -50%; background: radial-gradient(circle, #ffffed 0%, #fff8acb3 8%, #ffbd3980 20%, #ff941e33 43%, transparent 70%);
+  mix-blend-mode: screen; animation: starGlow 2s ease-in-out infinite alternate; }
+@keyframes starGlow { from { opacity: .68; scale: .86; } to { opacity: 1; scale: 1.12; } }
+#garland { width: 100%; height: min(7vh, 5vw); top: 0; }
+.title::before { content: ""; position: absolute; inset: 0; z-index: -2;
+  background: linear-gradient(90deg, #030915dc, #040d2099 30%, transparent 56%),
+    linear-gradient(0deg, #030916cf, transparent 17%); }
+.snow, .snow::after { position: absolute; inset: -180px -60px 0 0; pointer-events: none; z-index: -1;
+  background: radial-gradient(circle at 30px 21px, #fff9 1px, transparent 1.6px),
+    radial-gradient(circle at 90px 107px, #def8 1.3px, transparent 2px),
+    radial-gradient(circle at 150px 48px, #fff8 1px, transparent 1.5px);
+  background-size: 173px 180px; animation: snowfall 12s linear infinite; }
+.snow::after { content: ""; background-size: 227px 180px; opacity: .7; animation-duration: 7s; }
+@keyframes snowfall { to { transform: translateY(180px); } }
 .xmas-shooting { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
-.xmas-shooting i { position: absolute; top: -10%; left: -30%; width: 130px; height: 2px;
+.xmas-shooting i { position: absolute; top: 10%; left: 44%; width: min(16vw, 170px); height: 2px;
   background: linear-gradient(90deg, transparent, rgba(255,250,220,0.9) 70%, #fff);
-  transform: rotate(18deg); border-radius: 2px;
+  transform-origin: right center; border-radius: 2px;
   box-shadow: 0 0 6px #fff6c8, 0 0 18px rgba(255,220,130,0.8);
-  opacity: 0; animation: xmasShooting 16s linear infinite; }
+  opacity: 0; animation: xmasShooting 8s linear infinite; }
 .xmas-shooting i::after { content: ""; position: absolute; right: -3px; top: -3px; width: 9px; height: 9px;
   border-radius: 50%; background: #fffdf0; box-shadow: 0 0 10px #fff, 0 0 24px rgba(255,220,130,0.9); }
 /* A smaller companion meteor, lower and a beat behind on the same path. */
-.xmas-shooting i:nth-child(2) { top: -4%; left: -30%; width: 86px; height: 1px;
-  transform: rotate(18deg); box-shadow: 0 0 5px #fff6c8, 0 0 12px rgba(255,220,130,0.6);
-  animation-delay: 0.55s; opacity: 0; }
+.xmas-shooting i:nth-child(2) { top: 17%; left: 41%; width: min(11vw, 112px); height: 1px;
+  box-shadow: 0 0 5px #fff6c8, 0 0 12px rgba(255,220,130,0.6);
+  animation-delay: 0.48s; }
 .xmas-shooting i:nth-child(2)::after { width: 6px; height: 6px; right: -2px; top: -2.5px;
   box-shadow: 0 0 7px #fff, 0 0 16px rgba(255,220,130,0.75); }
 @keyframes xmasShooting {
-  0%, 45% { opacity: 0; transform: translate(0, 0) rotate(18deg); }
-  48% { opacity: 1; transform: translate(0, 0) rotate(18deg); }
-  80% { opacity: 1; transform: translate(135vw, 62vh) rotate(18deg); }
-  84%, 100% { opacity: 0; transform: translate(135vw, 62vh) rotate(18deg); }
+  0% { opacity: 0; transform: rotate(26deg); }
+  3%, 14% { opacity: 1; }
+  19%, 100% { opacity: 0; transform: translate(39vw, 19vw) rotate(26deg); }
 }
-.xmas-garland { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: center;
-  gap: 2.1vw; padding-top: 4px; pointer-events: none; z-index: 1;
-  border-top: 2px solid rgba(40, 84, 52, 0.5); }
-.xmas-garland i { width: 7px; height: 10px; border-radius: 0 0 5px 5px; display: block;
-  box-shadow: 0 0 8px currentColor; animation: xmasBlink 1.6s ease-in-out infinite alternate; }
-.xmas-garland i:nth-child(3n) { color: #d95147; background: #d95147; animation-delay: -0.3s; }
-.xmas-garland i:nth-child(3n+1) { color: #57b978; background: #57b978; animation-delay: -0.7s; }
-.xmas-garland i:nth-child(3n+2) { color: #e8c15a; background: #e8c15a; animation-delay: -1.1s; }
-@keyframes xmasBlink { from { opacity: 0.3; box-shadow: 0 0 3px currentColor; }
-  to { opacity: 1; box-shadow: 0 0 11px currentColor; } }
-.xmas-tree { position: absolute; right: 5vw; bottom: 8vh; width: 260px; height: 360px;
-  pointer-events: none; opacity: 0.85; z-index: 0; }
-.xmas-tree .tiers { position: absolute; inset: 14px 0 24px;
-  background: linear-gradient(to bottom, transparent 0 12%, #14361f 12% 40%, transparent 40% 44%, #173d24 44% 68%, transparent 68% 71%, #1a4729 71% 100%);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%); filter: drop-shadow(0 6px 10px rgba(0,0,0,0.7)); }
-.xmas-tree .trunk { position: absolute; left: 50%; bottom: 0; width: 18px; height: 36px;
-  margin-left: -9px; background: #3a2418; }
-.xmas-tree .star { position: absolute; top: -26px; left: 50%; margin-left: -19px; color: #fff6cc;
-  font-size: 40px; line-height: 1;
-  text-shadow: 0 0 6px #fffef0, 0 0 14px #fff0b0, 0 0 28px #f6d777, 0 0 46px rgba(246,215,119,0.9), 0 0 70px rgba(255,200,90,0.55);
-  animation: xmasStarBright 2.2s ease-in-out infinite alternate; z-index: 2; }
-.xmas-tree .star::before { content: ""; position: absolute; left: 50%; top: 50%; width: 150px; height: 150px;
-  margin: -75px 0 0 -75px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,246,200,0.5) 0%, rgba(255,215,119,0.18) 38%, transparent 70%);
-  pointer-events: none; z-index: -2; animation: xmasStarBright 2.2s ease-in-out infinite alternate; }
-.xmas-tree .star::after { content: ""; position: absolute; left: 50%; top: 50%; width: 96px; height: 96px;
-  margin: -48px 0 0 -48px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,255,240,0.7) 0%, rgba(255,230,150,0.4) 32%, transparent 70%);
-  pointer-events: none; z-index: -1; animation: xmasStarBright 2.2s ease-in-out infinite alternate; }
-@keyframes xmasStarBright { from { opacity: 0.72; filter: brightness(1); transform: scale(0.94); }
-  to { opacity: 1; filter: brightness(1.4); transform: scale(1.08); } }
-/* Three tinsel strands in gold, silver and warm white. */
-.xmas-tree .tiers::before { content: ''; position: absolute; inset: 0;
-  background: repeating-linear-gradient(158deg, transparent 0 23px, rgba(232,193,90,0.34) 23px 24px),
-              repeating-linear-gradient(22deg, transparent 0 29px, rgba(200,220,235,0.26) 29px 30px),
-              repeating-linear-gradient(90deg, transparent 0 47px, rgba(255,240,200,0.16) 47px 48px);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%); opacity: 1; }
-/* Dense baubles plus glowing fairy lights with a soft halo. */
-.xmas-tree .tiers::after { content: ''; position: absolute; inset: 0;
-  background-image: radial-gradient(circle, #d95147 3.5px, transparent 4px),
-                    radial-gradient(circle, #e8c15a 3.5px, transparent 4px),
-                    radial-gradient(circle, #79c7e8 3.5px, transparent 4px),
-                    radial-gradient(circle, #c77fd0 3px, transparent 3.5px),
-                    radial-gradient(circle, #f2f2e8 2.5px, transparent 3px),
-                    radial-gradient(circle, #ffd070 2px, transparent 3px),
-                    radial-gradient(circle, #ff9a6a 2px, transparent 3px),
-                    radial-gradient(circle, rgba(255,224,150,0.55) 0 5px, transparent 6px),
-                    radial-gradient(circle, rgba(150,220,255,0.45) 0 5px, transparent 6px),
-                    radial-gradient(circle, rgba(255,160,120,0.40) 0 5px, transparent 6px);
-  background-position: 20px 30px, 90px 70px, 50px 130px, 140px 175px, 80px 230px,
-                       150px 60px, 30px 200px, 110px 120px, 60px 260px, 170px 230px;
-  background-size: 62px 58px, 68px 64px, 72px 70px, 76px 74px, 82px 80px,
-                   88px 86px, 94px 92px, 96px 94px, 100px 98px, 104px 102px;
-  opacity: 1; }
-.xmas-tree .gifts { position: absolute; left: 50%; bottom: 22px; width: 160px; height: 52px; margin-left: -80px; }
-.xmas-tree .gifts i { position: absolute; bottom: 0; width: 44px; height: 36px; background: #8e2f2a; border: 2px solid rgba(0,0,0,0.4); }
-.xmas-tree .gifts i::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 8px; margin-left: -4px; background: #e8c15a; }
-.xmas-tree .gifts i:nth-child(2) { left: 46px; bottom: 34px; background: #245b38; width: 36px; height: 34px; }
-.xmas-tree .gifts i:nth-child(3) { left: 96px; background: #2e4e8a; width: 38px; height: 30px; }
-/* Stockings hang together above the tree; candy canes and bells alternate across the middle. */
-.xmas-stockings { position: absolute; inset: 0; top: 12px; pointer-events: none; z-index: 1; }
-.xmas-stockings i { position: absolute; left: 27%; width: 16px; height: 28px; background: #a8322c;
-  border-radius: 0 0 7px 7px; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.25); }
-.xmas-stockings i { left: 27%; }
-.xmas-stockings i:nth-child(2) { left: 57%; } .xmas-stockings i:nth-child(3) { left: 86%; }
-.xmas-stockings i:nth-child(n+4) { display: none; }
-.xmas-stockings i::before { content: ''; position: absolute; top: -4px; left: -3px; right: -3px; height: 8px; background: #e8e6dc; border-radius: 4px; }
-/* Bells hanging from the garland: gold, red and green festive finishes. */
-.xmas-bells { position: absolute; inset: 0; top: 10px; pointer-events: none; z-index: 1; }
-.xmas-bells i { left: 17%; }
-.xmas-bells i:nth-child(2) { left: 47%; } .xmas-bells i:nth-child(3) { left: 77%; }
-.xmas-bells i:nth-child(n+4) { display: none; }
-.xmas-bells i { position: absolute; display: block; width: 22px; height: 20px;
-  background: radial-gradient(circle at 35% 30%, #fff3bc 0%, #e6bb54 35%, #a9781f 75%, #6e4a12 100%);
-  border-radius: 50% 50% 42% 42% / 55% 55% 70% 70%;
-  box-shadow: inset -3px -2px 5px rgba(80,50,10,0.45), 0 0 12px rgba(240,200,90,0.45);
-  transform-origin: 50% -10px; animation: xmasSwing 3.2s ease-in-out infinite alternate; }
-.xmas-bells i::before { content: ""; position: absolute; top: -14px; left: 50%; width: 2px; height: 14px;
-  margin-left: -1px; background: #d8b45a; }
-.xmas-bells i::after { content: ""; position: absolute; bottom: -4px; left: 50%; width: 6px; height: 6px;
-  margin-left: -3px; border-radius: 50%; background: #f6d777; box-shadow: 0 0 8px #f6d777; }
-.xmas-bells i:nth-child(2) { animation-delay: -1.4s; width: 18px; height: 17px; }
-.xmas-bells i:nth-child(3) { animation-delay: -0.6s; }
-.xmas-bells i:nth-child(2) { background: radial-gradient(circle at 35% 30%, #ff9b8f 0%, #d95147 35%, #8f2a24 75%, #561612 100%);
-  box-shadow: inset -3px -2px 5px rgba(50,10,8,0.45), 0 0 12px rgba(217,81,71,0.45); }
-.xmas-bells i:nth-child(2)::before { background: #d95147; }
-.xmas-bells i:nth-child(2)::after { background: #ff9b8f; box-shadow: 0 0 8px #ff9b8f; }
-.xmas-bells i:nth-child(3) { background: radial-gradient(circle at 35% 30%, #9ee0b0 0%, #57b978 35%, #2f6b45 75%, #173a24 100%);
-  box-shadow: inset -3px -2px 5px rgba(10,40,20,0.45), 0 0 12px rgba(87,185,120,0.45); }
-.xmas-bells i:nth-child(3)::before { background: #57b978; }
-.xmas-bells i:nth-child(3)::after { background: #9ee0b0; box-shadow: 0 0 8px #9ee0b0; }
-@keyframes xmasSwing { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
-/* A few small candy canes, kept sparse so the garland stays readable. */
-.xmas-candy { position: absolute; inset: 0; top: 8px; pointer-events: none; z-index: 2; }
-.xmas-candy i { left: 7%; }
-.xmas-candy i:nth-child(2) { left: 37%; } .xmas-candy i:nth-child(3) { left: 67%; }
-.xmas-candy i:nth-child(4) { left: 96%; }
-.xmas-candy i:nth-child(n+5) { display: none; }
-.xmas-candy i { position: absolute; display: block; width: 8px; height: 36px;
-  background: repeating-linear-gradient(135deg, #e9e6dc 0 5px, #c8352c 5px 10px);
-  border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.5), inset -1px 0 2px rgba(0,0,0,0.15);
-  transform-origin: 50% -10px; animation: xmasSwing 3.8s ease-in-out infinite alternate; }
-.xmas-candy i::before { content: ""; position: absolute; top: -6px; left: 0; width: 8px; height: 8px;
-  background: repeating-linear-gradient(135deg, #e9e6dc 0 5px, #c8352c 5px 10px);
-  border-radius: 8px 8px 0 0; clip-path: polygon(0 45%, 100% 45%, 100% 100%, 0 100%); }
-.xmas-candy i:nth-child(2) { animation-delay: -1.9s; height: 32px; }
-/* A chocolate bar at the far right end, replacing the extra stocking. */
-.xmas-bars { position: absolute; inset: 0; top: 12px; pointer-events: none; z-index: 1; }
-.xmas-bars i { position: absolute; left: 96%; display: block; width: 20px; height: 30px;
-  background: linear-gradient(135deg, #6b3c1e 0%, #8a5228 45%, #5a3018 100%);
-  border: 1px solid rgba(230,190,110,0.55); border-radius: 2px;
-  box-shadow: inset 0 0 0 2px rgba(214,168,86,0.35), 0 2px 6px rgba(0,0,0,0.45);
-  transform-origin: 50% -8px; animation: xmasSwing 3.4s ease-in-out infinite alternate; }
-.xmas-bars i::before { content: ""; position: absolute; inset: 4px;
-  background: repeating-linear-gradient(90deg, transparent 0 5px, rgba(0,0,0,0.25) 5px 6px),
-              repeating-linear-gradient(0deg, transparent 0 8px, rgba(0,0,0,0.22) 8px 9px); }
-.xmas-bars i::after { content: ""; position: absolute; top: -8px; left: 50%; width: 2px; height: 8px;
-  margin-left: -1px; background: #d8b45a; }.xmas-santa { position: absolute; right: calc(5vw + 280px); bottom: 9vh; width: 70px; height: 120px; pointer-events: none; opacity: 0.9; z-index: 0; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.7)); }
-.xmas-santa .hat { position: absolute; top: 2px; left: 12px; width: 46px; height: 18px; background: #b8322c; border-radius: 14px 14px 0 0; transform: rotate(-8deg); }
-.xmas-santa .hat::after { content: ''; position: absolute; right: -3px; top: 9px; width: 12px; height: 12px; border-radius: 50%; background: #eee; }
-.xmas-santa .face { position: absolute; top: 17px; left: 18px; width: 34px; height: 30px; background: #d9a07a; border-radius: 50%; }
-.xmas-santa .beard { position: absolute; top: 34px; left: 17px; width: 36px; height: 28px; background: #e8e6dc; border-radius: 0 0 12px 12px; }
-.xmas-santa .body { position: absolute; top: 54px; left: 9px; width: 52px; height: 60px; background: #a8322c; border-radius: 12px 12px 4px 4px; }
-.xmas-santa .body::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 8px; width: 9px; margin-left: -4px; background: #2d2f33; }
-@keyframes xmasStar { from { opacity: 0.5; transform: scale(0.85); } to { opacity: 1; transform: scale(1.1); } }
-@keyframes xmasBadgeGlow { from {
-  text-shadow: 0 0 9px rgba(246,215,119,0.6), 0 0 20px rgba(232,196,106,0.3), 0 2px 0 rgba(0,0,0,0.75); }
-  to {
-  text-shadow: 0 0 18px rgba(246,215,119,0.95), 0 0 34px rgba(232,196,106,0.55), 0 2px 0 rgba(0,0,0,0.75); } }
-@media (max-width: 900px) { .xmas-tree { right: 2vw; bottom: 6vh; transform: scale(0.85); opacity: 0.7; } .xmas-santa { right: calc(2vw + 220px); bottom: 6vh; transform: scale(0.7); } }.titlebox { margin: auto auto auto 9vw; display: flex; flex-direction: column; gap: 26px; }
-@media (max-width: 700px) { .xmas-badge { font-size: 14px; letter-spacing: 0.16em; padding: 0; gap: 8px; } .xmas-badge-star { font-size: 16px; } }
+
+.titlebox { margin: auto auto auto 8vw; display: flex; flex-direction: column; gap: clamp(14px, 3vh, 30px); }
+.xmas-badge { display: flex; gap: 12px; align-items: center; color: #ffda84; text-transform: uppercase;
+  font-size: clamp(15px, 1.5vw, 22px); font-weight: 700; letter-spacing: .22em; text-shadow: 0 0 14px #ffa03290; }
+.xmas-badge-star { font-size: 1.25em; animation: twinkle 2s ease-in-out infinite alternate; }
+.xmas-badge-star:last-child { animation-delay: -2s; }
+@keyframes twinkle { to { transform: scale(.75); opacity: .65; } }
 .logo { display: flex; flex-direction: column; line-height: 0.86; font-weight: 700; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.8)); }
 .logo .l1 { font-size: 40px; letter-spacing: 0.7em; color: var(--dim); padding-left: 4px; }
 .logo .l2 { font-size: clamp(64px, 10vw, 132px); letter-spacing: 0.04em; color: #e6e6e6; }
 .logo .l2 i { color: #b73a35; font-style: normal; }
 .logo.small .l1 { font-size: 16px; } .logo.small .l2 { font-size: 54px; }
-.sub { letter-spacing: 0.34em; font-size: 13px; color: var(--dim); margin-top: -10px; }
-.tmenu { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.tmenu .btn { text-align: left; background: var(--panel); backdrop-filter: var(--blur); }
-.diffrow { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
-.difflbl { font-size: 11px; letter-spacing: 0.18em; color: var(--dim); text-transform: uppercase; padding-left: 2px; }
+
+.title .l2 { font-size: clamp(68px, min(12vw, 17vh), 148px); color: #f0f8ff; text-shadow: 0 3px #7896ad; }
+.title .l2 i { color: #f14c44; text-shadow: 0 3px #922733; }
+.sub { letter-spacing: .2em; font-size: clamp(12px, 1vw, 15px); color: #bdd2e5; }
+.tmenu { display: flex; flex-direction: column; width: clamp(250px, 22vw, 320px); gap: 8px; }
+.tmenu .btn { background: var(--panel); backdrop-filter: var(--blur); min-width: 0; }
+.tmenu .big { text-align: left; padding: 10px 22px; }
+.diffrow { margin: 4px 0 8px; }
+.difflbl { display: block; font-size: 12px; letter-spacing: .18em; color: #afc7dc; text-transform: uppercase; margin-bottom: 5px; }
 .diffbtns { display: flex; gap: 6px; }
-.btn.diff { min-width: 0; padding: 7px 18px; font-size: 14px; text-align: center; background: var(--panel); backdrop-filter: var(--blur); color: var(--dim); }
-.btn.diff.on { color: #e6e6e6; border-color: var(--accent); background: var(--accent-dim); }
-.btn.diff.on[data-diff="hard"] { border-color: var(--bad); background: rgba(217, 83, 79, 0.16); }
-.tfoot { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; font-size: 12px; color: rgba(255,255,255,0.3); letter-spacing: 0.14em; }
+.tmenu .diff { flex: 1; padding: 7px 0; font-size: 14px; color: #aec6df; }
+.tmenu .diff.on { color: #ffdf97; border-color: #e6b45e; background: #4a3825; }
+.tmenu .diff.on[data-diff="hard"] { border-color: var(--bad); background: #602330; color: white; }
+#title .btn:is(:hover, :focus-visible):not(:disabled) { background: var(--accent-dim); border-color: #ffe2a6; color: white; }
+.tfoot { position: absolute; bottom: 13px; left: 8vw; font-size: 12px; color: #a0b6ca; letter-spacing: .08em; }
+@media (max-width: 680px), (max-aspect-ratio: 6/5) {
+  .title::before { background: #03091699; }
+  .titlebox { margin: auto; align-items: center; }
+  .sub { font-size: 11px; letter-spacing: .12em; }
+  .tfoot { left: 0; width: 100%; text-align: center; letter-spacing: 0; }
+}
+@media (max-height: 530px) {
+  .titlebox { gap: 9px; }
+  .title .l2 { font-size: 60px; }
+  .tmenu { gap: 5px; }
+  .tmenu .btn { padding-block: 5px; }
+  .tfoot { display: none; }
+  .title { overflow-y: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow, .snow::after, .xmas-badge-star, .tree-scene::after { animation: none; }
+}
 .deathbox { text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
 .deathbox h1 { font-size: 86px; letter-spacing: 0.2em; color: #c0392b; text-shadow: 0 0 30px rgba(180,0,0,0.6); font-weight: 700; }
 .deathbox p { font-size: 20px; color: var(--dim); } #deathstats { display: grid; grid-template-columns: auto auto; gap: 2px 28px; font-size: 18px; margin-bottom: 10px; text-align: left; } #deathstats span:nth-child(even) { text-align: right; font-weight: 700; }
