@@ -712,7 +712,12 @@
     fitHud();
   }
   function sizeGhost() { const d = UI.drag; if (!d) return; const [w, h] = Inv.size(d.it), g = els.dragghost; g.style.width = w * CELL + 'px'; g.style.height = h * CELL + 'px'; g.innerHTML = '<img src="' + img(d.it.id, d.it.tint) + '"' + (d.it.rot ? ' style="transform:rotate(90deg)"' : '') + '>'; }
-  function clearHL() { document.querySelectorAll('.cellhl').forEach(n => n.remove()); document.querySelectorAll('.eqslot.hl').forEach(n => n.classList.remove('hl')); }
+  function clearHL() { document.querySelectorAll('.cellhl').forEach(n => n.remove()); document.querySelectorAll('.eqslot.hl, #char-preview.hl').forEach(n => n.classList.remove('hl')); }
+  function acceptsEquipment(t, def) {
+    if (t.type === 'char') return def.type === 'clothes';
+    const slot = def.type === 'clothes' ? def.slot : def.type === 'bag' ? 'bag' : def.type === 'light' ? 'light' : null;
+    return t.type === 'equip' && slot === t.slot;
+  }
   function target(e) {
     const t = document.elementFromPoint(e.clientX, e.clientY); if (!t) return null;
     const grid = t.closest && t.closest('.grid'); if (grid) { const name = grid.dataset.slot || (grid.id === 'g-loot' ? 'loot' : 'bag'); return { type: 'grid', name, el: grid }; }
@@ -731,7 +736,7 @@
       const gx = Math.round((e.clientX - r.left - w * CELL / 2) / CELL), gy = Math.round((e.clientY - r.top - h * CELL / 2) / CELL);
       const stack = Inv.itemAt(gr, U.clamp(gx, 0, gr.w - 1), U.clamp(gy, 0, gr.h - 1)); const ok = Inv.fits(gr, d.it, gx, gy) || (stack && Inv.canStack(stack, d.it));
       const hl = document.createElement('div'); hl.className = 'cellhl ' + (ok ? 'ok' : 'no'); hl.style.cssText = 'left:' + (gx * CELL) + 'px;top:' + (gy * CELL) + 'px;width:' + (w * CELL) + 'px;height:' + (h * CELL) + 'px'; t.el.appendChild(hl);
-    } else if (t.type === 'equip') { const def = I[d.it.id]; const slot = def.type === 'clothes' ? def.slot : def.type === 'bag' ? 'bag' : def.type === 'light' ? 'light' : null; if (slot === t.slot) t.el.classList.add('hl'); }
+    } else if (acceptsEquipment(t, I[d.it.id])) t.el.classList.add('hl');
   }
   function dragUp(e) {
     const d = UI.drag; if (!d || e.button !== 0) return; const t = target(e); const P = S.player.inv; let placed = false;
@@ -746,11 +751,10 @@
     } else if (t && t.type === 'hot') {
       const old = P.hot[t.idx]; P.hot[t.idx] = it; placed = true; if (old) { const left = Inv.give(P, old); if (left) { P.hot[t.idx] = old; placed = false; } }
       if (placed && P.sel < 0 && def.type !== 'food') P.sel = t.idx;
-    } else if (t && t.type === 'equip') {
-      const slot = def.type === 'clothes' ? def.slot : def.type === 'bag' ? 'bag' : def.type === 'light' ? 'light' : null;
-      if (slot === t.slot) { const prev = P.equip[slot]; P.equip[slot] = it; if (Inv.STORE.indexOf(slot) >= 0) { Inv.refreshSlot(P, slot, DSZ.Game.dropFn(S)); } if (prev) { const left = Inv.give(P, prev); if (left) DSZ.Game.dropItem(S, S.player.x, S.player.y, left); } placed = true; DSZ.Game.refreshEquipVisuals(S); }
+    } else if (t && acceptsEquipment(t, def)) {
+      placed = Inv.equip(P, it, DSZ.Game.dropFn(S));
+      if (placed) DSZ.Game.refreshEquipVisuals(S);
     } else if (t && t.type === 'world') { DSZ.Game.dropItem(S, S.player.x + Math.cos(S.player.ang) * 0.8, S.player.y + Math.sin(S.player.ang) * 0.8, it); placed = true; A.play('click'); }
-    else if (t && t.type === 'char') { const def = I[d.it.id]; if (def.type === 'clothes' && def.slot === 'head') { const slot = 'head'; const prev = P.equip[slot]; P.equip[slot] = it; if (Inv.STORE.indexOf(slot) >= 0) { Inv.refreshSlot(P, slot, DSZ.Game.dropFn(S)); } if (prev) { const left = Inv.give(P, prev); if (left) DSZ.Game.dropItem(S, S.player.x, S.player.y, left); } placed = true; DSZ.Game.refreshEquipVisuals(S); } }
     if (!placed) revert(d);
     else if (d.origin.type === 'equip' && Inv.STORE.indexOf(d.origin.slot) >= 0) { Inv.refreshSlot(P, d.origin.slot, DSZ.Game.dropFn(S)); }
     if (d.origin.type === 'equip') DSZ.Game.refreshEquipVisuals(S);
