@@ -850,11 +850,15 @@
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.16 + 0.08 * Math.sin(T * 4 + d.y); ctx.drawImage(sprites.glow, i[0] - 18, i[1] - 24, 36, 36); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   }
   const playerSpecs = new WeakMap(), emptyLook = {};
-  function drawPlayer(S) {
-    const p = S.player, look = p.look || emptyLook;
+  function playerSprite(p) {
+    const look = p.look || emptyLook;
     let spec = playerSpecs.get(look);
     if (!spec) { spec = DSZ.Fig.playerSpec(look); playerSpecs.set(look, spec); }
-    const s = DSZ.Fig.get(spec, p.ang, p.pose); p.sprite = s;
+    return DSZ.Fig.get(spec, p.ang, p.pose);
+  }
+  function drawPlayer(S) {
+    const p = S.player, s = playerSprite(p), spec = playerSpecs.get(p.look || emptyLook);
+    p.sprite = s;
     const i = iso(p.x, p.y);
     // A vault lifts the whole body, but the pose alone cannot move the sprite: it only moves
     // joints inside it. The camera height conversion is ZU px per world unit, and the figure is
@@ -917,8 +921,10 @@
       const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
       const segV = (t0, t1, n0, n1, w, c) => { const A2 = V(t0, n0), B2 = V(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
       // slide and a slightly darker muzzle face
-      segT(TOT * 0.1, TOT * 0.92, -0.8, -0.8, 2.9, col);
-      segT(TOT * 0.92, TOT * 1.02, -0.8, -0.8, 1.6, '#24272b');
+      const slide = W.kick * 2.3;
+      segT(-1.6 - slide, TOT * .92 - slide, 0, 0, 3.2, '#565f69');
+      segT(TOT * .91 - slide, TOT * 1.02, 0, 0, 1.6, '#24272b');
+      segV(TOT * .28, TOT * .39, 3.1, .9, .8, '#25292d');
       // ejection port and three rear slide serrations, all above the slide
       segT(TOT * 0.3, TOT * 0.43, -0.8, -0.8, 0.8, '#1c1e21');
       for (const t of [0.14, 0.18, 0.22]) segV(TOT * t, TOT * t, -0.9, -2.0, 0.6, 'rgba(255,255,255,0.16)');
@@ -928,32 +934,33 @@
       const t0 = V(TOT * 0.06, 1.6), t1 = V(TOT * 0.08, 3.2);
       seg(t0[0], t0[1], t1[0], t1[1], 0.6, 'rgba(255,255,255,0.12)');
       // rear notch and a pale front post above the slide
-      const rs = V(TOT * 0.55, -1.9);
+      const rs = V(-slide, -1.9);
       ctx.fillStyle = dark; ctx.fillRect(rs[0] - 0.9, rs[1] - 1, 1.8, 1.8);
       const fs = V(TOT * 0.94, -1.7);
       ctx.fillStyle = pale; ctx.fillRect(fs[0] - 0.7, fs[1] - 0.8, 1.4, 1.4);
       hl(V(TOT * 0.2, -0.9)[0], V(TOT * 0.2, -0.9)[1], V(TOT * 0.85, -0.9)[0], V(TOT * 0.85, -0.9)[1], 0.8);
     } },
-    // Compact SMG. TEST VERSION: magazine, grip and sights use screen-vertical offsets so they
-    // never swing around the receiver when the player turns; adds an ejection port, vent slots
-    // and a pale front post. Gameplay and animation are unchanged.
+    // Compact SMG with a folding stock and straight magazine.
     smg: { len: 0.42, th: 2.6, grip: 3, muzzleT: 1.02, draw: W => {
       const { segT, P0, seg, hl, ctx, TOT, col, dark } = W;
       const pale = '#b9bec4', steel = '#35393e';
       const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
       const segV = (t0, t1, n0, n1, w, c) => { const A2 = V(t0, n0), B2 = V(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
       // boxy receiver with an ejection port and three vent slots above it
-      segT(TOT * -0.16, TOT * 0.8, 0, 0, 3.2, col);
+      segT(TOT * -0.16, TOT * 0.8, 0, 0, 3.2, '#48505a');
       segT(TOT * 0.2, TOT * 0.36, -0.9, -0.9, 0.8, '#1c1e21');
       for (const t of [0.42, 0.52, 0.62]) segV(TOT * t, TOT * t, -1.1, -2.0, 0.6, 'rgba(255,255,255,0.14)');
       // short barrel in a slightly different steel tone
       segT(TOT * 0.8, TOT * 1.02, 0, 0, 1.6, steel);
       // magazine and grip always hang below the receiver
-      segV(TOT * 0.3, TOT * 0.34, 2.2, 7.2, 2.1, dark);
-      const fp0 = V(TOT * 0.28, 7.2), fp1 = V(TOT * 0.36, 7.2);
-      seg(fp0[0], fp0[1], fp1[0], fp1[1], 2.4, '#141518'); // magazine floorplate
+      if (!W.magOut) {
+        segV(TOT * .3, TOT * .34, 2.2, 8, 2.5, '#34383d');
+        segV(TOT * .28, TOT * .38, 8, 8, 1.7, '#141518');
+      }
       segV(TOT * -0.02, TOT * -0.05, 1.5, 2.9, 2.3, dark);
-      segT(TOT * -0.34, TOT * -0.16, 0, 0, 1.8, dark); // stock stub
+      segT(TOT * -.43, TOT * -.16, 0, 0, 1.5, '#656c70');
+      segV(TOT * -.43, TOT * -.43, -1.4, 3.2, 1.9, dark);
+      segT(TOT * .94, TOT * 1.02, 0, 0, 2.4, '#292d31');
       // rear notch and a small pale front post above the receiver
       const rs = V(TOT * 0.6, -2);
       ctx.fillStyle = dark; ctx.fillRect(rs[0] - 1, rs[1] - 1, 2, 2);
@@ -961,12 +968,7 @@
       ctx.fillStyle = pale; ctx.fillRect(fs[0] - 0.7, fs[1] - 0.8, 1.4, 1.4);
       hl(V(TOT * 0, -0.9)[0], V(TOT * 0, -0.9)[1], V(TOT * 0.75, -0.9)[0], V(TOT * 0.75, -0.9)[1], 0.9);
     } },
-    // Compact pump shotgun: one short dark receiver/barrel line, a plain wooden stock and a
-    // simple ribbed forend. No bead, no receiver band, no highlight - the silhouette should read
-    // at 1x. Gameplay stats and animations are untouched.
-    // Compact pump shotgun. TEST VERSION: a longer grooved forend, a brass bead at the
-    // muzzle, a rubber butt pad, an ejection-port glint and two steel tones keep the
-    // 1x silhouette readable while making it look like a real pump-action.
+    // Pump shotgun: the ribbed fore-end follows the support hand.
     shotgun: { len: 0.42, th: 3, grip: 0, muzzleT: 0.84, draw: W => {
       const { segT, P0, seg, ctx, TOT, dark, wood, ny } = W;
       const down = ny < 0 ? -1 : 1, pn = 1.8 * down; // under-barrel side stays down while turning
@@ -994,22 +996,19 @@
       const g0 = P0(TOT * -0.06, 1), g1 = P0(TOT * -0.08, 2.2);
       seg(g0[0], g0[1], g1[0], g1[1], 1.6, dark);
       // barrel and magazine in two slightly different steel tones
-      segT(TOT * 0.18, TOT * 0.82, 0, 0, 1.9, '#2f3236');
+      segT(TOT * 0.18, TOT * 0.84, 0, 0, 2.2, '#464c54');
       segV(TOT * 0.12, TOT * 0.68, pn, pn, 1.4, '#3a3e44');
       // brass glint at the magazine mouth
       segV(TOT * 0.65, TOT * 0.69, pn, pn, 1.6, '#b8903a');
       // long pump forend with five deep grooves
-      segV(TOT * 0.14, TOT * 0.52, pn, pn, 3.2, wood);
-      for (const t of [0.18, 0.26, 0.34, 0.42, 0.5]) segV(TOT * t, TOT * t, pn - 1.4, pn + 1.4, 1, '#3a2a1c');
+      const shift = W.action * .165;
+      segV(TOT * (.21 - shift), TOT * (.58 - shift), pn, pn, 3.6, '#a06334');
+      for (const t of [.25,.32,.39,.46,.53]) segV(TOT * (t-shift), TOT * (t-shift), pn - 1.3, pn + 1.3, .65, '#54321e');
       // brass bead front sight just behind the muzzle
       const bead = V(TOT * 0.78, -pn * 0.9);
       ctx.fillStyle = '#e8c66a'; ctx.beginPath(); ctx.arc(bead[0], bead[1], 0.8, 0, 7); ctx.fill();
     } },
-    // Classic bolt-action hunting rifle: one continuous wooden stock and receiver, a dark bolt
-    // handle, moderate barrel and plain iron sights. No scope or tactical furniture.
-    // Classic bolt-action hunting rifle. TEST VERSION: world-down offsets keep the fore-end
-    // and sights on the correct side of the barrel at every angle, plus checkering, a rubber
-    // butt pad and distinct steel tones. Gameplay and aim animation are unchanged.
+    // Hunting rifle with a moving bolt above the walnut stock.
     rifle: { len: 0.56, th: 3, grip: 3, muzzleT: 0.9, draw: W => {
       const { segT, P0, seg, hl, ctx, TOT, dark, wood } = W;
       const steel = '#2b2e31', pale = '#b9bec4';
@@ -1038,9 +1037,11 @@
       }
       // wooden receiver continuous with the stock, dark bolt handle below it
       segT(TOT * -0.06, TOT * 0.24, 0, 0, 2.8, wood);
-      const bolt0 = V(TOT * 0.1, 1.5), bolt1 = V(TOT * 0.12, 3);
+      const bolt = TOT * (.105 - .145 * W.action);
+      segV(bolt - 1, bolt + TOT * .16, -1.3, -1.3, 1.35, '#9ca7ae');
+      const bolt0 = V(bolt, -.9), bolt1 = V(bolt + 1.5, 2 - 5 * W.action);
       seg(bolt0[0], bolt0[1], bolt1[0], bolt1[1], 0.8, steel);
-      ctx.fillStyle = steel; ctx.beginPath(); ctx.arc(bolt1[0], bolt1[1], 0.75, 0, 7); ctx.fill();
+      ctx.fillStyle = steel; ctx.beginPath(); ctx.arc(bolt1[0], bolt1[1], 1.35, 0, 7); ctx.fill();
       // fore-end and barrel: the fore-end sits below the barrel at every heading
       segV(TOT * 0.24, TOT * 0.64, 1.2, 1.2, 2, wood);
       for (const t of [0.32, 0.42, 0.52]) segV(TOT * t, TOT * t, 0.6, 1.8, 0.6, '#4a3220');
@@ -1063,7 +1064,7 @@
       const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
       segT(TOT * -0.36, TOT * -0.14, -0.4, -0.4, 2.2, '#2b2e31'); // collapsible stock
       segT(TOT * -0.38, TOT * -0.345, -2, -2, 3.6, '#191b1d'); // buttplate
-      segT(TOT * -0.14, TOT * 0.34, 0, 0, 3.4, col); // receiver
+      segT(TOT * -0.14, TOT * 0.34, 0, 0, 3.7, '#535e49'); // receiver
       segT(TOT * -0.14, TOT * 0.42, -2.1, -2.1, 1.5, '#222528'); // top rail
       segT(TOT * 0.34, TOT * 0.72, 0, 0, 2.9, '#2f3532'); // handguard
       segT(TOT * 0.34, TOT * 0.72, -2.1, -2.1, 1.3, '#242827'); // handguard rail
@@ -1071,8 +1072,10 @@
       for (const t of [0.4, 0.5, 0.6]) { const v = V(TOT * t, -0.8); ctx.fillRect(v[0] - 0.8, v[1] - 0.8, 1.6, 1.6); } // vents
       segT(TOT * 0.72, TOT * 1.0, 0, 0, 1.6, dark); // barrel
       segT(TOT * 0.98, TOT * 1.07, 0, 0, 2.4, '#44494c'); // muzzle brake
-      const m0 = V(TOT * 0.2, 2), m1 = V(TOT * 0.28, 8.5), m2 = V(TOT * 0.36, 8);
-      seg(m0[0], m0[1], m1[0], m1[1], 2.8, '#25282a'); seg(m1[0], m1[1], m2[0], m2[1], 2.6, '#25282a'); // curved magazine
+      if (!W.magOut) {
+        seg(...V(TOT * .2, 2), ...V(TOT * .28, 8.5), 3.2, '#363b39');
+        seg(...V(TOT * .28, 8.5), ...V(TOT * .36, 8), 2.6, '#212427');
+      }
       const g0 = V(TOT * 0, 1.8), g1 = V(TOT * -0.05, 6.5);
       seg(g0[0], g0[1], g1[0], g1[1], 2.7, dark); // pistol grip
       const t0 = V(TOT * 0.08, 1.6), t1 = V(TOT * 0.16, 4.2), t2 = V(TOT * 0.2, 1.8);
@@ -1086,7 +1089,7 @@
       // Laser sight: a thin red beam from the muzzle, only while aiming. It follows the drawn
       // barrel heading so it always leaves the muzzle at the right angle; damage still uses
       // p.aimAng. It stops at the first solid tile; spread, damage and recoil are unchanged.
-      if (p && p.aiming) {
+      if (p && p.aiming && !W.loading) {
         // The beam is a visual indicator of the drawn barrel, so use the same quantised heading
         // as the sprite. The actual shot still traces p.aimAng for hit detection.
         const nq = DSZ.Fig ? DSZ.Fig.NANG : 16;
@@ -1278,7 +1281,7 @@
     if (wf) {
       L = wf.len; th = wf.th;
       if (it.type === 'gun') { L *= 0.92; th *= 0.9; }
-      if (it.type === 'gun') { col = it.col || '#333'; el = it.id === 'smg' ? -0.3 : 0; } // SMG sits a touch lower in the hands
+      if (it.type === 'gun') col = it.col || '#333';
       else if (it.type === 'melee') col = it.col || '#aaa';
       else if (it.type === 'light') { col = it.col || '#d8c040'; el = 0; }
     }
@@ -1310,14 +1313,11 @@
     // point. Shift the whole weapon so the grip centre actually sits in the hand instead of
     // floating beside it - the offset is part of the weapon definition, not a global guess.
     const gripN = wf && wf.grip !== undefined ? wf.grip : (it.type === 'gun' ? 3 : 0);
-    // Reload animation: dip the weapon slightly and track progress for the dropping magazine.
-    let reloadT = -1;
-    if (it.type === 'gun' && p.reload > 0 && p.reloadItem === it) {
-      const total = (DSZ.ITEMS[it.id] && DSZ.ITEMS[it.id].reload) || 1;
-      reloadT = 1 - p.reload / total;
-    }
-    let ox = hx - nx * gripN, oy = hy - ny * gripN;
-    if (reloadT >= 0) oy += Math.sin(Math.min(1, Math.max(0, reloadT)) * Math.PI) * 6;
+    // Grips hang vertically on the gun models. The wrist already carries recoil
+    // and reload motion; moving the weapon separately would detach it.
+    const stock = S && it.id === 'rifle' && p.sprite?.stock;
+    const ox = stock ? hx + (stock[0] - p.sprite.hand[0]) * CH_SCALE : it.type === 'gun' ? hx : hx - nx * gripN;
+    const oy = hy + (stock ? (stock[1] - p.sprite.hand[1]) * CH_SCALE : 0) - (it.type === 'gun' ? gripN : ny * gripN);
     const tipx = ox + (dx - dy) * 32, tipy = oy + (dx + dy) * 16 - dz * ZU;
     const bx = ox - (dx - dy) * 32 * 0.18, by = oy - (dx + dy) * 16 * 0.18 + dz * ZU * 0.18;
     // point at distance t (px) along the axis from the hand, offset n px to the side
@@ -1332,10 +1332,14 @@
     // full screen-space length of the weapon (behind-hand part + held part) in px
     const TOT = melee ? Math.max(L * 23, Math.hypot(tipx - ox, tipy - oy) * 1.35)
       : Math.hypot(tipx - bx, tipy - by) / 0.82;
-    if (measure) return [P0(-Math.max(5, TOT * .27)), P0(TOT * 1.08)];
+    if (measure === 'effects') return [P0(TOT * wf.muzzleT, 0), V(TOT * .16, -1)];
+    if (measure) return [P0(-Math.max(5, TOT * (melee ? .27 : .46))), P0(TOT * 1.08)];
     const dark = '#1e1e22';
     if (it.type === 'gun') {
-      const wood = '#6a4a2a';
+      const wood = '#84512d';
+      const af = p.pose.af || 0, loading = af >= 4 && af <= 12;
+      const kick = af <= 3 ? af / 3 : 0, action = DSZ.Fig.actionTravel(af);
+      const magOut = af >= 6 && af <= 9 && (it.id === 'smg' || it.id === 'arifle' || it.id === 'pistol');
       // SMG finger goes on first so the receiver/grip hides its root — only the tip shows
       // through the trigger guard, like a finger curled onto the trigger from behind.
       if (skin && it.id === 'smg') {
@@ -1346,17 +1350,19 @@
         ctx.strokeStyle = c; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.moveTo(f0[0], f0[1]); ctx.lineTo(f1[0], f1[1]); ctx.stroke();
       }
-      // A spent magazine drops out of the receiver during the first half of the reload.
-      if (reloadT >= 0 && reloadT < 0.6) {
-        const k = reloadT / 0.6, mag = V(TOT * 0.16, 4 + k * 13);
-        ctx.save(); ctx.globalAlpha = 1 - k * 0.8;
-        ctx.fillStyle = '#1e2024'; ctx.fillRect(mag[0] - 2.2, mag[1] - 3.5, 4.4, 7);
-        ctx.fillStyle = '#b8903a'; ctx.fillRect(mag[0] - 2.2, mag[1] - 3.5, 4.4, 1.4);
-        ctx.restore();
-      }
       if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood, px, py, nx, ny, fx, fy, tipx, tipy, p, it,
+        loading, kick, action, magOut,
         muzzleT: wf.muzzleT !== undefined ? wf.muzzleT : 0.9 });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); } // unknown gun fallback
+      if (magOut) {
+        const length = it.id === 'pistol' ? 3 : 5;
+        seg(hx2 - px, hy2 - length, hx2 + px, hy2 + 3, 3.2, '#353b43');
+        seg(hx2 - px, hy2 - length, hx2 - px, hy2 - length + 1, 1.9, '#d6a550');
+      } else if (loading && af >= 8 && af <= 10) {
+        const shell = it.id === 'shotgun';
+        seg(hx2 - px * 2, hy2 - py * 2 - 2, hx2 + px * 3, hy2 + py * 3 - 2, shell ? 2.7 : 1.6, shell ? '#bf3926' : '#dfa549');
+        seg(hx2 - px * 2, hy2 - py * 2 - 2, hx2 - px, hy2 - py - 2, shell ? 2.6 : 1.4, '#efc168');
+      }
       // Every gun now paints its gripping fingers over the weapon. Without this the weapon
       // covered the hands whenever the holding wrist was nearer the camera, so the gun looked
       // glued to the sprite instead of held. Two short knuckle bars: trigger hand and off hand.
@@ -1370,15 +1376,20 @@
           ctx.beginPath(); ctx.moveTo(kx0 - kx, ky0 - ky); ctx.lineTo(kx0 + kx, ky0 + ky); ctx.stroke();
         };
         knuckle(hx, hy, it.id === 'pistol' ? 1.6 : 1.5, 1); // trigger hand on the grip
-        if (it.id !== 'pistol') knuckle(hx2, hy2, 1.4, 0.95); // support hand on the fore-end
+        knuckle(hx2, hy2, 1.4, .95);
       }
       if (p.muzzle > 0) {
         // The gun art runs to TOT, not to tipx (tipx is only ~70% of TOT). Put the flash on the
         // real muzzle end of the drawn barrel or it sits in the middle of the gun.
         const mt = wf && wf.muzzleT !== undefined ? wf.muzzleT : 0.9;
         const mz = P0(TOT * mt, 0);
-        ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(sprites.flare, mz[0] - 24, mz[1] - 24, 48, 48);
-        ctx.globalCompositeOperation = 'source-over';
+        const size = (it.pellets ? 29 : it.id === 'pistol' ? 15 : 21) * Math.min(1, p.muzzle / .06);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(sprites.flare, mz[0] - size, mz[1] - size, size * 2, size * 2);
+        ctx.translate(...mz); ctx.rotate(Math.atan2(py, px));
+        ctx.fillStyle = '#ffe3a2'; ctx.beginPath(); ctx.moveTo(0,0);
+        ctx.lineTo(size*.27,-2); ctx.lineTo(size*.68,0); ctx.lineTo(size*.27,2); ctx.fill();
+        ctx.restore();
       }
       return;
     }
@@ -1423,11 +1434,18 @@
     seg(bx, by, tipx, tipy, th, col);
     hl(bx, by, tipx, tipy, th * 0.3);
   }
-  // Character screen: draw the held item into an arbitrary canvas. drawHeld targets the
-  // renderer's own context, so swap it briefly and restore it afterwards. The caller sets the
-  // wanted transform; hx/hy are in that canvas's coordinate space.
-  // World position of the drawn muzzle. Uses the same quantised heading, weapon length and wrist
-  // joint as drawHeld, so the shot starts at the barrel the player can actually see.
+  // Cosmetic anchors for the current tick, independent of the last rendered frame.
+  R.gunEffects = function (p) {
+    const s = playerSprite(p), it = p.heldDef;
+    const points = drawHeld(it, p, s.hand[0] * CH_SCALE, s.hand[1] * CH_SCALE, null, null,
+      s.hand2[0] * CH_SCALE, s.hand2[1] * CH_SCALE, 'effects');
+    const z = s.handW[2] * CH_SCALE + WEAPON_FIGS[it.id].grip / ZU;
+    return points.map(([x, y]) => {
+      const [wx, wy] = U.fromIso(x, y + z * ZU);
+      return { x: p.x + wx, y: p.y + wy, z };
+    });
+  };
+  // Preserve the established hit-ray origin, including the original SMG angle.
   R.muzzleWorld = function (p) {
     const s = p && p.sprite, it = p && p.heldDef;
     if (!s || !it || it.type !== 'gun' || !s.handW) return null;
@@ -1438,12 +1456,8 @@
     if (wf) L *= 0.92;
     const el = it.id === 'smg' ? -0.3 : 0;
     const ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(el);
-    // The sprite is drawn at CH_SCALE, so its wrist offset is scaled too. The gun art runs to
-    // TOT = 1.439 × the tip length, and its muzzle end is at muzzleT × TOT along the barrel.
-    // Use the same point the flash is drawn at, so the tracer starts exactly at the flash.
+    // Keep the original length and grip projection for collision queries.
     const k = (wf && wf.muzzleT !== undefined ? wf.muzzleT : 0.9) * 1.439;
-    // drawHeld shifts the weapon origin by -n*gripN so the grip sits in the hand. Mirror that
-    // shift in world space or the tracer starts a few pixels below the laser beam.
     const gripN = wf && wf.grip !== undefined ? wf.grip : (it.type === 'gun' ? 3 : 0);
     const fxs = (ca * ce * L - sa * ce * L) * 32, fys = (ca * ce * L + sa * ce * L) * 16;
     const fl = Math.hypot(fxs, fys) || 1;
@@ -1451,11 +1465,12 @@
     if (ny < 0) { nx = -nx; ny = -ny; }
     const sx = -nx * gripN, sy = -ny * gripN;
     const gwx = (sx / 32 + sy / 16) / 2, gwy = (sy / 16 - sx / 32) / 2;
-    return { x: p.x + s.handW[0] * CH_SCALE + ca * ce * L * k + gwx,
-             y: p.y + s.handW[1] * CH_SCALE + sa * ce * L * k + gwy,
-             z: s.handW[2] * CH_SCALE + Math.sin(el) * L };
+    const grip = s.shotGrip || s.handW;
+    return { x: p.x + grip[0] * CH_SCALE + ca * ce * L * k + gwx,
+             y: p.y + grip[1] * CH_SCALE + sa * ce * L * k + gwy,
+             z: grip[2] * CH_SCALE + Math.sin(el) * L };
   };
-  R.meleeBounds = (it, ang, pose, s) => drawHeld(it, { ang, pose },
+  R.weaponBounds = (it, ang, pose, s) => drawHeld(it, { ang, pose },
     s.ox + s.hand[0], s.oy + s.hand[1], null, null, s.ox + s.hand2[0], s.oy + s.hand2[1], true);
   R.drawHeldTo = function (target, it, p, hx, hy, skin, hx2, hy2) {
     const old = ctx; ctx = target;
@@ -1484,7 +1499,9 @@
         ctx.globalCompositeOperation = 'source-over';
         break;
       }
-      case 'casing': ctx.fillStyle = '#d8b050'; ctx.fillRect(i[0] - 1, y - 0.5, 2.4, 1.4); break;
+      case 'casing':
+        if (pt.shell) { ctx.fillStyle = '#b33a25'; ctx.fillRect(i[0] - 2, y - 1, 4, 2); }
+        ctx.fillStyle = '#d8b050'; ctx.fillRect(i[0] - 1, y - .5, pt.shell ? 1 : 2.4, 1.4); break;
       case 'debris': ctx.fillStyle = pt.col || '#7a5a3a'; ctx.fillRect(i[0] - pt.size / 2, y - pt.size / 2, pt.size, pt.size * 0.7); break;
       case 'dust': ctx.globalAlpha = t * 0.35; ctx.drawImage(sprites.smoke, i[0] - pt.size / 2, y - pt.size / 2, pt.size, pt.size); ctx.globalAlpha = 1; break;
       // A falling drip: a small fading bead that drops from the tap and lands.
@@ -1653,7 +1670,7 @@
       }
     }
     if (S.muzzle > 0) {
-      const mz = R.muzzleWorld(p) || { x: p.x + Math.cos(p.aimAng) * 0.8, y: p.y + Math.sin(p.aimAng) * 0.8 };
+      const mz = S.shotLight || R.muzzleWorld(p) || { x: p.x + Math.cos(p.aimAng) * 0.8, y: p.y + Math.sin(p.aimAng) * 0.8 };
       castLight(mz.x, mz.y, 6.5, [255, 210, 130], S.muzzle * 1.6, null, null, 32, 1, true);
     }
     // ---- vision mask (outside the player's line of sight is dark)

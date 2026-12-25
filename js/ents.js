@@ -598,13 +598,15 @@
     // Start the shot at the muzzle the sprite actually drew, not a fixed distance from the torso.
     const mz = (DSZ.Render && DSZ.Render.muzzleWorld && DSZ.Render.muzzleWorld(p)) ||
       { x: p.x + Math.cos(p.aimAng) * 0.5, y: p.y + Math.sin(p.aimAng) * 0.5, z: 1.0 };
-    const ox = mz.x, oy = mz.y, mzZ = mz.z;
+    const ox = mz.x, oy = mz.y;
+    const [flash, port] = DSZ.Render?.gunEffects ? DSZ.Render.gunEffects(p) : [mz, mz];
+    S.shotLight = flash;
     const spread = def.spread * (p.aiming ? 0.55 : 1) * (p.moving ? 1.3 : 1) * (p.running ? 1.6 : 1);
     A.play(def.snd, p.x, p.y, 1.2, 80);
     E.noise(S, p.x, p.y, S.worldMode === 'living' ? def.noise * 3 + 4 : def.noise);
     S.muzzle = 0.09; p.muzzle = 0.08; S.cam.shake = Math.min(1, (S.cam.shake || 0) + (def.pellets ? 0.55 : 0.3));
-    E.particle(S, { type: 'casing', x: ox, y: oy, z: mzZ, vx: Math.cos(barrelAng + 1.6) * 1.6, vy: Math.sin(barrelAng + 1.6) * 1.6, vz: 2, life: 8, grav: 12, bounce: 2 });
-    E.particle(S, { type: 'smoke', x: ox + Math.cos(barrelAng) * 0.15, y: oy + Math.sin(barrelAng) * 0.15, z: mzZ + 0.05, vx: Math.cos(barrelAng) * 0.5, vy: Math.sin(barrelAng) * 0.5, vz: 0.3, life: 0.8, size: 22, a: 0.35, drag: 1 });
+    E.particle(S, { type: 'casing', shell: !!def.pellets, x: port.x, y: port.y, z: port.z, vx: Math.cos(barrelAng + 1.6) * 1.6, vy: Math.sin(barrelAng + 1.6) * 1.6, vz: 2, life: 8, grav: 12, bounce: 2 });
+    E.particle(S, { type: 'smoke', x: flash.x + Math.cos(barrelAng) * 0.15, y: flash.y + Math.sin(barrelAng) * 0.15, z: flash.z + 0.05, vx: Math.cos(barrelAng) * 0.5, vy: Math.sin(barrelAng) * 0.5, vz: 0.3, life: 0.8, size: 22, a: 0.35, drag: 1 });
     for (let k = 0; k < n; k++) {
       const a = p.aimAng + (Math.random() + Math.random() - 1) * spread * 2, dx = Math.cos(a), dy = Math.sin(a);
       let range = def.range, wall = W.raycastSolid(ox, oy, ox + dx * range, oy + dy * range, true);
@@ -632,7 +634,7 @@
       // traces on the AR. Random spread still applies to the actual hit ray above, only the
       // cosmetic tracer stays on the barrel axis.
       const va = barrelAng;
-      S.bullets.push({ x0: ox, y0: oy, x1: ox + Math.cos(va) * endT, y1: oy + Math.sin(va) * endT, z: mzZ, t: 0, max: 0.09 });
+      S.bullets.push({ x0: flash.x, y0: flash.y, x1: flash.x + Math.cos(va) * endT, y1: flash.y + Math.sin(va) * endT, z: flash.z, t: 0, max: 0.09 });
     }
     DSZ.Render && 0;
   };

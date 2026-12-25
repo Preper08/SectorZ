@@ -64,6 +64,20 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     return m;
   };
 
+  // Bounded animation keys share the existing arm-frame sprite cache.
+  // 0 ready, 1–3 recoil, 4–12 reload, 13–16 pump/bolt cycle.
+  Fig.gunFrame = function (p, item, def) {
+    if (p.reloadItem === item && p.reload > 0) return 4 + Math.round(8 * U.clamp(1 - p.reload / def.reload, 0, 1));
+    if (p.shotItem !== item || p.cool <= 0) return 0;
+    const elapsed = def.rate - p.cool, kick = Math.min(.145, def.rate * .83);
+    if (elapsed < kick) return 3 - Math.floor(3 * Math.max(0, elapsed) / kick);
+    if ((def.id === 'shotgun' || def.id === 'rifle') && elapsed < .56)
+      return 13 + Math.floor(4 * (elapsed - kick) / (.56 - kick));
+    return 0;
+  };
+  const actionTravel = [ .48, 1, .7, .23 ];
+  Fig.actionTravel = af => actionTravel[af - 13] || 0;
+  const gunKick = { pistol: .068, smg: .032, shotgun: .099, rifle: .082, arifle: .049 };
   function pose(P, player) {
     const J = {};
     const arms = P.arms || 'walk', legs = P.legs || 'idle', af = P.af || 0, lf = P.lf || 0;
@@ -200,29 +214,33 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       hR = [0.08, 0.26, pz + 0.18];
       hintL = [0, 0, -1]; hintR = [0, 0.5, -0.4];
     }
-    else if (arms === 'aim') {
-      // Weapon-specific support hand: the fore-end sits further out on a rifle than on an SMG,
-      // while a pistol is held with both hands, the off hand wrapped under the grip.
-      const held = P.held || '';
-      // SMG is held compact: the trigger hand stays close to the body so the off hand can reach
-      // the handguard instead of both hands stacking on the same grip.
-      hR = held === 'smg' ? [0.26, 0.12, pz + 0.34] : [0.42, 0.12, pz + 0.4]; hintR = held === 'smg' ? [-0.12, 0.18, -0.78] : [0, 0.5, -0.5]; hintL = [0, -0.5, -0.6];
-      // Each fore-end sits at a different distance from the trigger hand. Hands are kept closer
-      // to the torso than before so the weapon rests against the shoulder instead of floating
-      // out in front of the character.
-      if (held === 'rifle') hL = [0.62, -0.06, pz + 0.42];
-      else if (held === 'arifle') hL = [0.58, -0.06, pz + 0.43];
-      else if (held === 'smg') hL = [0.54, -0.02, pz + 0.38]; // fingers ahead of the magazine, under the receiver
-      else if (held === 'shotgun') hL = [0.6, -0.06, pz + 0.31];
-      else if (held === 'pistol') { hL = [0.36, -0.04, pz + 0.32]; hintL = [0, -0.5, -0.5]; } // two-handed pistol: support hand tucked under the grip
-      else { hL = [0.08, -0.22, pz + 0.18]; hintL = [0, -0.2, -0.8]; } // fallback: relaxed
-    }
-    else if (arms === 'aimPump') {
-      // Shotgun: right hand firmly on the pistol grip / trigger, left hand forward and slightly
-      // lower on the forend. The support hand stays close to the weapon axis so it reads as
-      // gripping the pump instead of floating beside the barrel at oblique headings.
-      hR = [0.42, 0.12, pz + 0.36]; hL = [0.6, -0.06, pz + 0.31];
-      hintR = [0, 0.5, -0.5]; hintL = [0, -0.5, -0.6];
+    else if (arms === 'aim' || arms === 'aimPump') {
+      const id = P.held || (arms === 'aimPump' ? 'shotgun' : 'pistol');
+      const pistol = id === 'pistol', pump = id === 'shotgun', compact = id === 'smg';
+      // Keep hit detection on the original wrist, independent of cosmetic motion.
+      J.shotGrip = compact ? [.26, .12, pz + .34] : [.42, .12, pz + (pump ? .36 : .4)];
+      const kick = af <= 3 ? (gunKick[id] || .04) * af / 3 : 0;
+      const load = af >= 4 && af <= 12 ? Math.sin((af - 4) * Math.PI / 8) : 0;
+      const action = Fig.actionTravel(af);
+      const forward = (pistol ? .45 : compact ? .245 : .31) + (crouch ? .1 : 0);
+      const high = pistol ? .43 : id === 'arifle' ? .338 : compact ? .365 : pump ? .4 : .37;
+      hR = [forward - kick - load * .1, .055 + load * .055, pz + high + kick * .55 - load * .17];
+      J.shL[0] += .108; J.shR[0] -= .015;
+      J.neck[0] += .035 - kick * .55; J.head[0] += .054 - kick * .77;
+      J.head[1] += .028; J.head[2] -= pistol ? .012 : .025;
+      const reach = pistol ? -.012 : pump ? .22 - action * .102 : compact ? .29 : .304;
+      hL = add(hR, [reach, pistol ? -.052 : -.024, pistol ? -.034 : pump ? -.049 : .033]);
+      // The support arm holds the rifle steady as the trigger hand works the bolt.
+      if (id === 'rifle' && action) {
+        J.stockGrip = hR;
+        hR = add(hR, [.08 - .106 * action, .025, .04 + .107 * action]);
+      }
+      if (load > 0) {
+        const fetch = Math.max(0, 1 - Math.abs(af - 8) / 2);
+        const port = add(hR, [pistol ? 0 : .115, -.048, id === 'rifle' ? .087 : -.105]);
+        hL = lerp3(hL, lerp3(port, [.14, -.19, pz + .005], fetch), Math.min(1, load * 1.65));
+      }
+      hintL = [-.25, -.36, -.94]; hintR = [-.2, .48, -.82];
     }
     else if (arms === 'light') { hR = [0.36, 0.2, pz + 0.37]; hL = [Math.sin(ph) * swing, -0.26, pz + 0.17]; hintR = [0, 0.6, -0.5]; }
     // Fire extinguisher: right hand on the valve/lever, left hand cradling the lower cylinder.
@@ -1695,11 +1713,12 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     }
     if (!headDone) drawHead();
     const ha = pr(J.handR), hb = pr(J.handL);
+    const stock = J.stockGrip && pr(J.stockGrip);
     // World-relative wrist joints. The renderer uses these to put the muzzle flash and the
     // bullet tracer at the barrel the sprite actually drew, instead of guessing from the torso.
     const rot = q => [q[0] * ca - q[1] * sa, q[0] * sa + q[1] * ca, q[2]];
-    return { c, ox, oy, hand: [ha.x, ha.y], hand2: [hb.x, hb.y], handW: rot(J.handR), hand2W: rot(J.handL),
-      handD: ha.d, hand2D: hb.d, bodyD: pr(J.pel).d, head: [hp.x, hp.y] };
+    return { c, ox, oy, hand: [ha.x, ha.y], hand2: [hb.x, hb.y], handW: rot(J.handR), hand2W: rot(J.handL), shotGrip: J.shotGrip && rot(J.shotGrip),
+      stock: stock && [stock.x, stock.y], handD: ha.d, hand2D: hb.d, bodyD: pr(J.pel).d, head: [hp.x, hp.y] };
   }
 
   const cache = new Map();

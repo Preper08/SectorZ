@@ -813,7 +813,10 @@
           Math.min(10, Math.round((1 - remaining / p.atkTotal) * 10)))
           : Math.min(4, Math.floor((1 - p.atkT / p.atkTotal) * 5));
       }
-      else if (gun) { p.pose.arms = h && h.id === 'shotgun' ? 'aimPump' : 'aim'; p.pose.af = 0; } else if (h && h.id === 'fireextinguisher') { p.pose.arms = 'extinguisher'; p.pose.af = 0; } else if (h && h.id === 'repairkit') { p.pose.arms = 'carry'; p.pose.af = 0; } else if (P.equip.light && p.lightOn && !mel) { p.pose.arms = 'light'; } else if (mel && p.aiming) { p.pose.arms = 'walk'; } else { p.pose.arms = h ? 'walk' : 'idleEmpty'; p.pose.af = 0; }
+      else if (gun) {
+        p.pose.arms = h.id === 'shotgun' ? 'aimPump' : 'aim';
+        p.pose.af = DSZ.Fig.gunFrame(p, h, p.heldDef);
+      } else if (h && h.id === 'fireextinguisher') { p.pose.arms = 'extinguisher'; p.pose.af = 0; } else if (h && h.id === 'repairkit') { p.pose.arms = 'carry'; p.pose.af = 0; } else if (P.equip.light && p.lightOn && !mel) { p.pose.arms = 'light'; } else if (mel && p.aiming) { p.pose.arms = 'walk'; } else { p.pose.arms = h ? 'walk' : 'idleEmpty'; p.pose.af = 0; }
       p.pose.grip = h && (h.id === 'bat' || h.id === 'spear') ? 'two' : null;
       // The figure needs the weapon id and type to place each hand at the right grip point.
       p.pose.held = h ? h.id : null;
@@ -872,7 +875,12 @@
         if (!h) { // fists
           const fd = I.fists; p.cool = fd.rate; p.atkT = p.atkTotal = 0.3; p.atkDone = false; p.atkDef = fd; p.atkItem = null; p.stamina = Math.max(0, p.stamina - fd.stam); }
         else if (gun) {
-          if (h.mag > 0) { h.mag--; p.cool = p.heldDef.rate; E.shoot(S, p, p.heldDef, h); h.dur -= 0.12; if (h.dur <= 0) { Game.toast(S, 'Weapon jammed beyond repair!', 'bad'); Inv.removeItem(P, h); } }
+          if (h.mag > 0) {
+            h.mag--; p.cool = p.heldDef.rate; p.shotItem = h;
+            if (p.pose.arms === 'aim' || p.pose.arms === 'aimPump') p.pose.af = 0;
+            E.shoot(S, p, p.heldDef, h); h.dur -= 0.12;
+            if (h.dur <= 0) { Game.toast(S, 'Weapon jammed beyond repair!', 'bad'); Inv.removeItem(P, h); }
+          }
           else { A.play('empty', p.x, p.y, 0.6); p.cool = 0.3; if (Inv.count(P, p.heldDef.ammo) > 0) Game.reload(S); else Game.toast(S, 'Out of ammo'); }
         } else if (mel) { if (p.stamina > p.heldDef.stam * 0.5) { p.cool = p.heldDef.rate; p.atkT = p.atkTotal = Math.min(0.45, p.heldDef.rate * 0.7); p.atkDone = false; p.atkDef = p.heldDef; p.atkItem = h; p.stamina = Math.max(0, p.stamina - p.heldDef.stam); } }
         else if (p.heldDef.type === 'food' || p.heldDef.type === 'drink' || p.heldDef.type === 'med') { if (In.mouse.clicked) { Game.useItem(S, h); if (!P.hot[P.sel]) P.sel = -1; p.cool = 0.5; } }

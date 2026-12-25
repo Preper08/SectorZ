@@ -332,7 +332,16 @@
       add('Grip', two ? 'Two hands' : 'One hand');
       add('Attack', two ? 'LMB' : 'LMB right · RMB left');
     }
-    if (d.type === 'gun') { add('Magazine', it.mag + ' / ' + d.mag); add('Ammo', I[d.ammo].name); add('Range', d.range); }
+    if (d.type === 'gun') {
+      add('Magazine', it.mag + ' / ' + d.mag);
+      add('Ammo', I[d.ammo].name);
+      if (S) add('In reserve', Inv.count(S.player.inv, d.ammo));
+      add('Range', d.range);
+      add('Fire mode', d.auto ? 'Automatic' : d.id === 'shotgun' ? 'Pump' : d.id === 'rifle' ? 'Bolt action' : 'Semi-auto');
+      add('Shot interval', d.rate + ' s');
+      add('Reload', d.reload + ' s');
+      add('Noise', S && S.worldMode === 'living' ? d.noise * 3 + 4 : d.noise);
+    }
     if (it.dur !== undefined && d.dur) add('Condition', Math.max(0, Math.round(it.dur / d.dur * 100)) + '%');
     if (d.food) add('Food', '+' + d.food); if (d.water) add('Water', (d.water > 0 ? '+' : '') + d.water); if (d.heal) add('Health', '+' + d.heal);
     const wearable = S && (d.type === 'clothes' || d.type === 'bag') && d.slot;
@@ -567,10 +576,10 @@
       : { arms: 'idleEmpty', af: 0, legs: 'idle', lf: 0, face: true };
     const sp = DSZ.Fig.get(DSZ.Fig.playerSpec(S.player.look), charAng, pose);
     let left = 0, top = 0, right = sp.c.width, bottom = sp.c.height;
-    if (hdef && hdef.type === 'melee') {
-      for (const [px, py] of DSZ.Render.meleeBounds(hdef, charAng, pose, sp)) {
+    if (hdef && (gun || hdef.type === 'melee')) {
+      for (const [px, py] of DSZ.Render.weaponBounds(hdef, charAng, pose, sp)) {
         left = Math.min(left, px - 7); top = Math.min(top, py - 7);
-        right = Math.max(right, px + 7); bottom = Math.max(bottom, py + 7);
+        right = Math.max(right, px + 7); bottom = Math.max(bottom, py + (gun ? 11 : 7));
       }
     }
     const sc = Math.min((cv.width - 16) / (right - left), (cv.height - 16) / (bottom - top));
@@ -578,15 +587,10 @@
     x.imageSmoothingEnabled = false;
     const drawWeapon = () => {
       if (!hdef || !DSZ.Render.drawHeldTo) return;
-      // Preview uses the world weapon renderer at world scale for melee, so the paper doll shows
-      // exactly the same proportions as gameplay. Guns are only a few pixels long at that scale,
-      // so they keep the small preview boost.
-      const big = hdef.type === 'gun' ? 1.3 : 1;
-      const fake = { ang: charAng, pose: { arms: pose.arms, af: pose.af, grip: pose.grip }, muzzle: 0, lightOn: false };
-      x.save(); x.translate(dx, dy); x.scale(sc * big, sc * big);
-      const anchor = sp.hand; // the shotgun is anchored to the trigger hand
-      const hx = (anchor[0] + sp.ox) / big, hy = (anchor[1] + sp.oy) / big;
-      const hx2 = (sp.hand2[0] + sp.ox) / big, hy2 = (sp.hand2[1] + sp.oy) / big;
+      const fake = { ang: charAng, pose, muzzle: 0, lightOn: false };
+      x.save(); x.translate(dx, dy); x.scale(sc, sc);
+      const hx = sp.hand[0] + sp.ox, hy = sp.hand[1] + sp.oy;
+      const hx2 = sp.hand2[0] + sp.ox, hy2 = sp.hand2[1] + sp.oy;
       DSZ.Render.drawHeldTo(x, hdef, fake, hx, hy, S.player.look.skinCol || [214, 166, 128], hx2, hy2);
       x.restore();
     };
