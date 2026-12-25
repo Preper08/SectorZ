@@ -1444,10 +1444,15 @@
     else if (it.id === 'fireextinguisher') { L = wf ? wf.len : 0.1; th = wf ? wf.th : 6; el = 0; }
     else if (it.id === 'repairkit') { L = wf ? wf.len : 0.1; th = wf ? wf.th : 6; el = 0; }
     else return;
+    // Scale the model from the grip, including preview bounds and visual effects.
+    // The collision ray in muzzleWorld uses the original weapon dimensions.
+    const weapon = it.type === 'gun' || it.type === 'melee';
+    if (weapon) L *= L < .4 ? 1.12 : L > .9 ? 1.06 : 1.09;
     const axis = melee ? melee.axis : [Math.cos(el), 0, Math.sin(el)];
     const dx = (ca * axis[0] - sa * axis[1]) * L, dy = (sa * axis[0] + ca * axis[1]) * L, dz = axis[2] * L;
     if (!measure) ctx.lineCap = 'round';
     const seg = (x1, y1, x2, y2, w, c) => { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = w + 1.5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+    const modelSeg = weapon ? (x1,y1,x2,y2,w,c) => seg(x1,y1,x2,y2,w*1.07,c) : seg;
     const hl = (x1, y1, x2, y2, w) => { ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1 - 0.8); ctx.lineTo(x2, y2 - 0.8); ctx.stroke(); };
     // Include vertical motion in the direction as well as length. For long handles
     // the two projected wrists define the actual shaft even at full arm extension.
@@ -1473,12 +1478,12 @@
     const bx = ox - (dx - dy) * 32 * 0.18, by = oy - (dx + dy) * 16 * 0.18 + dz * ZU * 0.18;
     // point at distance t (px) along the axis from the hand, offset n px to the side
     const P0 = (t, n) => [ox + px * t + nx * (n || 0), oy + py * t + ny * (n || 0)];
-    const segT = (t0, t1, n0, n1, w, c) => { const A2 = P0(t0, n0), B2 = P0(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
+    const segT = (t0, t1, n0, n1, w, c) => { const A2 = P0(t0, n0), B2 = P0(t1, n1); modelSeg(A2[0], A2[1], B2[0], B2[1], w, c); };
     // Screen-vertical helpers: world-down always projects straight down, so blades, hooks
     // and highlights keep the same side of the shaft at every heading (the perpendicular
     // nx/ny flips with the weapon axis and made melee details rotate around the handle).
     const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
-    const segV = (t0, t1, n0, n1, w, c) => { const A2 = V(t0, n0), B2 = V(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
+    const segV = (t0, t1, n0, n1, w, c) => { const A2 = V(t0, n0), B2 = V(t1, n1); modelSeg(A2[0], A2[1], B2[0], B2[1], w, c); };
 
     // full screen-space length of the weapon (behind-hand part + held part) in px
     const TOT = melee ? Math.max(L * 23, Math.hypot(tipx - ox, tipy - oy) * 1.35)
@@ -1501,7 +1506,7 @@
         ctx.strokeStyle = c; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.moveTo(f0[0], f0[1]); ctx.lineTo(f1[0], f1[1]); ctx.stroke();
       }
-      if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood, px, py, nx, ny, fx, fy, tipx, tipy, p, it,
+      if (wf) wf.draw({ V, segV, segT, P0, seg: modelSeg, hl, ctx, TOT, th, col, dark, wood, px, py, nx, ny, fx, fy, tipx, tipy, p, it,
         loading, kick, action, magOut,
         muzzleT: wf.muzzleT !== undefined ? wf.muzzleT : 0.9 });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); } // unknown gun fallback
@@ -1545,7 +1550,7 @@
       return;
     }
     if (it.type === 'melee') {
-      if (wf) wf.draw({ V: P0, segV: segT, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
+      if (wf) wf.draw({ V: P0, segV: segT, segT, P0, seg: modelSeg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); } // unknown melee fallback
       if (skin && melee) {
         const color = 'rgb(' + skin.join(',') + ')';
