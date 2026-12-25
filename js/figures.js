@@ -298,6 +298,14 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     if (cf) cf(J, cap, shirt, !!spec.vestId, pr, quad);
   }
 
+  // Narrow trim around a rounded garment, visible at the same width from every angle.
+  const fur = [246, 239, 218];
+  function trimBand(cap, pr, center, width, radius, color, depth) {
+    const side = [pr([1, 0, 0]).x / SC, pr([0, 1, 0]).x / SC, 0];
+    const edge = mul(side, width - radius);
+    cap(sub(center, edge), add(center, edge), radius, color, { d: depth });
+  }
+
   // arms: upper arm + forearm with IK elbow, sleeve or bare skin
   function drawArms(J, spec, cap, rb, skin, shirt, pr) {
     const sleeve = spec.sleeve || shirt;
@@ -308,6 +316,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       cap(J.shR, J.elR, rb + 0.012, sleeve); cap(J.elR, r, rb + 0.008, sleeve);
       cap(l, J.handL, rb * 0.85, spec.glove || skin);
       cap(r, J.handR, rb * 0.85, spec.glove || skin);
+      if (spec.bodyId === 'santacoat') {
+        for (const [el, hand] of [[J.elL, J.handL], [J.elR, J.handR]]) {
+          const cuff = lerp3(el, hand, .7);
+          const depth = Math.max(pr(cuff).d, pr(lerp3(el, hand, .41)).d) + .015;
+          cap(cuff, cuff, .079, fur, { d: depth });
+        }
+      }
     } else {
       cap(J.shL, J.elL, rb + 0.008, sleeve); cap(J.elL, J.handL, rb, spec.glove || skin);
       cap(J.shR, J.elR, rb + 0.008, sleeve); cap(J.elR, J.handR, rb, spec.glove || skin);
@@ -336,13 +351,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // side pouch or strap can sit behind the near arm; the kind only breaks exact depth ties.
     const bcap = (a, b, r, col, extra) => cap(a, b, r, col, Object.assign({ kind: 'bag' }, extra || {}));
     if (sack) {
-      // Santa's toy sack: a bulging red canvas bag with a gathered neck and white fur tie,
-      // slung further back than a normal pack so it reads as a full sack over the shoulder.
-      const dk = spec.bag.map(v => v * 0.65), white = [242, 240, 232];
-      bcap(bp(-0.06, -0.16, -0.18), bp(-0.06, 0.16, 0.14), 0.19, spec.bag); // bulging body
-      bcap(bp(-0.08, -0.11, 0.15), bp(-0.08, 0.11, 0.15), 0.1, dk); // gathered neck
-      bcap(bp(-0.1, -0.09, 0.22), bp(-0.1, 0.09, 0.22), 0.075, white); // white fur tie / cuff
-      bcap(bp(-0.17, -0.1, -0.08), bp(-0.17, 0.1, 0.1), 0.025, dk); // canvas fold
+      // Wide canvas base, gathered mouth and a gold cord tied around the neck.
+      const wine = spec.bag.map((v, i) => v * [.76, .58, .86][i]);
+      bcap(bp(-.055, -.065, -.1), bp(-.055, .065, -.1), .19, wine);
+      bcap(bp(-.055, 0, -.07), bp(-.04, .035, .085), .17, wine);
+      bcap(bp(-.04, -.04, .235), bp(-.04, .11, .235), .076, spec.bag);
+      const knot = bp(-.04, .035, .155);
+      trimBand(bcap, pr, knot, .108, .031, [255, 192, 65], pr(knot).d + .09);
     } else if (small) {
       // Fanny pack: small pouch on the lower back / hip. It sits much lower than the tall torso
       // capsule, so at rear and side headings its natural depth lost to the shirt and the pouch
@@ -665,12 +680,16 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       cap([J.shL[0], J.shL[1], J.shL[2] + 0.02], [J.neck[0], J.shL[1] * 0.7, J.neck[2] - 0.02], 0.085, shirt);
       cap([J.shR[0], J.shR[1], J.shR[2] + 0.02], [J.neck[0], J.shR[1] * 0.7, J.neck[2] - 0.02], 0.085, shirt);
       cap([J.pel[0] + 0.02, 0, J.pel[2] - 0.02], [J.neck[0], 0, J.neck[2] - 0.06], 0.16, shirt, { hem: true });
-      cap([J.pel[0] + 0.02, -0.13, J.pel[2] - 0.03], [J.pel[0] + 0.02, 0.13, J.pel[2] - 0.03], 0.042, white); // fur hem
+      const center = lerp3(J.pel, J.neck, .5), depth = pr(center).d;
+      trimBand(cap, pr, add(J.pel, [0, 0, -.07]), .17, .044, fur, depth + .018);
       if (!covered) {
-        const xf = J.pel[0] + 0.16;
-        cap([xf, 0, J.pel[2] + 0.02], [xf, 0, J.neck[2] - 0.08], 0.026, white); // white front trim
-        cap([J.pel[0] + 0.02, -0.15, J.pel[2] + 0.14], [J.pel[0] + 0.02, 0.15, J.pel[2] + 0.14], 0.028, [28, 28, 32]); // black belt
-        cap([xf + 0.01, -0.03, J.pel[2] + 0.14], [xf + 0.01, 0.03, J.pel[2] + 0.14], 0.022, gold); // buckle
+        const waist = lerp3(J.pel, J.neck, .27), front = pr([1, 0, 0]).d;
+        trimBand(cap, pr, waist, .176, .051, [32, 24, 27], depth + .044);
+        if (front > 0) {
+          const seam = t => add(lerp3(J.pel, J.neck, t), [.145, 0, 0]);
+          cap(seam(.02), seam(.89), .034, white, { d: depth + .03 });
+          trimBand(cap, pr, seam(.27), .038 + front * .025, .037, gold, depth + .06);
+        }
       }
     }
   };
@@ -938,19 +957,36 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       x.beginPath(); x.ellipse(hp.x, top + hr * 0.14, r * 0.36, hr * 0.12, 0, 0, Math.PI); x.stroke();
     },
     // Santa hat: long drooping red felt cone with a white fur brim and a pom-pom at the tip.
-    santahat: (x, spec, hp, ht, hr, rgb) => {
-      const white = [244, 242, 234], base = hp.y - hr * 0.08;
-      const tipX = ht.x - hr * 0.55, tipY = ht.y - hr * 1.55;
-      x.fillStyle = rgb(spec.hat, 1); x.beginPath();
-      x.moveTo(hp.x - hr * 1.05, base);
-      x.quadraticCurveTo(hp.x - hr * 0.85, ht.y - hr * 0.9, tipX, tipY);
-      x.quadraticCurveTo(hp.x + hr * 0.65, ht.y - hr * 0.75, hp.x + hr * 1.05, base);
-      x.closePath(); x.fill();
-      x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.2; x.stroke();
-      x.strokeStyle = rgb(white, 1); x.lineWidth = 5; x.lineCap = 'round';
-      x.beginPath(); x.ellipse(hp.x, base, hr * 1.06, hr * 0.26, 0, Math.PI, 2 * Math.PI); x.stroke();
-      x.fillStyle = rgb(white, 1); x.beginPath(); x.arc(tipX, tipY - 1, hr * 0.27, 0, 7); x.fill();
-      x.strokeStyle = 'rgba(0,0,0,0.4)'; x.lineWidth = 1; x.stroke();
+    santahat: (x, spec, hp, ht, hr, rgb, pr) => {
+      const f = pr([1, 0, 0]), side = f.x / SC;
+      x.save(); x.translate(hp.x, hp.y); x.scale(hr, hr);
+      const oval = (a, b, w, h, color) => {
+        x.fillStyle = color; x.beginPath(); x.ellipse(a, b, w, h, 0, 0, 7); x.fill();
+      };
+      if (f.d > -.05) {
+        const chin = side * .88, y = .49 + f.d * .42;
+        oval(chin, y + .33, .71, .78, '#c7c4c0');
+        oval(chin + .1 * side, y + .28, .62, .68, '#fff8e6');
+        for (const s of [-1, 1]) oval(chin + s * .36, y, .43, .22, '#fffef5');
+        oval(chin, y - .12, .23, .17, '#e99a76');
+      }
+      // The folded crown trails behind the head; leave the eyes below the brim.
+      const tip = -1.4 * side - .94 * f.d;
+      const felt = x.createLinearGradient(-1, -1.5, 1, 0);
+      felt.addColorStop(0, rgb(spec.hat, 1.32)); felt.addColorStop(1, rgb(spec.hat, .65));
+      x.fillStyle = felt; x.strokeStyle = '#39131c'; x.lineWidth = .16;
+      x.beginPath(); x.moveTo(-1.06, -.24);
+      x.bezierCurveTo(-1, -1.46, -.38, -1.92, tip * .5, -1.83);
+      x.bezierCurveTo(.45, -1.81, 1, -1.32, 1.06, -.24);
+      x.closePath(); x.stroke(); x.fill();
+      x.beginPath(); x.moveTo(tip * .5, -1.64);
+      x.quadraticCurveTo(tip, -1.65, tip, -1);
+      x.lineWidth = .48; x.strokeStyle = rgb(spec.hat, .91); x.stroke();
+      oval(0, -.25, 1.23, .38, '#bdbdc2');
+      oval(0, -.36, 1.21, .31, '#fff9e9');
+      oval(tip, -.99, .44, .44, '#c8c4bc');
+      oval(tip - .05, -1.07, .37, .37, '#fffef6');
+      x.restore();
     }
   };
 
@@ -1250,9 +1286,9 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       const s = sc === undefined ? 1 : sc, white = [242, 240, 232], dk = [20, 20, 24];
       [[J.kneeL, J.footL, shin && shin.L], [J.kneeR, J.footR, shin && shin.R]].forEach(([kne, ft, sd]) => {
         const front = Math.max(pr(ft).d, pr(kne).d, sd || -Infinity) + 0.05;
-        const t0 = lerp3(kne, ft, J.crouch ? 0.3 : 0.08), t1 = ft;
+        const t0 = lerp3(kne, ft, J.crouch ? 0.34 : 0.22), t1 = ft;
         cap([t0[0], t0[1], t0[2] + 0.01 * s], [t1[0], t1[1], t1[2] + 0.015 * s], 0.08 * s, shoes, { d: front }); // black shaft
-        cap([t0[0], t0[1] - 0.04 * s, t0[2] + 0.02 * s], [t0[0], t0[1] + 0.04 * s, t0[2] + 0.02 * s], 0.075 * s, white, { d: front + 0.012 }); // white fur cuff
+        trimBand(cap, pr, t0, .099 * s, .034 * s, white, front + .09);
         cap([ft[0] - 0.055 * s, ft[1], ft[2] + 0.025 * s], [ft[0] + 0.135 * s, ft[1], ft[2] + 0.025 * s], 0.05 * s, shoes, { d: front }); // toe box
         cap([ft[0] - 0.055 * s, ft[1], ft[2] + 0.004 * s], [ft[0] + 0.135 * s, ft[1], ft[2] + 0.004 * s], 0.038 * s, dk, { sole: true, d: front + 0.01 });
       });
@@ -1380,7 +1416,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 0.8; x.beginPath();
       if (spec.hat) x.arc(hp.x, hp.y, hr, 0.08, Math.PI - 0.08);
       else x.arc(hp.x, hp.y, hr, 0, 7);
-      x.stroke();
+      if (spec.headId !== 'santahat' || fv < -.05) x.stroke();
     };
     let headDone = false; const hd = pr(J.head).d;
     for (const p of parts) {
@@ -1493,7 +1529,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // Appearance overrides come from the character screen; old saves / NPCs keep the defaults.
     // They must be part of the cache id or two looks with the same outfit would share a sprite.
     const skin = eq.skinCol || SKIN[1], hair = eq.hairCol || HAIR[1], bald = !!eq.bald, pants = eq.legsCol || skin;
-    const fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'hoodie', 'sweater', 'padded'].indexOf(eq.bodyId) >= 0;
+    const fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'hoodie', 'sweater', 'padded', 'santacoat'].indexOf(eq.bodyId) >= 0;
     // Colours are part of the sprite's identity. Without them, two tints of the same item share
     // a cache key and the rendered colour appears to change whenever the pose or angle changes.
     const ck = c => c ? c.join(',') : '-';
