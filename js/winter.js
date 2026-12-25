@@ -37,8 +37,9 @@
         const b = y + height * (.09 * d + rand() * .035 + .015 * Math.sin(i));
         rect(x + i, b - height * .094, 1, height * (.1 + rand() * .035), '#07182c');
         rect(x + i, b - height * .105, 1, height * .08, '#104039');
-        rect(x + i, b - height * .108, 1, height * (.016 + rand() * .026), i < 0 ? '#739bc0' : '#405a81');
-        if (rand() > .35) rect(x + i, b - height * .107, 1, height * .012, i < 0 ? '#c1e3f5' : '#7b9dbc');
+        const snow = rand();
+        if (snow > .45) rect(x + i, b - height * .105, 1, 1 + snow * 1.5, i < 0 ? '#739bc0' : '#405a81');
+        if (rand() > .75) rect(x + i, b - height * .105, 1, 1, i < 0 ? '#c1e3f5' : '#7b9dbc');
       }
     }
   }
@@ -48,7 +49,7 @@
     glow(x, y, 7, color + 'b0'); disk(x, y, 1, color); rect(x, y, 1, 1, '#fff7bc');
   }
   // Small snowdrift under the presents and boots.
-  for (const [x, y, w, h] of [[482, 262, 56, 10], [445, 271, 50, 8], [421, 275, 32, 6]]) {
+  for (const [x, y, w, h] of [[486, 262, 41, 5], [421, 274, 23, 3]]) {
     for (let i = -h; i <= h; i++) {
       const span = w * Math.sqrt(1 - (i / h) ** 2);
       rect(x - span, y + i, span * 2, 1, i < 2 ? '#c1e0f6' : '#7090b7');
@@ -79,7 +80,7 @@
     '  kkRkkkssssssss', '   kRRRrrssssss', '   RRRRrrrrrb', '   wwwwwbbbb', '    rrr  rrr',
     '    rrr  rrr', '    kk   kkk', '   kkk   kkk', '  kkkk  kkkk'
   ];
-  for (let i = 0; i < 14; i++) rect(405 + rand() * 17, 274 + rand() * 4, 32, 2, '#16254680');
+  rect(408, 274, 29, 2, '#16254680');
   sprite.forEach((row, y) => [...row].forEach((key, x) => {
     if (palette[key]) rect(401 + x * 3, 206 + y * 3, 3, 3, palette[key]);
   }));
