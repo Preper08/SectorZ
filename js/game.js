@@ -19,6 +19,8 @@
     DSZ.Gen.allowBathroom = true;
     const Gn = DSZ.Gen;
     const S = Game.S = {
+      // Saves made before mode selection used nightly waves.
+      worldMode: saved ? (saved.worldMode || 'horde') : DSZ.settings.worldMode,
       seed, time: 0, hour: C.START_HOUR, day: 1, difficulty: difficulty, cam: { x: 0, y: 0, zoom: 1, tz: 1, shake: 0 }, player: null, zombies: [], cars: [], drops: [], particles: [], decals: [], tracks: [], snowCover: 0, bullets: [], glowLights: [], noiseEvents: [],
       weather: { rain: 0, target: 0, snow: 0, targetSnow: 0, temp: 12, anom: -6 + Math.random() * 10, front: 'clear', phase: 'hold', dur: 90, pt: 90, peak: 0, flash: 0, thunder: 0, lt: 30 }, stats: { kills: 0, distance: 0, looted: 0, built: 0 }, muzzle: 0, focus: null, build: { active: false, def: null, tile: null, ok: false, rot: 0, tab: 'Walls', itemId: null },
       carInput: { thr: 0, str: 0, hand: false }, toasts: [], state: 'play', search: null, prying: null, sleeping: null, spawnT: 20, saveT: 60, cinema: 0, paused: false, mouse: { wx: 0, wy: 0 },
@@ -49,7 +51,8 @@
     }
     P.sel = -1;
     // world population (Gen.generate already scaled the list by difficulty density)
-    for (const z of Gn.zombieSpawns) E.spawnZombie(S, z[0], z[1], z[2], undefined, z[3]);
+    if (S.worldMode === 'living') DSZ.Population.init(S, saved && saved.population);
+    else for (const z of Gn.zombieSpawns) E.spawnZombie(S, z[0], z[1], z[2], undefined, z[3]);
     // static scene dressing queued by the generator (hospital blood pools)
     for (const d of Gn.decals || []) E.decal(S, d);
     for (const c of Gn.carSpecs) E.spawnCar(S, c);
@@ -68,7 +71,7 @@
     else Game.placeStarterBat(S);
     // god mode (admin): start empty with an empty pack; gear comes from the admin list
     if (DSZ.settings.godmode) Game.godKit(S);
-    Game.toast(S, 'Find supplies. Stay quiet. Survive the night.');
+    Game.toast(S, S.worldMode === 'living' ? 'Living Dead World · Stay quiet. Noise draws the dead.' : 'Horde Mode · Prepare for nightly waves.');
     DSZ.emit('newgame', S);
     return S;
   };
@@ -421,7 +424,7 @@
     if (In.mouse.clicked && b.ok) {
       if (itemId) { if (!DSZ.settings.godmode) Inv.take(p.inv, itemId, 1); } // carried item: exactly one, only now
       else if (!DSZ.settings.godmode) Inv.payBuild(p.inv, b.def); // god mode: build for free
-      Game.placeBase(S, b.def, tx, ty, b.rot); A.play('build', tx + 0.5, ty + 0.5, 1); E.debris(S, tx + 0.5, ty + 0.5, 0.6, 8, '#8a6a44'); E.noise(S, tx + 0.5, ty + 0.5, 12); S.stats.built++;
+      Game.placeBase(S, b.def, tx, ty, b.rot); A.play('build', tx + 0.5, ty + 0.5, 1); E.debris(S, tx + 0.5, ty + 0.5, 0.6, 8, '#8a6a44'); E.noise(S, tx + 0.5, ty + 0.5, S.worldMode === 'living' ? 30 : 12); S.stats.built++;
       if (itemId && !DSZ.settings.godmode && !Inv.has(p.inv, itemId)) Game.setBuild(S, false); // placed the last one: leave placement mode
     } else if (In.mouse.clicked && !b.ok && b.why) Game.toast(S, b.why);
     if (In.mouse.rclicked || In.pressed('KeyX')) {
@@ -606,11 +609,11 @@
       // continuously and keeps drawing zombies from a long way off.
       if (In.pressed('KeyN') && DSZ.CarArt.K(c.kind).hasSiren) {
         c.sirenOn = !c.sirenOn; c.sirenT = 0; A.play('click');
-        if (c.sirenOn) E.noise(S, c.x, c.y, 55);
+        if (c.sirenOn) E.noise(S, c.x, c.y, S.worldMode === 'living' ? 150 : 55);
       }
       if (c.sirenOn) {
         c.sirenT -= dt;
-        if (c.sirenT <= 0) { c.sirenT = 0.65; E.noise(S, c.x, c.y, 50); }
+        if (c.sirenT <= 0) { c.sirenT = 0.65; E.noise(S, c.x, c.y, S.worldMode === 'living' ? 150 : 50); }
         A.siren(true);
       } else A.siren(false);
       if (c.engineOn) { A.engine(true, Math.min(1, Math.abs(c.speed) / 12 + (k.thr ? 0.18 : 0.05)), 1); if (c.fuel <= 0) c.engineOn = false; } else A.engine(false);
@@ -754,7 +757,20 @@
     // infection: fever saps stamina recovery; severe cases also burn it faster while running
     if (p.running && p.moving) p.stamina = Math.max(0, p.stamina - 13 * dt * (p.infection > 60 ? 1.3 : 1));
     else { let rg = p.moving ? 6 : 14; if (p.infection > 60) rg *= 0.25; else if (p.infection > 30) rg *= 0.5; else if (p.infection > 0) rg *= 0.75; p.stamina = Math.min(100, p.stamina + rg * dt); }
-    if (p.moving) { p.stepT -= dt * sp / 2.4; if (p.stepT <= 0) { p.stepT = 1; const shoe = P.equip.feet ? I[P.equip.feet.id] : null; const base = shoe && shoe.quiet !== undefined ? shoe.quiet : 4; const nz = p.running ? 9 : (p.sneak ? 1.2 : (p.crouch ? Math.min(2.2, base * 0.55) : base)); addTrack(S, p); A.play(p.running ? 'stepRun' : 'step', p.x, p.y, (p.sneak ? 0.3 : (p.crouch ? 0.4 : 0.6)) * (1 - 0.4 * snowQuiet), 20); E.noise(S, p.x, p.y, nz * (1 - 0.4 * snowQuiet)); } }
+    if (p.moving) {
+      p.stepT -= dt * sp / 2.4;
+      if (p.stepT <= 0) {
+        p.stepT = 1;
+        const shoe = P.equip.feet ? I[P.equip.feet.id] : null;
+        const base = shoe && shoe.quiet !== undefined ? shoe.quiet : 4;
+        const living = S.worldMode === 'living';
+        const nz = p.running ? (living ? 12 : 9) : p.sneak ? 1.2 :
+          p.crouch ? Math.min(2.2, base * .55) : base * (living ? 1.25 : 1);
+        addTrack(S, p);
+        A.play(p.running ? 'stepRun' : 'step', p.x, p.y, (p.sneak ? .3 : (p.crouch ? .4 : .6)) * (1 - .4 * snowQuiet), 20);
+        E.noise(S, p.x, p.y, nz * (1 - .4 * snowQuiet));
+      }
+    }
     p.ph += sp * dt * 5.3;
     // ---- pose
     const gun = p.heldDef && p.heldDef.type === 'gun', mel = p.heldDef && p.heldDef.type === 'melee';
@@ -1086,7 +1102,7 @@
     const isNight = night > 0.35;
     if (isNight && !H.active) { // dusk: a new night begins
       H.active = true; H.announced = false; H.night = S.day; H.spawned = 0; H.killed = 0;
-      H.left = Math.round((10 + S.day * 3.5) * (DSZ.DIFFCUR ? DSZ.DIFFCUR.horde : 1)); // grows with the day count and the difficulty
+      H.left = S.worldMode === 'living' ? 0 : Math.round((10 + S.day * 3.5) * (DSZ.DIFFCUR ? DSZ.DIFFCUR.horde : 1));
       H.surgeT = 18; // first wave shortly after dark
     } else if (!isNight && H.active) { // dawn: night survived
       H.active = false; H.nights++;
@@ -1094,7 +1110,7 @@
       Game.toast(S, 'Dawn. You survived night ' + H.night + (kills > 0 ? ' - ' + kills + ' put down.' : '.'), 'good');
       S.stats.nights = H.nights;
     }
-    if (!H.active) return;
+    if (!H.active || S.worldMode === 'living') return;
     if (!H.announced) { H.announced = true; Game.toast(S, 'Night ' + S.day + ': they are coming...', 'bad'); A.play('scream', p.x, p.y, 1.1); }
     H.surgeT -= dt;
     if (H.surgeT > 0 || H.left <= 0) return;
@@ -1320,7 +1336,12 @@
       const x = S.player.x + Math.cos(a) * d, y = S.player.y + Math.sin(a) * d;
       if (!W.insideBuilding(x, y)) E.particle(S, { type: 'splash', x, y, z: 0, vx: 0, vy: 0, vz: 0, life: 0.35 });
     }
-    // dynamic zombie spawns around the player
+    // Living worlds never use the player-centred trickle of reinforcements.
+    if (S.worldMode === 'living') {
+      DSZ.Population.update(S, dt, night);
+      return;
+    }
+    // Classic Horde Mode: dynamic zombie spawns around the player
     S.spawnT -= dt;
     if (S.spawnT <= 0) {
       S.spawnT = 14 - night * 6 + Math.random() * 8; const p = S.player;
@@ -1410,7 +1431,7 @@
       // The second dawn is 36.8 hours after the 17.2 start.
       if (elapsed >= 36.8) {
         q.done = true;
-        Game.toast(S, 'You held the base through the horde.'); A.play('pickup');
+        Game.toast(S, S.worldMode === 'living' ? 'Your shelter held until dawn.' : 'You held the base through the horde.'); A.play('pickup');
       }
     }
   };
@@ -1455,6 +1476,7 @@
   function savePayload(S, mods, base) {
     const p = S.player;
     return {
+      worldMode: S.worldMode, population: S.worldMode === 'living' ? DSZ.Population.save(S) : undefined,
       horde: { active: S.horde.active, night: S.horde.night, announced: S.horde.announced, surgeT: S.horde.surgeT, spawned: S.horde.spawned, left: S.horde.left, nights: S.horde.nights, killed: S.horde.killed || 0 },
       objectives: { step: S.objectives.step, doors: S.objectives.doors.slice(), done: S.objectives.done,
         phase: S.objectives.phase, buildBase: S.objectives.buildBase, built: S.objectives.built, repaired: S.objectives.repaired },

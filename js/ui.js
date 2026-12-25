@@ -50,6 +50,15 @@
     const syncDiff = () => { els.diffbtns.querySelectorAll('.diff').forEach(b => b.classList.toggle('on', b.dataset.diff === DSZ.settings.difficulty)); };
     els.diffbtns.querySelectorAll('.diff').forEach(b => b.onclick = () => { DSZ.settings.difficulty = b.dataset.diff; DSZ.saveSettings(); syncDiff(); });
     UI.syncDiff = syncDiff;
+    const worldMode = $('world-mode');
+    worldMode.value = DSZ.settings.worldMode === 'horde' ? 'horde' : 'living';
+    const modeHint = () => {
+      $('mode-hint').textContent = worldMode.value === 'living'
+        ? 'Roaming groups follow noise and light.'
+        : 'Survive growing waves every night.';
+    };
+    modeHint();
+    worldMode.onchange = () => { DSZ.settings.worldMode = worldMode.value; DSZ.saveSettings(); modeHint(); };
     document.querySelectorAll('button').forEach(b => b.addEventListener('mouseenter', () => { if (A.ready) A.play('click', null, null, 0.25); }));
     // hotbar
     for (let i = 0; i < 6; i++) { const d = document.createElement('div'); d.className = 'hslot'; d.dataset.slot = i; d.innerHTML = '<span class="k">' + (i + 1) + '</span>'; d.addEventListener('mousedown', e => hotDown(e, i)); d.addEventListener('contextmenu', e => { e.preventDefault(); const it = S.player.inv.hot[i]; if (!it) return; if (UI.open.win) storeFromHot(it); else DSZ.Game.useItem(S, it); }); d.addEventListener('mouseenter', () => { const it = S.player.inv.hot[i]; if (it) showTip(it, d); }); d.addEventListener('mouseleave', hideTip); els.hotbar.appendChild(d); }
@@ -1078,7 +1087,7 @@
       const dname = (DSZ.DIFF[S.difficulty] || DSZ.DIFF.normal).name;
       if (els.dlab && els.dlab.textContent !== dname) els.dlab.textContent = dname;
       const H = S.horde;
-      if (H && H.active) {
+      if (S.worldMode === 'horde' && H && H.active) {
         const alive = S.zombies.reduce((a, z) => a + (!z.dead && z.horde ? 1 : 0), 0);
         els.nightw.classList.remove('hidden'); els.nightw.textContent = 'NIGHT \u00b7 ' + (H.left + alive) + ' LEFT';
       } else { els.nightw.classList.add('hidden'); }

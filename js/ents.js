@@ -73,13 +73,22 @@
 
   // ------------------------------------------------------------ noise
   E.noise = function (S, x, y, r, strength) {
+    const living = S.worldMode === 'living';
+    if (living) r *= 1 + .2 * (1 - DSZ.Render.daylight(S.hour));
+    if (S.noiseEvents.length >= 32) S.noiseEvents.shift();
     S.noiseEvents.push({ x, y, r, t: 0.0 });
     for (const z of S.zombies) {
       if (z.dead || z.state === 'chase') continue;
       const dx = z.x - x, dy = z.y - y, d = Math.hypot(dx, dy); if (d > r) continue;
       // walls dampen sound
       let rr = r; if (!W.los(x, y, z.x, z.y)) rr *= 0.62; if (d > rr) continue;
-      z.state = 'investigate'; z.tx = x + (Math.random() - 0.5) * 2; z.ty = y + (Math.random() - 0.5) * 2; z.alert = 6;
+      if (living) {
+        z.sleeper = false; z.trackTarget = null; z.route = null;
+        z.state = 'investigate'; z.tx = x; z.ty = y;
+        z.alert = Math.min(140, 6 + d / (z.speed * .8));
+      } else {
+        z.state = 'investigate'; z.tx = x + (Math.random() - 0.5) * 2; z.ty = y + (Math.random() - 0.5) * 2; z.alert = 6;
+      }
     }
   };
 
@@ -148,6 +157,54 @@
     if (!bx && !by) return null;
     const cx = tx + bx + 0.5, cy = ty + by + 0.5, l = Math.hypot(cx - z.x, cy - z.y) || 1;
     return [(cx - z.x) / l, (cy - z.y) / l, tx + bx, ty + by];
+  }
+
+  // Follow a sound, a last sighting or a migration destination, never the player flow.
+  // One reverse flood per shared target. Expand lazily, with a frame budget for sirens.
+  const paths = new Map(), offsets = [1, -1, C.W, -C.W];
+  let pathBudget = 0, pathWorld;
+  function targetDir(z) {
+    let dx = z.tx - z.x, dy = z.ty - z.y;
+    if (W.raycastSolid(z.x, z.y, z.tx, z.ty)) {
+      const start = Math.floor(z.y) * C.W + Math.floor(z.x);
+      const goal = Math.floor(z.ty) * C.W + Math.floor(z.tx);
+      const key = z.state === 'migrate' ? goal : goal + W.solid.length;
+      let field = paths.get(key);
+      if (!field) {
+        if (pathBudget <= 0) return null;
+        if (paths.size >= 16) paths.delete(paths.keys().next().value);
+        const next = new Uint16Array(C.W * C.H), queue = new Uint16Array(next.length);
+        next[goal] = goal + 1; queue[0] = goal;
+        field = { next, queue, head: 0, tail: 1 };
+        paths.set(key, field);
+      }
+      const { next, queue } = field;
+      while (!next[start] && field.head < field.tail && pathBudget > 0) {
+        pathBudget--;
+        const i = queue[field.head++];
+        for (const step of offsets) {
+          const j = i + step;
+          if (j < 0 || j >= next.length || next[j]) continue;
+          if (W.solid[j]) {
+            const o = W.obj[j];
+            if (z.state === 'migrate' || !o || !D[o.t].door) continue;
+          }
+          if ((step === 1 && j % C.W === 0) || (step === -1 && i % C.W === 0)) continue;
+          next[j] = i + 1; queue[field.tail++] = j;
+        }
+      }
+      if (!next[start]) {
+        if (field.head === field.tail) { z.state = 'idle'; z.route = null; }
+        return null;
+      }
+      const tile = next[start] - 1;
+      if (W.solid[tile] && W.obj[tile] && D[W.obj[tile].t].door) {
+        return [0, 0, W.obj[tile]];
+      }
+      dx = tile % C.W + .5 - z.x; dy = Math.floor(tile / C.W) + .5 - z.y;
+    }
+    const len = Math.hypot(dx, dy) || 1;
+    return [dx / len, dy / len];
   }
 
   // spatial hash for separation
@@ -310,28 +367,55 @@
     }
     return sight.clear;
   }
-  E.updateZombies = function (S, dt) {
+  E.updateZombies = function (S, frameDt) {
+    let dt = frameDt;
     const p = S.player, dl = DSZ.Render.daylight(S.hour);
+    const living = S.worldMode === 'living';
+    if (living) {
+      if (pathWorld !== W.solid || S.pathVersion !== W.solidVersion) {
+        paths.clear(); pathWorld = W.solid; S.pathVersion = W.solidVersion;
+      }
+      pathBudget = 4800;
+    }
     S.flowT = (S.flowT || 0) - dt; if (S.flowT <= 0) { E.updateFlow(S); S.flowT = 0.3; }
     // refresh the active set a few times per second instead of scanning every zombie every frame
     S.actT = (S.actT || 0) - dt;
     if (S.actT <= 0) {
       S.actT = 0.15;
       let active = 0;
-      for (const z of S.zombies) { z.active = !z.dead && Math.abs(z.x - p.x) < 60 && Math.abs(z.y - p.y) < 60; if (z.active) active++; }
+      for (const z of S.zombies) {
+        const travelling = living && z.state !== 'idle';
+        z.active = !z.dead && (travelling || (Math.abs(z.x - p.x) < 60 && Math.abs(z.y - p.y) < 60));
+        if (z.active) active++;
+      }
       S.activeZ = active; rebuildHash(S);
     }
     // crouching shrinks how far zombies can spot the player (stacks with sneak)
-    const vis = (7 + 10 * dl) * (p.lightOn && dl < 0.6 ? 1.35 : 1) * (p.running ? 1.25 : 1) * (p.sneak ? 0.6 : 1) * (p.crouch ? 0.45 : 1) * (S.player.driving ? 1.4 : 1);
+    const lit = p.lightOn || (living && p.driving && p.driving.lightsOn);
+    const vis = (7 + 10 * dl) * (lit && dl < 0.6 ? (living ? 1.9 : 1.35) : 1) * (p.running ? 1.25 : 1) * (p.sneak ? 0.6 : 1) * (p.crouch ? 0.45 : 1) * (S.player.driving ? 1.4 : 1);
+    const staggerFar = S.activeZ > 45;
+    // Keep a simultaneous sighting from starting dozens of synthesized voices at once.
+    let alerts = 3;
+    S.zTick = ((S.zTick || 0) + 1) & 7;
     for (let zi = S.zombies.length - 1; zi >= 0; zi--) {
       const z = S.zombies[zi];
+      dt = frameDt;
       if (z.flash > 0) z.flash -= dt * 6;
       if (z.dead) {
         if (z.deadT > 0) { z.deadT -= dt; z.pose.lf = Math.min(6, Math.floor((1 - z.deadT / 0.55) * 7)); z.x += z.vx * dt; z.y += z.vy * dt; z.vx *= 0.9; z.vy *= 0.9; if (z.deadT <= 0) z.pose.lf = 6; }
         continue;
       }
       if (!z.active) continue;
-      const dx = p.x - z.x, dy = p.y - z.y, dist = Math.hypot(dx, dy);
+      const dx = p.x - z.x, dy = p.y - z.y, d2 = dx * dx + dy * dy;
+      // Stagger offscreen simulation. Accumulate elapsed time, not skipped movement;
+      // combat, fire and nearby threats retain full-rate updates.
+      if (staggerFar && d2 > 32 * 32 && !z.burn && !z.atkT && z.state !== 'chase') {
+        dt += z.deferred || 0;
+        const mask = d2 > 60 * 60 ? 7 : 3;
+        if (((S.zTick + z.id) & mask) && dt + frameDt < .16) { z.deferred = dt; continue; }
+      }
+      z.deferred = 0;
+      const dist = Math.sqrt(d2);
       // --- senses
       let sees = false, playerLos;
       if (!p.dead && dist < vis * (z.state === 'chase' ? 1.5 : 1) * (z.sleeper ? 0.35 : 1)) {
@@ -339,14 +423,24 @@
         if (inCone) { playerLos = playerVisible(z, p); sees = playerLos; }
       }
       if (p.driving && dist < 9 && !p.driving.dead && !sees) { if (playerLos === undefined) playerLos = playerVisible(z, p); sees = playerLos; }
-      if (sees) { if (z.state !== 'chase') { z.state = 'chase'; A.play(Math.random() < 0.3 ? 'scream' : 'groan', z.x, z.y, 0.9); } z.lostT = 0; z.tx = p.x; z.ty = p.y; z.sleeper = false; z.stand = false; z.trackTarget = null; }
-      else if (z.state === 'chase') { z.lostT += dt; if (z.lostT > (z.horde ? 600 : 7)) { z.state = 'investigate'; z.alert = 5; } }
+      if (sees) {
+        if (z.state !== 'chase') {
+          z.state = 'chase';
+          if (alerts-- > 0) A.play(Math.random() < 0.3 ? 'scream' : 'groan', z.x, z.y, 0.9);
+        }
+        z.lostT = 0; z.tx = p.x; z.ty = p.y; z.sleeper = false; z.stand = false; z.trackTarget = null;
+      }
+      else if (z.state === 'chase') {
+        z.lostT += dt;
+        if (living || z.lostT > (z.horde ? 600 : 7)) { z.state = 'investigate'; z.alert = living ? 10 : 5; }
+      }
+      if (z.route && z.state !== 'migrate') z.route = null;
       if (z.alert > 0) { z.alert -= dt; if (z.alert <= 0 && z.state === 'investigate') z.state = 'idle'; }
       // --- footprints in snow
       // Quiet steps hide you from the ears, but a fresh trail is something a wandering
       // zombie can cross and follow. It picks one nearby print, walks to it, then can find
       // the next one on the same trail. This only applies outdoors, where the snow lies.
-      if (!sees && z.state !== 'chase' && S.tracks && S.tracks.length && (S.snowCover || 0) > 0.12 && (!z.trackTarget || z.state === 'idle')) {
+      if (!sees && z.state !== 'chase' && (!living || z.state === 'idle') && S.tracks && S.tracks.length && (S.snowCover || 0) > 0.12 && (!z.trackTarget || z.state === 'idle')) {
         z.trackScan = (z.trackScan || 0) - dt;
         if (z.trackScan <= 0) {
           z.trackScan = 0.9 + Math.random() * 1.6;
@@ -372,12 +466,33 @@
         if (dist < 7 && (playerLos === undefined ? playerVisible(z, p) : playerLos) && !W.raycastSolid(z.x, z.y, p.x, p.y, true)) { mx = dx / dist; my = dy / dist; }
         else { const f = flowDir(z); if (f) { mx = f[0]; my = f[1]; const t = W.getObj(f[2], f[3]); if (t && W.isSolid(f[2], f[3])) bashTarget = t; } else { mx = dx / (dist || 1); my = dy / (dist || 1); } }
         if (isBruteType(z.type) && dist < 5 && dist > 2.5) spd *= 1.5;
+      } else if (living && (z.state === 'investigate' || z.state === 'migrate')) {
+        const travel = z.state === 'migrate';
+        if (travel && z.route.next) {
+          z.route.gatherT -= dt;
+          if (z.route.gatherT <= 0) {
+            z.tx = z.route.next.x; z.ty = z.route.next.y; z.route.next = null;
+          }
+        } else if (travel) z.route.time -= dt;
+        const reached = Math.hypot(z.tx - z.x, z.ty - z.y) < (travel ? 2.5 : 1.2);
+        if (reached && travel && z.route.next) {
+          spd = 0; // wait for the rest of the group
+        } else if (reached || (travel && z.route.time <= 0)) {
+          z.state = 'idle'; z.route = null; z.wander = 2 + Math.random() * 3; z.dirx = z.diry = 0;
+        } else {
+          const dir = targetDir(z);
+          if (dir) { mx = dir[0]; my = dir[1]; bashTarget = dir[2]; spd = travel ? z.route.pace : z.speed * .8; }
+        }
       } else if (z.state === 'investigate') {
         const tdx = z.tx - z.x, tdy = z.ty - z.y, td = Math.hypot(tdx, tdy);
         if (td < 1.2) { z.state = 'idle'; z.wander = 2 + Math.random() * 3; }
         else { spd = z.speed * 0.8; if (W.los(z.x, z.y, z.tx, z.ty) || td < 3) { mx = tdx / td; my = tdy / td; } else { // greedy around obstacles using temporary flow to player if near
               const f = flowDir(z); if (f && dist < 38) { mx = f[0]; my = f[1]; } else { mx = tdx / td; my = tdy / td; } } }
       } else { // idle wander
+        if (living && dl < .5 && !z.lie && !z.stand) {
+          z.wander -= dt * .65;
+          if (z.sleeper && Math.random() < dt * .006) z.sleeper = false;
+        }
         if (!z.lie && !z.stand) { z.wander -= dt; if (z.wander <= 0) { z.wander = 2 + Math.random() * 5; if (z.sleeper || Math.random() < 0.45) { z.dirx = 0; z.diry = 0; } else { const a = Math.random() * 6.28; z.dirx = Math.cos(a); z.diry = Math.sin(a); } } if (z.dirx || z.diry) { mx = z.dirx; my = z.diry; spd = z.speed * 0.35; } }
       }
       // --- door handling / bashing
@@ -391,7 +506,7 @@
       if (z.atkT > 0) {
         z.atkT -= dt; const t = 1 - z.atkT / 0.55;
         z.pose.af = Math.min(3, Math.floor(t * 4));
-        if (!z.hitDone && t > 0.5) { z.hitDone = true; if (dist < 1.15 + z.r && !p.dead) E.zombieHitPlayer(S, z); }
+        if (!z.hitDone && t > 0.5) { z.hitDone = true; if (dist < 1.15 + z.r && !p.dead && (!living || sees)) E.zombieHitPlayer(S, z); }
         spd *= 0.15;
       } else if (z.state === 'chase' && dist < 0.78 + z.r * 0.4 && z.cool <= 0 && !p.dead && !p.driving) {
         z.atkT = 0.55; z.cool = z.rate + Math.random() * 0.4; z.hitDone = false; z.ang = Math.atan2(dy, dx);
@@ -407,8 +522,10 @@
         z.stand = false;
         // The patient may rest on (or have been placed in) solid furniture like the operating
         // table; resolve any overlap before moving so a waking zombie is never frozen by it.
-        const u = W.unstick(z.x, z.y, z.r);
-        z.x = u[0]; z.y = u[1];
+        if (W.hitCircle(z.x, z.y, z.r)) {
+          const u = W.unstick(z.x, z.y, z.r);
+          z.x = u[0]; z.y = u[1];
+        }
         const r = W.moveCircle(z.x, z.y, z.vx * dt, z.vy * dt, z.r);
         z.x = r.x; z.y = r.y;
         if (r.hitX && r.hitY) z.stuck += dt; else z.stuck = Math.max(0, z.stuck - dt);
@@ -457,7 +574,7 @@
     const d = D[o.t]; if (!d || !d.hp) return;
     o.hp -= dmg; o.hit = 0.6;
     const x = o.x + 0.5, y = o.y + 0.5;
-    if (d.window) { if (!o.broken) { o.broken = true; o.hp = 0; W.refresh(o.x, o.y); A.play('glass', x, y, 1); E.noise(S, x, y, 14); E.debris(S, x, y, 1.2, 10, '#bcd'); return; } }
+    if (d.window) { if (!o.broken) { o.broken = true; o.hp = 0; W.refresh(o.x, o.y); A.play('glass', x, y, 1); E.noise(S, x, y, S.worldMode === 'living' ? 25 : 14); E.debris(S, x, y, 1.2, 10, '#bcd'); return; } }
     A.play(o.hp > 0 ? 'thud' : 'doorBreak', x, y, 0.9); E.debris(S, x, y, 1.0, 3, d.base || d.door ? '#8a6a44' : '#999');
     E.noise(S, x, y, byZombie ? 8 : 12);
     if (o.hp <= 0) {
@@ -483,7 +600,8 @@
       { x: p.x + Math.cos(p.aimAng) * 0.5, y: p.y + Math.sin(p.aimAng) * 0.5, z: 1.0 };
     const ox = mz.x, oy = mz.y, mzZ = mz.z;
     const spread = def.spread * (p.aiming ? 0.55 : 1) * (p.moving ? 1.3 : 1) * (p.running ? 1.6 : 1);
-    A.play(def.snd, p.x, p.y, 1.2, 80); E.noise(S, p.x, p.y, def.noise * 1.0);
+    A.play(def.snd, p.x, p.y, 1.2, 80);
+    E.noise(S, p.x, p.y, S.worldMode === 'living' ? def.noise * 3 + 4 : def.noise);
     S.muzzle = 0.09; p.muzzle = 0.08; S.cam.shake = Math.min(1, (S.cam.shake || 0) + (def.pellets ? 0.55 : 0.3));
     E.particle(S, { type: 'casing', x: ox, y: oy, z: mzZ, vx: Math.cos(barrelAng + 1.6) * 1.6, vy: Math.sin(barrelAng + 1.6) * 1.6, vz: 2, life: 8, grav: 12, bounce: 2 });
     E.particle(S, { type: 'smoke', x: ox + Math.cos(barrelAng) * 0.15, y: oy + Math.sin(barrelAng) * 0.15, z: mzZ + 0.05, vx: Math.cos(barrelAng) * 0.5, vy: Math.sin(barrelAng) * 0.5, vz: 0.3, life: 0.8, size: 22, a: 0.35, drag: 1 });
@@ -565,7 +683,7 @@
     if (S.player.driving === c) DSZ.Game.exitCar(S, true);
   };
   E.explode = function (S, x, y, r, dmg, src) {
-    A.play('explosion', x, y, 1.6, 90); E.noise(S, x, y, 50); S.cam.shake = Math.min(1.4, (S.cam.shake || 0) + 1.0 * Math.max(0, 1 - Math.hypot(x - S.player.x, y - S.player.y) / 25));
+    A.play('explosion', x, y, 1.6, 90); E.noise(S, x, y, S.worldMode === 'living' ? 120 : 50); S.cam.shake = Math.min(1.4, (S.cam.shake || 0) + 1.0 * Math.max(0, 1 - Math.hypot(x - S.player.x, y - S.player.y) / 25));
     S.glowLights.push({ x, y, r: 12, col: [255, 170, 80], a: 1.4, t: 0.7, max: 0.7 });
     E.decal(S, { type: 'scorch', x, y, r: r * 0.5, a: 0.55 });
     for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, sp = 2 + Math.random() * 7; E.particle(S, { type: 'fire', x, y, z: 0.5 + Math.random(), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 1 + Math.random() * 4, life: 0.6 + Math.random() * 0.6, size: 40 + Math.random() * 40, grav: -2, drag: 2 }); }
@@ -659,7 +777,7 @@
     // visuals: skid marks, fuel, noise
     const slip = Math.abs(vl);
     if ((slip > 3 || (inp.hand && Math.abs(vf) > 4)) && Math.random() < dt * 20) { for (const s of [-0.4, 0.4]) { const bx = c.x - nfx * 0.7 - nfy * s, by = c.y - nfy * 0.7 + nfx * s; E.decal(S, { type: 'skid', x: bx, y: by, x2: bx - c.vx * 0.05, y2: by - c.vy * 0.05, a: 0.5, ttl: 30 }); } E.smoke(S, c.x - nfx * 0.8, c.y - nfy * 0.8, 0.2, 28, 0.35, 1); }
-    if (driven && c.engineOn) { c.fuel = Math.max(0, c.fuel - dt * (0.02 + Math.abs(thr) * 0.06)); if (c.fuel <= 0) { S.toast && DSZ.Game.toast(S, 'Out of fuel'); c.engineOn = false; } c.noiseT -= dt; if (c.noiseT <= 0) { c.noiseT = 0.6; E.noise(S, c.x, c.y, 16 + Math.abs(vf)); } }
+    if (driven && c.engineOn) { c.fuel = Math.max(0, c.fuel - dt * (0.02 + Math.abs(thr) * 0.06)); if (c.fuel <= 0) { S.toast && DSZ.Game.toast(S, 'Out of fuel'); c.engineOn = false; } c.noiseT -= dt; if (c.noiseT <= 0) { c.noiseT = 0.6; E.noise(S, c.x, c.y, (S.worldMode === 'living' ? 40 : 16) + Math.abs(vf)); } }
     c.bounce = Math.max(0, Math.min(2, (c.bounce || 0) * 0.9 + (hit > 3 ? 1 : 0)));
   };
 })();

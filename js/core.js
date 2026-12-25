@@ -15,7 +15,7 @@
     // vertical scale notes: characters use ZU = 39.2 px per world unit of height
     // (js/figures.js) and are drawn at 0.90 (CH_SCALE in js/render.js); objects like
     // walls/doors use the raw px values above. 1 world unit ~= 1 m of world space.
-    VERSION: '0.4.0'
+    VERSION: '0.5.0'
   };
 
   const U = DSZ.U = {};
@@ -97,7 +97,7 @@
 
   DSZ.settings = {
     renderScale: 1, lightRes: 0.25, blur: true, grain: true, bloom: true, shadows: true,
-    brightness: 100, volume: 0.7, music: 0.5, quality: 'auto', showFps: false, godmode: false, difficulty: 'normal'
+    brightness: 100, volume: 0.7, music: 0.5, quality: 'auto', showFps: false, godmode: false, difficulty: 'normal', worldMode: 'living'
   };
   // Difficulty presets. "normal" is deliberately all 1.0 - it is exactly the game as it
   // played before this system existed, so the default balance is untouched. Everything the

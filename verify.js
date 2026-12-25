@@ -17,7 +17,7 @@ function ctxStub() {
     set(t, k, v) { t[k] = v; return true; }
   });
 }
-function load() {
+function load(withPopulation = false) {
   const sb = { console, Math, JSON, Map, Set, WeakMap, Uint8Array, Uint16Array, Float32Array, Array, Object, Number, String, Boolean, Infinity, NaN, isNaN, parseInt, parseFloat };
   sb.window = sb; sb.globalThis = sb;
   sb.localStorage = { getItem: () => null, setItem: () => {} };
@@ -29,6 +29,15 @@ function load() {
   vm.runInContext(read('js/world.js'), sb);
   vm.runInContext(read('js/bld.js'), sb);
   vm.runInContext(read('js/gen.js'), sb);
+  if (withPopulation) {
+    sb.Math = Object.create(Math);
+    sb.Math.random = sb.DSZ.U.mulberry32(42);
+    sb.DSZ.Audio = { play() {} };
+    sb.DSZ.Fig = { zombieSpec: () => ({}), forget() {} };
+    sb.DSZ.Render = { daylight: h => h === 12 ? 1 : 0 };
+    vm.runInContext(read('js/ents.js'), sb);
+    vm.runInContext(read('js/population.js'), sb);
+  }
   return sb.DSZ;
 }
 // Smoke-test the figure renderer: every (outfit × pose × heading) must produce a sprite. This
@@ -128,3 +137,45 @@ for (const type of zTypes) for (let k = 0; k < Fig.NANG; k++) {
 }
 console.log('Zombies:', zSprites, 'sprites | bad:', zBad, '| types:', zTypes.length);
 if (zBad) process.exitCode = 1;
+
+// An empty map isolates the senses and migrations from random town geometry.
+{
+  const assert = require('node:assert/strict');
+  const { World: W, Gen, Population: pop, Ents: E, O } = load(true);
+  W.init(42);
+  Gen.centers = [16, 52, 88, 124, 160, 196];
+  const p = { x: 20.5, y: 20.5 };
+  const s = { worldMode: 'living', hour: 12, player: p, zombies: [], noiseEvents: [], cars: [] };
+  pop.init(s, { timers: { limit: 50 }, residents: [] });
+  const z = E.spawnZombie(s, 100.5, 80.5, 'walker');
+  E.noise(s, 120.5, 80.5, 19);
+  assert.equal(z.state, 'idle');
+  s.hour = 23;
+  E.noise(s, 120.5, 80.5, 19);
+  for (let i = 0; i < 20; i++) E.updateZombies(s, .05);
+  assert.ok(z.x > 100.5 && z.state === 'investigate', 'distant sound attracts offscreen zombies away from player');
+  const watcher = E.spawnZombie(s, 25.5, 20.5, 'walker');
+  watcher.ang = Math.PI; watcher.sleeper = false; s.actT = 0;
+  E.updateZombies(s, .05);
+  assert.equal(watcher.state, 'chase');
+  W.setObj(22, 20, { t: O.WALL });
+  p.x = 17.5;
+  E.updateZombies(s, .05);
+  assert.equal(watcher.state, 'investigate');
+  assert.equal(watcher.tx, 20.5, 'blocked sight retains the last sighting, not the current position');
+  s.population.entryT = 0;
+  pop.update(s, .05, 1);
+  assert.ok(s.zombies.length > 2);
+  for (const m of s.zombies.slice(2)) {
+    assert.ok(Math.hypot(m.x - p.x, m.y - p.y) >= 75);
+    assert.equal(m.state, 'migrate');
+  }
+  z.dead = true; z.state = 'dead'; z.searched = true;
+  const restored = { zombies: [] };
+  pop.init(restored, JSON.parse(JSON.stringify(pop.save(s))));
+  assert.equal(restored.zombies.length, s.zombies.length);
+  assert.ok(restored.zombies[0].dead && restored.zombies[0].searched);
+  assert.equal(restored.zombies[2].route.pace, s.zombies[2].route.pace);
+  assert.equal(restored.population.entryT, s.population.entryT);
+  console.log('Living Dead World: hearing, line of sight, migration and save/load passed');
+}

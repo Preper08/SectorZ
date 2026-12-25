@@ -15,6 +15,8 @@
   let roofStrips = new WeakMap(), roofFrame = 0, roofBakeBudget = 0;
   let bakeBudget = 3;
   const order = [], pool = [];
+  const visibleZombies = [];
+  let crowd = false;
   let np = 0;
   // cached radial vignette for the infection overlay (rebuilt only on resize)
   let infVig = null, infVigKey = '';
@@ -63,6 +65,7 @@
     sprites.fire = mk(64, [[0, 'rgba(255,240,180,0.95)'], [0.3, 'rgba(255,150,40,0.7)'], [0.7, 'rgba(200,50,10,0.25)'], [1, 'rgba(120,20,0,0)']]);
     sprites.flare = mk(128, [[0, 'rgba(255,255,255,1)'], [0.12, 'rgba(255,255,255,0.55)'], [0.4, 'rgba(255,255,255,0.12)'], [1, 'rgba(255,255,255,0)']]);
     sprites.blood = mk(32, [[0, 'rgba(120,6,6,0.95)'], [0.6, 'rgba(90,4,4,0.6)'], [1, 'rgba(70,0,0,0)']]);
+    sprites.contact = mk(32, [[0, 'rgba(4,6,14,.62)'], [.58, 'rgba(4,6,14,.36)'], [1, 'rgba(4,6,14,0)']]);
   }
   const lightCache = {};
   function lightSprite(col) {
@@ -329,7 +332,17 @@
     }
     // entities: same screen-space cull (their sprites are anchored at the ground point)
     const entOn = (ex, ey, mx, my) => { const ex2 = (ex - ey) * 32, ey2 = (ex + ey) * 16; return ex2 > svx0 - mx && ex2 < svx1 + mx && ey2 > svy0 - my && ey2 < svy1 + MB; };
-    for (const z of S.zombies) { if (z.x < tx0 - 3 || z.x > tx1 + 3 || z.y < ty0 - 3 || z.y > ty1 + 3) continue; if (!entOn(z.x, z.y, 170, 260)) continue; pushItem(z.dead ? z.x + z.y - 0.6 : z.x + z.y, 2, z); }
+    visibleZombies.length = 0;
+    for (const z of S.zombies) {
+      const x = (z.x - z.y) * 32, y = (z.x + z.y) * 16;
+      // Feet may be below the viewport while a head is visible, not the reverse.
+      if (x < svx0 - 58 || x > svx1 + 58 || y < svy0 - 42 || y > svy1 + 112) continue;
+      pushItem(z.dead ? z.x + z.y - .6 : z.x + z.y, 2, z);
+      if (!z.dead) visibleZombies.push(z);
+    }
+    // Hysteresis prevents shadow flicker when a group straddles the viewport edge.
+    crowd = visibleZombies.length >= (crowd ? 15 : 20);
+    if (crowd) prepareCrowd(p);
     for (const c of S.cars) { if (c.x < tx0 - 4 || c.x > tx1 + 4 || c.y < ty0 - 4 || c.y > ty1 + 4) continue; if (!entOn(c.x, c.y, 200, 240)) continue; pushItem(c.x + c.y + 0.0, 3, c); }
     for (const d of S.drops) { if (d.x < tx0 - 2 || d.x > tx1 + 2 || d.y < ty0 - 2 || d.y > ty1 + 2) continue; if (Math.abs(d.x - px) + Math.abs(d.y - py) > lodFar) continue; if (!entOn(d.x, d.y, 90, 90)) continue; pushItem(d.x + d.y - 0.5, 4, d); }
     if (!p.driving) pushItem(p.x + p.y + 0.01, 5, p);
@@ -446,6 +459,7 @@
         const s = DSZ.Props.get(o), tx = it.b, ty = it.c;
         shadowSprite(s, (tx - ty) * 32, (tx + ty + 1) * 16, sun, str * 0.9, d.tree ? 0.9 : 0.75);
       } else if (it.t === 2) {
+        if (crowd && it.a.simpleShadow && !it.a.dead) continue;
         const z = it.a; if (z.dead && z.deadT > 0) continue; const s = z.sprite; if (!s) continue;
         if (Math.abs(z.x - plx) + Math.abs(z.y - ply) > lodFar) continue; const i = iso(z.x, z.y);
         shadowSprite(s, i[0], i[1], sun, str * 0.9, 0.7 * (z.sc || 1), z.alpha === undefined ? 1 : z.alpha);
@@ -463,6 +477,7 @@
     // lamp shadows on entities (nearest bright light)
     for (const it of order) {
       if (it.t !== 2 && it.t !== 5 && it.t !== 8) continue;
+      if (crowd && it.t === 2 && it.a.simpleShadow && !it.a.dead) continue;
       const e = it.t === 5 ? S.player : it.a; if (!e.sprite || e.dead && e.deadT > 0) continue;
       if (e !== S.player && Math.abs(e.x - plx) + Math.abs(e.y - ply) > lodFar) continue;
       const ls = entityLamp(e); if (!ls) continue;
@@ -470,6 +485,14 @@
       shadowSprite(e.sprite, i[0], i[1], ls, ls.intensity * 0.55 * (1 - sun.dl * 0.7), it.t === 8 ? 0.62 : 0.7);
     }
     ctx.restore();
+    if (crowd) {
+      // Reuse a single grounded shadow instead of making a second canvas per new pose.
+      for (const z of visibleZombies) {
+        if (!z.simpleShadow) continue;
+        const w = 28 * (z.sc || 1);
+        ctx.drawImage(sprites.contact, (z.x - z.y) * 32 - w / 2, (z.x + z.y) * 16 - w / 4, w, w / 2);
+      }
+    }
   }
   function shadowSprite(s, ax, ay, sun, alpha, hscale, extra) {
     if (alpha < 0.02) return;
@@ -773,16 +796,42 @@
   // ---------------------------------------------------------------- entities
   const CH_SCALE = 0.9; // characters drawn at 90% so cars, doors and props read correctly
   const corpseSprites = new WeakMap();
+  // Cache hits are free of the bake limit. On a burst, reuse the previous pose until
+  // this zombie's turn. A newcomer can borrow a same-type sprite for its first frames.
+  const crowdSamples = new Map(), pending = [];
+  DSZ.on('newgame', () => { crowd = false; crowdSamples.clear(); pending.length = visibleZombies.length = 0; });
+  function prepareCrowd(p) {
+    const fig = DSZ.Fig;
+    pending.length = 0;
+    for (const z of visibleZombies) {
+      const dx = z.x - p.x, dy = z.y - p.y;
+      z.simpleShadow = dx * dx + dy * dy > 9;
+      const hit = fig.get(z.spec, z.ang, z.pose, true);
+      if (hit) { z.sprite = hit; z.waitPose = 0; continue; }
+      z.waitPose = (z.waitPose || 0) + 1;
+      z.priority = z.waitPose + (dx * dx + dy * dy < 16 ? 4 : 0) + (!z.sprite ? 6 : 0);
+      pending.push(z);
+    }
+    pending.sort((a, b) => b.priority - a.priority);
+    let budget = 4;
+    for (const z of pending) {
+      const fallback = z.sprite || (z.simpleShadow && crowdSamples.get(z.type));
+      if (budget > 0 || !fallback || z.atkT > 0 || z.lie) {
+        z.sprite = fig.get(z.spec, z.ang, z.pose);
+        z.waitPose = 0;
+        if (!z.lie && z.atkT <= 0) crowdSamples.set(z.type, z.sprite);
+        budget--;
+      } else z.sprite = fallback;
+    }
+  }
   function drawZombie(z, S) {
     const settled = z.dead && z.deadT <= 0;
-    let s = settled ? corpseSprites.get(z) : null;
+    let s = settled ? corpseSprites.get(z) : (crowd && !z.dead ? z.sprite : null);
     if (!s) { s = DSZ.Fig.get(z.spec, z.ang, z.pose); if (settled) { corpseSprites.set(z, s); DSZ.Fig.forget(z.spec); } }
     z.sprite = s;
     const i = iso(z.x, z.y), sc = (z.sc || 1) * CH_SCALE;
     ctx.globalAlpha = z.alpha === undefined ? 1 : z.alpha;
-    if (settled) ctx.drawImage(s.c, i[0] - s.ox * sc, i[1] - s.oy * sc, s.c.width * sc, s.c.height * sc);
-    else if (sc !== 1) { ctx.save(); ctx.translate(i[0], i[1]); ctx.scale(sc, sc); ctx.drawImage(s.c, -s.ox, -s.oy); ctx.restore(); }
-    else ctx.drawImage(s.c, i[0] - s.ox, i[1] - s.oy);
+    ctx.drawImage(s.c, i[0] - s.ox * sc, i[1] - s.oy * sc, s.c.width * sc, s.c.height * sc);
     if (z.flash > 0) { ctx.globalAlpha = Math.min(1, z.flash) * 0.75; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(whiteSil(s), i[0] - s.ox, i[1] - s.oy); ctx.globalCompositeOperation = 'source-over'; }
     if (z.burn > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; const f = 0.8 + 0.2 * Math.sin(T * 25 + z.seed); ctx.drawImage(sprites.fire, i[0] - 16 * f, i[1] - 52 * f, 32 * f, 44 * f); ctx.globalCompositeOperation = 'source-over'; }
     ctx.globalAlpha = 1;

@@ -96,7 +96,7 @@
 
   const W = DSZ.World = {
     w: C.W, h: C.H, ground: null, obj: null, solid: null, opaque: null, vaultable: null, room: null, blds: [], lights: [], cars: [], drops: [],
-    seed: 1, roads: null, lightsVersion: 0, opaqueVersion: 0,
+    seed: 1, roads: null, lightsVersion: 0, opaqueVersion: 0, solidVersion: 0,
     init(seed) {
       const n = this.w * this.h;
       this.seed = seed;
@@ -115,11 +115,12 @@
     isOpaque(x, y) { return (x < 0 || y < 0 || x >= this.w || y >= this.h) ? true : this.opaque[y * this.w + x] === 1; },
     refresh(x, y) {
       const i = y * this.w + x, o = this.obj[i];
-      const wasOpaque = this.opaque[i];
-      if (!o) { this.solid[i] = 0; this.opaque[i] = 0; this.vaultable[i] = 0; if (wasOpaque) this.opaqueVersion++; return; }
+      const wasOpaque = this.opaque[i], wasSolid = this.solid[i];
+      if (!o) { this.solid[i] = 0; this.opaque[i] = 0; this.vaultable[i] = 0; if (wasOpaque) this.opaqueVersion++; if (wasSolid) this.solidVersion++; return; }
       const d = D[o.t];
       const open = (d.door && o.open);
       this.solid[i] = (d.solid && !open && !o.broken) ? 1 : 0;
+      if (this.solid[i] !== wasSolid) this.solidVersion++;
       // Low, solid, non-wall props (furniture, fences, crates...) can be vaulted over.
       // Walls, doors, windows, pillars and tall furniture can never be vaulted.
       this.vaultable[i] = (d.solid && !d.wall && !open && !o.broken && d.h <= 40 && this.room[i] === 0) ? 1 : 0;

@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261225d">
+<link rel="stylesheet" href="css/style.css?v=20261225e">
 <link rel="stylesheet" href="css/scrollbars.css?v=20261225a">
 </head>
 <body>
@@ -190,6 +190,14 @@
     <div class="tmenu">
       <button class="btn big" id="t-continue">Continue</button>
       <button class="btn big" id="t-new">New game</button>
+      <div class="world-picker">
+        <label class="difflbl" for="world-mode">New game mode</label>
+        <select id="world-mode" aria-describedby="mode-hint">
+          <option value="living">Living Dead World</option>
+          <option value="horde">Horde Mode</option>
+        </select>
+        <div id="mode-hint"></div>
+      </div>
       <div class="diffrow"><span class="difflbl">Difficulty</span><div class="diffbtns" id="diffbtns">
         <button class="btn diff" data-diff="easy">Easy</button>
         <button class="btn diff" data-diff="normal">Normal</button>
@@ -209,27 +217,28 @@
 
 <!-- Bump ?v= whenever a script changes: browsers cache plain js/... for minutes after a
      hotfix, which is exactly how a fixed UI can look unchanged after a reload. -->
-<script src="js/core.js?v=20261224a"></script>
+<script src="js/core.js?v=20261225a"></script>
 <script src="js/winter.js?v=20261225c"></script>
 <script src="js/input.js?v=20261224a"></script>
 <script src="js/audio.js?v=20261224a"></script>
 <script src="js/tex.js?v=20261224a"></script>
 <script src="js/walls.js?v=20261224a"></script>
-<script src="js/world.js?v=20261224a"></script>
+<script src="js/world.js?v=20261225a"></script>
 <script src="js/bld.js?v=20261224a"></script>
 <script src="js/gen.js?v=20261224a"></script>
 <script src="js/items.js?v=20261224a"></script>
 <script src="js/gfx3d.js?v=20261224a"></script>
 <script src="js/carart.js?v=20261224a"></script>
-<script src="js/figures.js?v=20261225a"></script>
-<script src="js/dog.js?v=20261224a"></script>
+<script src="js/figures.js?v=20261225b"></script>
+<script src="js/dog.js?v=20261225a"></script>
 <script src="js/props.js?v=20261224a"></script>
 <script src="js/icons.js?v=20261224a"></script>
-<script src="js/render.js?v=20261224a"></script>
+<script src="js/render.js?v=20261225a"></script>
 <script src="js/inv.js?v=20261224a"></script>
-<script src="js/ents.js?v=20261224a"></script>
-<script src="js/game.js?v=20261224a"></script>
-<script src="js/ui.js?v=20261224a"></script>
+<script src="js/ents.js?v=20261225b"></script>
+<script src="js/population.js?v=20261225a"></script>
+<script src="js/game.js?v=20261225a"></script>
+<script src="js/ui.js?v=20261225a"></script>
 <script src="js/main.js?v=20261224a"></script>
 </body>
 </html>

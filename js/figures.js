@@ -1337,7 +1337,10 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     }
     x0 = Math.min(x0, hp.x - hr - 3); x1 = Math.max(x1, hp.x + hr + 3); y0 = Math.min(y0, hp.y - hr - 4); y1 = Math.max(y1, hp.y + hr + 3);
     const pad = 6, w = Math.ceil(x1 - x0) + pad * 2, h = Math.ceil(y1 - y0) + pad * 2;
-    const [c, x] = U.canvas2d(w, h);
+    // Hundreds of tiny, write-once zombie canvases are used as drawImage sources.
+    // Prefer a CPU bitmap to avoid a separate GPU render target for each pose.
+    const c = U.canvas(w, h);
+    const x = c.getContext('2d', { willReadFrequently: spec.id[0] === 'Z' });
     const ox = pad - x0, oy = pad - y0;
     x.translate(ox, oy); x.lineCap = 'round'; x.lineJoin = 'round';
     const rgb = (col, k) => 'rgb(' + Math.min(255, col[0] * k | 0) + ',' + Math.min(255, col[1] * k | 0) + ',' + Math.min(255, col[2] * k | 0) + ')';
@@ -1487,7 +1490,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
   };
   Fig.clearCache = function () { cache.clear(); specKeys.clear(); poseCache.clear(); lastSprites = new WeakMap(); cachePixels = 0; };
   DSZ.on('newgame', Fig.clearCache);
-  Fig.get = function (spec, ang, P) {
+  Fig.get = function (spec, ang, P, cacheOnly = false) {
     const n = Fig.NANG, ai = ((Math.round(ang / (Math.PI * 2) * n) % n) + n) % n;
     const arms = P.arms || 'walk', af = P.af | 0, legs = P.legs || 'idle', lf = P.lf | 0, limp = !!P.limp, face = !!P.face, hx = !!P.hx, crouch = !!P.crouch, grip = P.grip || '', held = P.held || '', heldType = P.heldType || '';
     // vault progress is part of the pose, so it has to be part of the cache identity too. It is
@@ -1501,6 +1504,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     let s;
     if (entry) { cache.delete(key); cache.set(key, entry); s = entry.sprite; }
     else {
+      if (cacheOnly) return null;
       s = render(spec, ai / n * Math.PI * 2, P);
       const pixels = s.c.width * s.c.height;
       cache.set(key, { sprite: s, id: spec.id, pixels }); cachePixels += pixels;

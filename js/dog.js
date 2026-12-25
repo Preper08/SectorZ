@@ -434,7 +434,13 @@
           if (z.dead) continue;
           if (Math.hypot(z.x - p.x, z.y - p.y) < tier.barkR) { near = 1; break; }
         }
-        if (near) { d.barkT = tier.barkCool; d.alert = 1; DSZ.Audio.play('dogBark', d.x, d.y, 0.55); }
+        if (near) {
+          d.barkT = tier.barkCool; d.alert = 1;
+          // A crouching survivor gets a quiet warning instead of giving away the shelter.
+          const quiet = S.worldMode === 'living' && (p.crouch || p.sneak);
+          DSZ.Audio.play(quiet ? 'dogWhine' : 'dogBark', d.x, d.y, quiet ? .22 : .55);
+          if (!quiet && S.worldMode === 'living') DSZ.Ents.noise(S, d.x, d.y, 9);
+        }
       }
       if (d.whineT <= 0) {
         d.whineT = tier.whine + Math.random() * 24;

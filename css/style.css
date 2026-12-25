@@ -345,7 +345,16 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
   .sub { font-size: 11px; letter-spacing: .12em; }
   .tfoot { left: 0; width: 100%; text-align: center; letter-spacing: 0; }
 }
-@media (max-height: 530px) {
+#world-mode { width: 100%; padding: 5px 10px; font: inherit; font-weight: 700; color: #ffdf97;
+  background: #141820; border: 1px solid #977039; cursor: pointer; }
+#mode-hint { font-size: 13px; margin-top: 3px; color: #cbd9e7; text-shadow: 0 1px 3px #000; }
+@media (max-height: 700px) {
+  .titlebox { gap: 12px; }
+  .tmenu { gap: 5px; }
+  .tmenu .big { padding-block: 7px; }
+  .diffrow { margin: 0; }
+}
+@media (max-height: 600px) {
   .titlebox { gap: 9px; }
   .title .l2 { font-size: 60px; }
   .tmenu { gap: 5px; }
