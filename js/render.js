@@ -304,6 +304,7 @@
       }
       x.globalAlpha = 1;
     }
+    DSZ.Aftermath.bake(x,cx,cy,ox,oy);
     // contact shadow under walls / big props
     x.setTransform(32, 16, -32, 16, -ox, -oy);
     for (let ty = y0; ty < y0 + CH; ty++) for (let tx = x0; tx < x0 + CH; tx++) {
@@ -366,6 +367,8 @@
     tx0 = Math.max(0, Math.floor(tx0) - 2); ty0 = Math.max(0, Math.floor(ty0) - 2); tx1 = Math.min(C.W - 1, Math.ceil(tx1) + 2); ty1 = Math.min(C.H - 1, Math.ceil(ty1) + 2);
     R.view = { tx0, ty0, tx1, ty1 };
     // ---- ground chunks
+    DSZ.Aftermath.prepare();
+    const scenery = DSZ.Aftermath.props;
     bakeBudget = 3; let drawn = 0, preload = null, nearest = Infinity;
     for (let cy = Math.floor(ty0 / CH); cy <= Math.floor(ty1 / CH); cy++) for (let cx = Math.floor(tx0 / CH); cx <= Math.floor(tx1 / CH); cx++) {
       if (cx < 0 || cy < 0 || cx * CH >= C.W || cy * CH >= C.H) continue;
@@ -465,6 +468,7 @@
       const sx = (tx - ty) * 32, sy = (tx + ty) * 16;
       // Tile origins sit at ground level; tall sprites extend up into the view.
       const onScreen = sx > svx0 - MX && sx < svx1 + MX && sy > svy0 - MB && sy < svy1 + MT;
+      if (onScreen && !o && scenery[i]) pushItem(tx+ty+1.005,9,scenery[i],tx,ty);
       if (o && onScreen) {
         const d = D[o.t];
         // cutaway: walls in front of the player when inside their building
@@ -476,6 +480,7 @@
         // into wireframes. The depth test mirrors the draw order: walls sort at tx+ty+1, the
         // character at p.x+p.y+0.01.
         else if (d.wall && tx + ty + 0.99 > pkey && wallCoversAny(tx, ty, seen)) o.ft = 0.14;
+        else if (o.t===O.BARRIER && DSZ.Aftermath.signs.has(o) && tx+ty+1>pkey && tx+ty+1<pkey+3 && Math.abs(tx-ty-px+py)<1.3) o.ft=.4;
         else if (d.tall && tx + ty > pkey + 0.5 && tx + ty < pkey + 6 && Math.abs((tx - ty) - (px - py)) < 2.4) o.ft = 0.38;
         else o.ft = 1;
         o.fa = o.fa === undefined ? o.ft : o.fa + (o.ft - o.fa) * Math.min(1, dt * 9);
@@ -533,6 +538,13 @@
         case 6: drawParticle(it.a, S); break;
         case 7: ctx.globalAlpha = it.c.roofA; ctx.drawImage(it.a.c, it.a.x, it.a.y); ctx.globalAlpha = 1; R.stats.roofDraws++; break;
         case 8: DSZ.Dog.setContext(ctx); DSZ.Dog.draw(S); break;
+        case 9: {
+          const x=it.b+.5,y=it.c+.5;
+          if (x+y>pkey && x+y<pkey+3 && Math.abs(x-y-px+py)<1.9) ctx.globalAlpha=.4;
+          ctx.drawImage(DSZ.Aftermath.sprite(it.a),(x-y)*32-56,(x+y)*16-74);
+          ctx.globalAlpha=1;
+          break;
+        }
       }
     }
     // bullets / tracers
@@ -900,6 +912,8 @@
     if (kind !== 'plain') return b.shop || 'trim';
     if (side === 'L' && tx === b.x+b.w-1) return 'drain';
     if (side === 'R' && ty === b.y+1 && (b.shop || b.id%3 === 0)) return 'ac';
+    if (U.hash2(tx,ty,W.seed+41)<.055)
+      return ['SOS','HELP','KEEP OUT','QUARANTINE','NO FOOD'][Math.floor(U.hash2(tx,ty,77)*5)];
     return (tx*17+ty*31+b.id)%9 === 0 ? 'crack' : 'trim';
   }
   function drawWall(o, d, tx, ty, a) {

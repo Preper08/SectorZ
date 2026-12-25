@@ -1090,7 +1090,33 @@
   B3[O.GENERATOR] = (o) => o.pump ? (() => { const f = B(-0.18, -0.18, 0, 0.18, 0.18, 1.25, [200, 50, 44]); f.push(...B(-0.22, -0.22, 0, 0.22, 0.22, 0.1, [90, 90, 94]), ...B(-0.2, -0.2, 1.25, 0.2, 0.2, 1.34, [60, 60, 66])); for (const s of f) if (s.role === 'px' || s.role === 'py') s.d = (x, w, h) => { x.fillStyle = '#101810'; x.fillRect(w * 0.2, h * 0.16, w * 0.6, h * 0.16); x.fillStyle = '#3ae050'; x.fillRect(w * 0.26, h * 0.2, w * 0.35, h * 0.08); x.fillStyle = 'rgba(255,255,255,0.3)'; x.fillRect(0, h * 0.5, w, 2); }; return f; })() : (() => { const f = B(-0.35, -0.3, 0, 0.35, 0.3, 0.7, [214, 130, 40]); f.push(...B(-0.3, -0.25, 0.7, 0.3, 0.25, 0.82, [40, 40, 44])); for (const s of f) if (s.role === 'px') s.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.5)'; for (let i = 0; i < 4; i++) x.fillRect(w * 0.1, h * (0.2 + i * 0.16), w * 0.8, 2); grime(x, w, h, 0.4); }; return f; })();
   B3[O.HYDRANT] = () => G3.prism(0, 0, 0, 0.5, 0.12, 8, [190, 40, 36], { top: [210, 60, 50], r1: 0.1 }).concat(G3.prism(0, 0, 0.3, 0.38, 0.17, 8, [180, 38, 34]));
   B3[O.MAILBOX] = () => B(-0.025, -0.025, 0, 0.025, 0.025, 0.8, [70, 70, 74]).concat(B(-0.14, -0.1, 0.8, 0.14, 0.1, 1.0, [60, 82, 140]));
-  B3[O.BARRIER] = () => { const f = B(-0.18, -0.5, 0, 0.18, 0.5, 0.7, [176, 174, 168]); for (const s of f) if (s.role === 'px' || s.role === 'nx') s.d = (x, w, h) => { x.fillStyle = '#d84a28'; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(i * w / 4, h * 0.3); x.lineTo(i * w / 4 + w / 8, h * 0.3); x.lineTo(i * w / 4 + w / 8 - 4, h * 0.6); x.lineTo(i * w / 4 - 4, h * 0.6); x.fill(); } grime(x, w, h, 0.4); }; return f; };
+  B3[O.BARRIER] = (o, sign) => {
+    const f = B(-.18,-.5,0,.18,.5,.7,[176,174,168]);
+    for (const s of f) if (s.role==='px' || s.role==='nx') s.d=(x,w,h)=>{
+      x.fillStyle='#d84a28';
+      for (let i=0;i<4;i++) {
+        const a=i*w/4;
+        x.beginPath(); x.moveTo(a,h*.3); x.lineTo(a+w/8,h*.3);
+        x.lineTo(a+w/8-4,h*.6); x.lineTo(a-4,h*.6); x.fill();
+      }
+      grime(x,w,h,.4);
+    };
+    if (!sign) return f;
+    // The mounting plate, post and double-sided panel rotate with the concrete.
+    f.push(...B(-.1,-.12,.7,.1,.12,.75,[69,73,75]),
+      ...B(-.04,-.04,.75,.04,.04,1.22,[134,141,142]));
+    const panel=B(-.045,-.49,1.22,.045,.49,1.78,[197,198,181]);
+    for (const s of panel) if (s.role==='px' || s.role==='nx') s.d=(x,w,h)=>{
+      x.fillStyle='#e2ddc7'; x.fillRect(0,0,w,h);
+      x.fillStyle=sign==='HALT'?'#504f32':'#24394e'; x.fillRect(2,2,w-4,h-6);
+      x.font='bold 13px sans-serif'; x.textAlign='center'; x.fillStyle='#fff3d4';
+      x.fillText(sign,w/2,h*.65,w-7);
+      x.fillStyle='#a83a28';
+      for (let i=0;i<w;i+=8) x.fillRect(i,h-4,4,3);
+    };
+    f.push(...panel);
+    return f;
+  };
   B3[O.TV] = () => {
     const cab = B(-0.2, -0.3, 0, 0.2, 0.3, 0.45, [90, 66, 46]);
     const body = B(-0.08, -0.32, 0.45, 0.1, 0.32, 0.88, [18, 18, 20]);
@@ -1244,10 +1270,11 @@
   Props.get = function (o) {
     const t = o.t, d = DSZ.OBJDEF[t];
     const f = (d.fence || t === O.BARRIER || t === O.CONTAINER) ? (o.f & 1) : (o.f & 3), v = o.v & 3;
-    const flags = (o.dead ? 1 : 0) | (o.pump ? 2 : 0) | (t === O.BGATE && o.open ? 4 : 0);
+    const sign = t === O.BARRIER ? DSZ.Aftermath?.signs.get(o) : null;
+    const flags = (o.dead ? 1 : 0) | (o.pump ? 2 : 0) | (t === O.BGATE && o.open ? 4 : 0) | (sign ? sign==='HALT' ? 8 : 16 : 0);
     let last = lastProps.get(o);
     if (last && last.t === t && last.f === f && last.v === v && last.flags === flags) return last.sprite;
-    const key = t + '|' + f + '|' + v + (o.dead ? 'd' : '') + (o.pump ? 'p' : '') + (o.prison ? 'j' : '') + (t === O.BGATE && o.open ? 'o' : '');
+    const key = t + '|' + f + '|' + v + (o.dead ? 'd' : '') + (o.pump ? 'p' : '') + (o.prison ? 'j' : '') + (t === O.BGATE && o.open ? 'o' : '') + (sign || '');
     let s = cache.get(key);
     if (!s) {
       if (d.tree) s = tree(o);
@@ -1256,7 +1283,7 @@
       else {
         let faces;
         if (d.fence) faces = fenceFaces(o);
-        else if (B3[t]) faces = B3[t](o);
+        else if (B3[t]) faces = B3[t](o,sign);
         else faces = B(-0.4, -0.4, 0, 0.4, 0.4, 0.8, [160, 80, 160]);
         const ang = ((o.f | 0) & 3) * Math.PI / 2;
         const a = (t === O.BARRIER || t === O.CONTAINER) ? ((o.f & 1) ? Math.PI / 2 : 0) : (d.fence ? 0 : ang);

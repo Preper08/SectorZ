@@ -194,6 +194,21 @@
         for (const a of [-30,27]) rect('#272326',a,-2,3,3);
         x.restore();
       }
+    } else if (['SOS','HELP','KEEP OUT','QUARANTINE','NO FOOD'].includes(detail)) {
+      x.save(); x.translate(32,45); x.rotate(rng()*.18-.13);
+      const ink=detail==='SOS' || detail==='HELP' ? '#efe3bf' : '#b53324';
+      const lines=detail==='QUARANTINE' ? ['QUARAN-','TINE'] : detail.split(' ');
+      x.font='italic 900 '+(lines.length===1?26:18)+'px sans-serif'; x.textAlign='center';
+      x.strokeStyle='#281716c9'; x.lineWidth=3; x.fillStyle=ink;
+      if (lines.length===2) x.translate(0,9);
+      lines.forEach((line,i)=>{
+        const y=(i+1-lines.length)*18;
+        x.strokeText(line,0,y,58); x.fillText(line,0,y,58);
+      });
+      x.globalAlpha=.78;
+      for (let i=0;i<6;i++) x.fillRect(rng()*50-25,-3,1+rng(),4+rng()*11);
+      x.rotate(-.05); x.fillRect(-25,5,52,2);
+      x.restore();
     } else if (detail === 'drain') {
       rect('#221d1a70',46,4,13,WH-4);
       rect('#353638',43,0,10,WH-5); rect('#858982',44,0,6,WH-6);
