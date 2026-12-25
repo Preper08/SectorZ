@@ -220,18 +220,50 @@
     }
   }
 
+  function interior(x, detail, v) {
+    if (detail === 'clock') {
+      x.save(); x.translate(32,27);
+      for (const [r,color] of [[15,'#352820'],[12,'#e1d7b8']]) {
+        x.fillStyle=color; x.beginPath(); x.arc(0,0,r,0,Math.PI*2); x.fill();
+      }
+      x.fillStyle='#322d29';
+      for (let i=0;i<12;i++) { x.fillRect(-1,-11,2,2); x.rotate(Math.PI/6); }
+      x.rotate(v*.9); x.fillRect(-1,-9,2,10); x.rotate(2.2); x.fillRect(-1,-6,2,7);
+      x.restore();
+    } else if (detail === 'landscape') {
+      x.fillStyle='#231a1977'; x.fillRect(10,21,48,32);
+      x.fillStyle='#553720'; x.fillRect(8,18,48,32);
+      x.fillStyle='#d9bb89'; x.fillRect(11,21,42,26);
+      x.fillStyle=v&1?'#e59e71':'#91b0bb'; x.fillRect(13,23,38,22);
+      x.fillStyle='#ffe4a3'; x.beginPath(); x.arc(39,29,4,0,7); x.fill();
+      x.fillStyle='#40545b'; x.beginPath(); x.moveTo(13,40); x.lineTo(26,27);
+      x.lineTo(36,38); x.lineTo(45,33); x.lineTo(51,39); x.lineTo(51,45); x.lineTo(13,45); x.fill();
+      x.fillStyle='#233932'; x.fillRect(13,41,38,4);
+    } else if (detail === 'drapeRed' || detail === 'drapeBlue') {
+      x.fillStyle='#372920'; x.fillRect(3,14,58,3);
+      for (const side of [0,1]) {
+        x.save(); if (side) { x.translate(64,0); x.scale(-1,1); }
+        x.fillStyle=detail==='drapeRed'?'#934b42':'#476274';
+        x.beginPath(); x.moveTo(7,17); x.lineTo(24,17); x.lineTo(16,49);
+        x.lineTo(20,73); x.lineTo(6,73); x.fill();
+        x.fillStyle='#25191955'; x.fillRect(9,17,3,56);
+        x.fillStyle='#d1a96b'; x.fillRect(6,48,11,3); x.restore();
+      }
+    } else return false;
+    return true;
+  }
   Walls.art = function (mat, kind, v, detail) {
     const [c, x] = U.canvas2d(AW, WH);
     const rng = U.mulberry32((mat.length * 7919 + v * 104729 + kind.length * 31337) >>> 0);
     baseArt(x, mat, rng);
     const trim = mat.indexOf('int_') === 0 ? '#554a40' : (v & 1 ? '#d8d4c6' : '#2e2a26');
-    if (kind === 'window') windowArt(x, rng, v & 3, trim);
+    if (kind === 'window') windowArt(x, rng, v===2 && detail?.startsWith('drape') ? 0 : v & 3, trim);
     else if (kind === 'boarded') boardedArt(x, rng, trim);
     else if (kind === 'door') doorArt(x, rng, v & 3, false);
     else if (kind === 'doorOpen') doorArt(x, rng, v & 3, true);
     else if (kind === 'store') storeArt(x, rng, v);
     else if (kind === 'garage') garageArt(x, rng);
-    if (detail) facade(x, kind, detail, rng, v);
+    if (detail && !interior(x,detail,v)) facade(x, kind, detail, rng, v);
     return c;
   };
 

@@ -207,6 +207,57 @@
     const x0 = cx * CH, y0 = cy * CH, pad = 6;
     return { ox: (x0 - (y0 + CH)) * 32 - pad, oy: (x0 + y0) * 16 - pad, w: CH * 64 + pad * 2, h: CH * 32 + pad * 2 + 4 };
   }
+  const rugs = [];
+  function rug(style) {
+    if (rugs[style]) return rugs[style];
+    const [c,x] = U.canvas2d(192,128);
+    const [field,edge,thread] = [
+      ['#914539','#47292c','#d2a872'], ['#476271','#23323e','#c5b790'],
+      ['#627153','#343f34','#cfb77d'], ['#936c48','#523639','#edd3a2']
+    ][style];
+    x.fillStyle=thread;
+    for (let y=6;y<124;y+=4) x.fillRect(1,y,190,2);
+    x.fillStyle=field; x.fillRect(6,4,180,120);
+    for (const i of [1,6,12,16]) {
+      x.strokeStyle=i===6 ? edge : thread; x.lineWidth=i===6 ? 8 : 2;
+      x.strokeRect(6+i,4+i,180-2*i,120-2*i);
+    }
+    for (let i=-2;i<=2;i++) {
+      x.save(); x.translate(96+i*28,64); x.scale(1,1.35); x.rotate(Math.PI/4);
+      const r=i===0 ? 21 : 8;
+      x.fillStyle=edge; x.fillRect(-r,-r,r*2,r*2);
+      x.strokeStyle=thread; x.strokeRect(2-r,2-r,r*2-4,r*2-4);
+      x.fillStyle=thread; x.fillRect(-3,-3,6,6); x.restore();
+    }
+    x.fillStyle='#2e201931';
+    for (let y=5;y<124;y+=3) x.fillRect(6,y,180,1);
+    return rugs[style]=c;
+  }
+  // Sample the same rug across chunk boundaries, beneath shadows and furniture.
+  function houseFloor(x,b,tx,ty,seed) {
+    for (const r of b.rooms) {
+      if (r.type!=='living' && r.type!=='bed') continue;
+      const vertical=r.y1-r.y0>r.x1-r.x0;
+      const w=vertical?2:3, h=vertical?3:2;
+      if (r.x1-r.x0+1<w || r.y1-r.y0+1<h) continue;
+      const u=tx-Math.floor((r.x0+r.x1+1-w)/2), v=ty-Math.floor((r.y0+r.y1+1-h)/2);
+      if (u<0 || v<0 || u>=w || v>=h) continue;
+      x.save();
+      if (vertical) x.transform(0,1,1,0,0,0);
+      x.drawImage(rug(b.id&3),(vertical?v:u)*64,(vertical?u:v)*64,64,64,0,0,64,64);
+      x.restore();
+    }
+    if (seed<.075 && !W.getObj(tx,ty)) {
+      x.save(); x.translate(32,32); x.rotate(seed*43);
+      for (let i=0;i<2;i++) {
+        x.fillStyle='#281e1677'; x.fillRect(-8,-9,16,22);
+        x.fillStyle='#cec2a6'; x.fillRect(-8,-10,16,21);
+        x.fillStyle='#766954'; for (let j=0;j<4;j++) x.fillRect(-6,-7+j*4,11-j,1.4);
+        x.translate(12,5); x.rotate(-.8);
+      }
+      x.restore();
+    }
+  }
   function bakeChunk(cx, cy) {
     const x0 = cx * CH, y0 = cy * CH, pad = 6;
     const ox = (x0 - (y0 + CH)) * 32 - pad, oy = (x0 + y0) * 16 - pad;
@@ -219,6 +270,8 @@
       x.setTransform(0.5, 0.25, -0.5, 0.25, (tx - ty) * 32 - ox, (tx + ty) * 16 - oy);
       x.drawImage(tex, sx, sy, 64, 64, -0.35, -0.35, 64.7, 64.7);
       surfaceDetail(x, g, tx, ty, U.hash2(tx,ty,127), hs2);
+      const house = W.inb(tx,ty) && W.blds[W.room[ty*C.W+tx]];
+      if (house?.kind==='house') houseFloor(x,house,tx,ty,hs);
       // per-tile tint variance
       x.setTransform(1, 0, 0, 1, (tx - ty) * 32 - ox, (tx + ty) * 16 - oy);
       const v = (U.hash2(tx, ty, 21) - 0.5);
@@ -830,7 +883,19 @@
     if (mat === 'stucco') return b.id%2 ? 'stucco_rose' : 'stucco_ash';
     return mat;
   }
-  function exterior(b, tx, ty, kind, side) {
+  function wallDetail(b, tx, ty, kind, side) {
+    if (b?.kind==='house' && (side==='L' ? ty===b.y : tx===b.x)) {
+      if (kind==='window') return b.id&1 ? 'drapeRed' : 'drapeBlue';
+      if (kind!=='plain') return '';
+      const south=side==='L', offset=south ? tx-b.x : ty-b.y;
+      const target=2+(b.id+(south?1:0))%3;
+      const wall=south ? W.getObj(b.x+target,b.y) : W.getObj(b.x,b.y+target);
+      // The fallback stays fixed when a door opens or a window breaks.
+      if (offset===(wall?.t===O.WALL ? target : target-1)) {
+        return south === (b.id%3!==0) ? 'landscape' : 'clock';
+      }
+      return '';
+    }
     if (!b || (side === 'L' ? ty !== b.y+b.h-1 : tx !== b.x+b.w-1)) return '';
     if (kind !== 'plain') return b.shop || 'trim';
     if (side === 'L' && tx === b.x+b.w-1) return 'drain';
@@ -865,8 +930,8 @@
     let parts = wallParts.get(o);
     if (!parts || parts.drawS !== drawS || parts.drawE !== drawE || parts.smat !== smat || parts.emat !== emat || parts.sKind !== sKind || parts.eKind !== eKind || parts.v !== v || parts.topColor !== topColor) {
       parts = { drawS, drawE, smat, emat, sKind, eKind, v, topColor,
-        left: drawS ? Wl.get(facadeMat(b,smat), sKind, 'L', v, exterior(b,tx,ty,sKind,'L')) : null,
-        right: drawE ? Wl.get(facadeMat(b,emat), eKind, 'R', v, exterior(b,tx,ty,eKind,'R')) : null,
+        left: drawS ? Wl.get(facadeMat(b,smat), sKind, 'L', v, wallDetail(b,tx,ty,sKind,'L')) : null,
+        right: drawE ? Wl.get(facadeMat(b,emat), eKind, 'R', v, wallDetail(b,tx,ty,eKind,'R')) : null,
         top: topColor ? Wl.top(topColor) : null };
       wallParts.set(o, parts);
     }

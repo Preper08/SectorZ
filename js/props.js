@@ -790,8 +790,33 @@
   const B3 = {};
   B3[O.CRATE] = (o) => { const c = PALETTE[o.v & 3]; const f = B(-0.4, -0.4, 0, 0.4, 0.4, 0.62, c); for (const s of f) { if (s.role !== 'top') s.d = (x, w, h) => { planks(x, w, h, 4, false); x.strokeStyle = 'rgba(0,0,0,0.4)'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, 0); x.lineTo(w, h); x.moveTo(w, 0); x.lineTo(0, h); x.stroke(); grime(x, w, h, 0.3); }; else s.d = (x, w, h) => planks(x, w, h, 5, true); } return f; };
   B3[O.SHELF] = (o) => { const f = B(-0.18, -0.47, 0, 0.18, 0.47, 1.45, [96, 98, 104]); for (const s of f) { if (s.role === 'px' || s.role === 'nx') s.d = goods(o.v * 13 + (s.role === 'px' ? 1 : 2) + (o.x | 0) * 7 + (o.y | 0) * 3, 4); else if (s.role === 'top') s.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(0, 0, w, h); }; } return f; };
-  B3[O.FRIDGE] = () => { const f = B(-0.3, -0.3, 0, 0.3, 0.3, 1.45, [206, 208, 206]); for (const s of f) if (s.role === 'px') s.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(0, h * 0.34, w, 1.6); x.fillStyle = 'rgba(80,80,86,0.9)'; x.fillRect(w * 0.1, h * 0.12, 2.5, h * 0.18); x.fillRect(w * 0.1, h * 0.42, 2.5, h * 0.3); grime(x, w, h, 0.4); }; return f; };
-  B3[O.KCAB] = () => { const f = B(-0.3, -0.47, 0, 0.3, 0.47, 0.88, [140, 112, 80], { top: [170, 164, 150] }); for (const s of f) if (s.role === 'px') s.d = doors2; return f; };
+  B3[O.FRIDGE] = o => {
+    const f = B(-.3,-.3,0,.3,.3,1.45,[[206,208,206],[165,185,176],[187,182,162],[152,161,171]][o.v&3]);
+    for (const s of f) if (s.role === 'px') s.d = (x,w,h) => {
+      x.fillStyle='#363a40'; x.fillRect(0,h*.34,w,2);
+      for (const y of [.12,.42]) {
+        x.fillRect(3,h*y,4,h*.18); x.fillStyle='#b9bdbb'; x.fillRect(3,h*y,1.5,h*.17); x.fillStyle='#363a40';
+      }
+      for (let i=0;i<3;i++) x.fillRect(3,h-9+i*3,w-6,1);
+      if (o.v&1) {
+        x.fillStyle='#fff0c2'; x.fillRect(w*.45,9,13,16);
+        x.fillStyle='#ab4630'; x.fillRect(w*.55,7,5,5);
+        x.fillStyle='#6d6354'; for (let i=0;i<3;i++) x.fillRect(w*.45+2,14+i*3,8-i,1);
+      }
+      grime(x,w,h,.32);
+    };
+    return f;
+  };
+  B3[O.KCAB] = o => {
+    const f = B(-.3,-.47,0,.3,.47,.81,PALETTE[o.v&3]);
+    for (const s of f) if (s.role === 'px') s.d = doors2;
+    f.push(...B(-.3,-.47,.81,.31,.47,.88,[181,174,157]));
+    if (o.v&1) {
+      f.push(...B(-.12,-.33,.88,.18,.06,.91,[145,100,60]));
+      for (let i=0;i<2;i++) f.push(...B(-.24,.15+i*.14,.88,-.11,.26+i*.14,1.05+i*.04,i?[125,82,52]:[178,160,119]));
+    }
+    return f;
+  };
   B3[O.COUNTER] = () => { const f = B(-0.32, -0.47, 0, 0.32, 0.47, 0.92, [120, 96, 70], { top: [188, 182, 170] }); for (const s of f) if (s.role === 'px') s.d = doors2; return f; };
   // Thin folding screen / room divider. The panel is only a few centimetres deep, so it reads
   // as a paravan between open-plan zones rather than as a structural wall. It is nearly as tall
@@ -808,7 +833,20 @@
     };
     return f;
   };
-  B3[O.SINK] = () => { const f = B(-0.3, -0.45, 0, 0.3, 0.45, 0.9, [180, 182, 184], { top: [200, 204, 206] }); f.push(...B(0.0, -0.18, 0.9, 0.22, 0.18, 0.96, [120, 126, 132])); for (const s of f) if (s.role === 'px') s.d = doors2; return f; };
+  B3[O.SINK] = () => {
+    const f = B(-.3,-.45,0,.3,.45,.9,[152,161,160],{top:[200,204,206]});
+    for (const s of f) {
+      if (s.role === 'px') s.d = doors2;
+      if (s.role === 'top') s.d = (x,w,h) => {
+        x.fillStyle='#424f56'; x.fillRect(w*.2,h*.2,w*.64,h*.6);
+        x.fillStyle='#86979e'; x.fillRect(w*.25,h*.26,w*.54,h*.5);
+        x.fillStyle='#32383b'; x.fillRect(w*.5,h*.5,4,4);
+      };
+    }
+    const chrome=[178,194,201];
+    f.push(...B(-.25,-.03,.9,-.19,.03,1.18,chrome),...B(-.25,-.03,1.17,.02,.03,1.22,chrome));
+    return f;
+  };
   // A one-tile glass shower cabin: shallow tray, four see-through panels with a slim metal frame,
   // an open top, and a shower head on one side. The glass faces use the renderer's inset-pane
   // treatment, so the cabin reads as transparent without needing per-object alpha.
@@ -852,8 +890,41 @@
     f.push(...B(-0.52, -0.33, 0.38, -0.47, 0.33, 0.72, [92, 96, 100], { top: [112, 116, 120] })); // headboard
     return f;
   };
-  B3[O.BED] = (o) => { if (o.prison) return prisonCot(); const m = FAB[o.v % FAB.length]; const f = B(-0.5, -0.46, 0, 0.5, 0.46, 0.22, [98, 72, 48]); f.push(...B(-0.47, -0.43, 0.22, 0.47, 0.43, 0.38, m), ...B(-0.46, -0.3, 0.38, -0.22, 0.3, 0.46, [226, 224, 216]), ...B(-0.52, -0.46, 0, -0.45, 0.46, 0.72, [86, 62, 40])); f.push(...B(-0.0, -0.43, 0.38, 0.47, 0.43, 0.42, mul(m, 0.85))); return f; };
-  B3[O.TABLE] = (o) => { const f = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.38 - 0.04, sy * 0.38 - 0.04, 0, sx * 0.38 + 0.04, sy * 0.38 + 0.04, 0.7, [84, 62, 42])); f.push(...B(-0.46, -0.46, 0.7, 0.46, 0.46, 0.78, PALETTE[o.v & 3], { top: mul(PALETTE[o.v & 3], 1.12) })); return f; };
+  B3[O.BED] = o => {
+    if (o.prison) return prisonCot();
+    const m=FAB[o.v&3], wood=PALETTE[o.v&3], linen=[221,213,192];
+    const f=B(-.5,-.46,0,.5,.46,.22,wood);
+    f.push(...B(-.47,-.43,.22,.47,.43,.38,linen),...B(-.52,-.46,0,-.45,.46,.72,wood));
+    for (const y of [-.38,.02]) f.push(...B(-.42,y,.38,-.2,y+.36,.49,[236,230,215]));
+    const quilt=B(-.13,-.45,.37,.48,.45,.46,m);
+    for (const s of quilt) if (s.role==='top') s.d=(x,w,h)=>{
+      for (let i=0;i<5;i++) {
+        x.fillStyle='#2e1d243d'; x.fillRect(0,h*i/5,w,2);
+        x.fillStyle='#fff1bc55'; x.fillRect(w*i/5,0,2,h);
+      }
+    };
+    f.push(...quilt,...B(-.15,-.45,.46,-.05,.45,.5,mul(m,1.42)));
+    return f;
+  };
+  B3[O.TABLE] = o => {
+    const f=[], wood=PALETTE[o.v&3];
+    for (const a of [-.38,.38]) for (const b of [-.38,.38]) f.push(...B(a-.04,b-.04,0,a+.04,b+.04,.7,mul(wood,.76)));
+    const top=B(-.46,-.46,.7,.46,.46,.78,wood,{top:mul(wood,1.12)});
+    for (const s of top) if (s.role==='top') s.d=(x,w,h)=>{
+      planks(x,w,h,5,false);
+      if (o.v&1) {
+        x.fillStyle='#823e35'; x.fillRect(0,h*.34,w,h*.32);
+        x.fillStyle='#dec492'; for (const y of [.37,.59]) x.fillRect(0,h*y,w,2);
+      } else {
+        x.fillStyle='#d5c9ab'; x.fillRect(8,7,18,24);
+        x.fillStyle='#726756'; for (let i=0;i<4;i++) x.fillRect(11,10+i*4,11,1.5);
+      }
+      x.fillStyle='#e7e2ca'; x.beginPath(); x.arc(w*.69,h*.65,8,0,7); x.fill();
+      x.strokeStyle='#847961'; x.lineWidth=1.5; x.stroke();
+    };
+    f.push(...top,...B(-.28,.2,.78,-.16,.32,.94,[182,182,163],{top:[65,43,35]}));
+    return f;
+  };
   // Operating table: ONE object spanning two tiles. A stainless gurney with a padded green
   // mattress, an instrument tray at the foot, a surgical lamp arcing over the patient from
   // a floor pole behind the head, an IV pole and a vital-signs monitor. The patient zombie
@@ -933,9 +1004,36 @@
     }
     return f;
   };
-  B3[O.CHAIR] = () => { const f = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) f.push(...B(sx * 0.15 - 0.025, sy * 0.15 - 0.025, 0, sx * 0.15 + 0.025, sy * 0.15 + 0.025, 0.4, [80, 58, 40])); f.push(...B(-0.19, -0.19, 0.4, 0.19, 0.19, 0.45, [120, 90, 60]), ...B(-0.19, -0.19, 0.45, -0.15, 0.19, 0.9, [110, 82, 56])); return f; };
-  B3[O.COUCH] = (o) => { const m = FAB[o.v % FAB.length]; const f = B(-0.4, -0.5, 0, 0.4, 0.5, 0.38, m); f.push(...B(-0.4, -0.5, 0.38, -0.2, 0.5, 0.82, mul(m, 0.9)), ...B(-0.4, -0.5, 0.3, 0.4, -0.36, 0.58, mul(m, 0.8)), ...B(-0.4, 0.36, 0.3, 0.4, 0.5, 0.58, mul(m, 0.8))); for (const s of f) if (s.role === 'top') s.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(w / 2, 0, 1.5, h); grime(x, w, h, 0.2); }; return f; };
-  B3[O.WARDROBE] = () => { const f = B(-0.25, -0.46, 0, 0.25, 0.46, 1.7, [112, 80, 52]); for (const s of f) if (s.role === 'px') s.d = doors2; return f; };
+  B3[O.CHAIR] = o => {
+    const f=[], wood=PALETTE[o.v&3];
+    for (const a of [-.16,.16]) for (const b of [-.16,.16])
+      f.push(...B(a-.025,b-.025,0,a+.025,b+.025,a<0?.9:.4,wood));
+    f.push(...B(-.19,-.19,.4,.19,.19,.47,FAB[o.v&3]));
+    for (const z of [.61,.81]) f.push(...B(-.19,-.19,z,-.13,.19,z+.09,wood));
+    return f;
+  };
+  B3[O.COUCH] = o => {
+    const m=FAB[o.v&3], f=B(-.4,-.5,0,.4,.5,.29,mul(m,.68));
+    for (const y of [-.5,.36]) f.push(...B(-.4,y,.29,.4,y+.14,.59,mul(m,.86)));
+    for (const y of [-.36,0]) {
+      f.push(...B(-.4,y,.29,-.19,y+.355,.82,m),...B(-.19,y,.29,.4,y+.355,.42,mul(m,1.14)));
+    }
+    if (o.v&1) f.push(...B(-.18,.08,.42,-.04,.34,.68,[191,151,98]));
+    return f;
+  };
+  B3[O.WARDROBE] = o => {
+    const wood=PALETTE[o.v&3], trim=mul(wood,.72);
+    const f=B(-.25,-.46,.08,.25,.46,1.62,wood);
+    for (const s of f) if (s.role==='px') s.d=(x,w,h)=>{
+      planks(x,w,h,8,true); doors2(x,w,h);
+      x.fillStyle='#37241d'; x.fillRect(0,h*.78,w,2);
+      x.fillStyle='#d5ad63';
+      for (const a of [.42,.54]) x.fillRect(w*a,h*.41,3,10);
+      x.fillRect(w*.4,h*.86,w*.2,3);
+    };
+    f.push(...B(-.26,-.47,0,.26,.47,.08,trim),...B(-.27,-.48,1.62,.27,.48,1.7,trim));
+    return f;
+  };
   B3[O.TOILET] = () => B(-0.22, -0.17, 0, 0.18, 0.17, 0.38, [226, 226, 222]).concat(B(-0.3, -0.16, 0.38, -0.16, 0.16, 0.85, [218, 218, 214]));
   B3[O.DUMPSTER] = (o) => { const c = [[40, 82, 56], [48, 62, 96], [90, 40, 36]][o.v % 3]; const f = B(-0.4, -0.5, 0, 0.4, 0.5, 0.95, c); f.push(...B(-0.43, -0.53, 0.95, 0.43, 0.53, 1.04, mul(c, 0.8))); for (const s of f) if (s.role === 'px' || s.role === 'py' || s.role === 'ny') s.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.25)'; for (let i = 1; i < 6; i++) x.fillRect(w * i / 6, 0, 1.5, h); x.fillStyle = 'rgba(120,60,20,0.3)'; x.fillRect(w * 0.2, h * 0.5, w * 0.3, h * 0.4); grime(x, w, h, 0.5); }; return f; };
   B3[O.BARREL] = (o) => { const c = [[40, 72, 120], [140, 44, 36], [60, 100, 64], [100, 90, 70]][o.v & 3]; return G3.prism(0, 0, 0, 0.88, 0.27, 10, c, { top: mul(c, 1.2) }); };
