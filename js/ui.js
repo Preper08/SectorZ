@@ -323,7 +323,15 @@
     const d = I[it.id], rows = [];
     const add = (k, v) => rows.push('<span>' + k + '</span><span>' + v + '</span>');
     if (d.dmg) add('Damage', d.pellets ? d.dmg + ' x' + d.pellets : d.dmg);
-    if (d.range && d.type === 'melee') add('Reach', d.range.toFixed(1));
+    if (d.type === 'melee') {
+      const two = d.id === 'bat' || d.id === 'spear';
+      add('Reach', d.range.toFixed(1));
+      add('Stamina', d.stam);
+      add('Attack interval', d.rate + ' s');
+      add('Noise', d.noise);
+      add('Grip', two ? 'Two hands' : 'One hand');
+      add('Attack', two ? 'LMB' : 'LMB right · RMB left');
+    }
     if (d.type === 'gun') { add('Magazine', it.mag + ' / ' + d.mag); add('Ammo', I[d.ammo].name); add('Range', d.range); }
     if (it.dur !== undefined && d.dur) add('Condition', Math.max(0, Math.round(it.dur / d.dur * 100)) + '%');
     if (d.food) add('Food', '+' + d.food); if (d.water) add('Water', (d.water > 0 ? '+' : '') + d.water); if (d.heal) add('Health', '+' + d.heal);
@@ -554,12 +562,19 @@
     const gun = hdef && hdef.type === 'gun';
     const pose = armed ? (!hdef ? { arms: 'guard', af: 0, legs: 'idle', lf: 0, face: true }
       : gun || hdef.id === 'shotgun' ? { arms: hdef.id === 'shotgun' ? 'aimPump' : 'aim', af: 0, held: hdef.id, heldType: hdef.type, legs: 'idle', lf: 0, face: true }
-        : { arms: 'swingR', af: 0, grip: (hdef.id === 'bat' || hdef.id === 'spear') ? 'two' : '', held: hdef.id, heldType: hdef.type, legs: 'idle', lf: 0, face: true })
+        : { arms: 'walk', af: 0, grip: (hdef.id === 'bat' || hdef.id === 'spear') ? 'two' : '', held: hdef.id, heldType: hdef.type, legs: 'idle', lf: 0, face: true })
       : charPose === 1 ? { arms: 'walk', af: 2, held: hdef && hdef.id, heldType: hdef && hdef.type, legs: 'walk', lf: 2, face: true }
       : { arms: 'idleEmpty', af: 0, legs: 'idle', lf: 0, face: true };
     const sp = DSZ.Fig.get(DSZ.Fig.playerSpec(S.player.look), charAng, pose);
-    const sc = Math.min((cv.width - 16) / sp.c.width, (cv.height - 16) / sp.c.height);
-    const dx = Math.round((cv.width - sp.c.width * sc) / 2), dy = Math.round((cv.height - sp.c.height * sc) / 2);
+    let left = 0, top = 0, right = sp.c.width, bottom = sp.c.height;
+    if (hdef && hdef.type === 'melee') {
+      for (const [px, py] of DSZ.Render.meleeBounds(hdef, charAng, pose, sp)) {
+        left = Math.min(left, px - 7); top = Math.min(top, py - 7);
+        right = Math.max(right, px + 7); bottom = Math.max(bottom, py + 7);
+      }
+    }
+    const sc = Math.min((cv.width - 16) / (right - left), (cv.height - 16) / (bottom - top));
+    const dx = Math.round((cv.width - (right + left) * sc) / 2), dy = Math.round((cv.height - (bottom + top) * sc) / 2);
     x.imageSmoothingEnabled = false;
     const drawWeapon = () => {
       if (!hdef || !DSZ.Render.drawHeldTo) return;
@@ -578,12 +593,7 @@
     // Match the gameplay depth order: when the holding hand is on the far side, the figure —
     // including the head — must cover the weapon instead of the grip drawing over the face.
     const depthBias = hdef && hdef.id === 'smg' ? (Math.cos(charAng) < -0.2 ? 0.07 : 0.012) : 0.012;
-    // While swinging a melee weapon the weapon is in the hands, so it must render over the
-    // clothing. The depth comparison can flip during rotation (raised swing hands can read as
-    // behind the body at some headings) which hid the bat grip behind the jacket. Swing => weapon
-    // always on top of the clothing.
-    const swinging = !!hdef && pose.arms && (pose.arms === 'swing' || pose.arms === 'swingL' || pose.arms === 'swingR');
-    const farHand = !!hdef && !swinging && sp.handD < sp.bodyD + depthBias;
+    const farHand = !!hdef && sp.handD < sp.bodyD + depthBias;
     if (farHand) drawWeapon();
     x.drawImage(sp.c, dx, dy, sp.c.width * sc, sp.c.height * sc);
     if (!farHand) drawWeapon();

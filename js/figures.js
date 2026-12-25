@@ -35,6 +35,35 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     return { knee: add(add(a, mul(dn, x)), mul(p, hh)), end: t };
   }
 
+  // Local wrist (forward, right, height above hips), yaw, pitch. Frame 5 is
+  // contact. Both the skeleton and the held model sample this exact motion.
+  const meleeKeys = {
+    knife: [[.26,.24,.14,.12,.08],[.11,.29,.26,.23,.15],[.56,.07,.36,0,-.04],[.46,.06,.31,-.08,-.14]],
+    spear: [[.08,.16,.13,-.45,.12],[-.07,.23,.21,-.33,.06],[.29,.04,.32,-.05,-.03],[.22,.07,.29,-.13,-.04]],
+    bat: [[.24,.11,.16,-.65,.85],[.18,.19,.36,2.38,.94],[.39,.02,.29,-.08,.02],[.26,-.19,.18,-1.15,-.26]],
+    axe: [[.21,.26,.14,.26,.62],[.06,.31,.59,1.12,1.37],[.51,.1,.31,0,-.05],[.39,.02,.09,-.23,-.71]],
+    hammer: [[.22,.25,.12,.24,.42],[.15,.29,.5,.68,1.19],[.48,.13,.28,.01,-.11],[.39,.09,.13,-.17,-.63]],
+    machete: [[.22,.25,.12,.26,.23],[.08,.4,.46,1.32,.68],[.52,.1,.33,-.1,.02],[.33,-.17,.16,-1.1,-.38]],
+    crowbar: [[.2,.26,.1,.35,.28],[.09,.38,.35,1.21,.77],[.51,.09,.25,0,-.05],[.34,-.13,.14,-.88,-.42]],
+    pipe: [[.19,.25,.1,.32,.45],[.04,.4,.42,1.37,.81],[.51,.11,.29,.03,-.05],[.32,-.15,.13,-.98,-.38]]
+  };
+  const meleeFrames = new Map();
+  Fig.meleePose = function (id, arms, af) {
+    const keys = meleeKeys[id]; if (!keys) return null;
+    const left = arms === 'swingL', side = left ? -1 : 1;
+    const frame = left || arms === 'swingR' || arms === 'swing' ? U.clamp(af | 0, 0, 10) : 0;
+    const key = id + side + ':' + frame;
+    if (meleeFrames.has(key)) return meleeFrames.get(key);
+    const i = frame < 2 ? 0 : frame < 5 ? 1 : frame < 7 ? 2 : 3;
+    const t = (frame - [0,2,5,7][i]) / [2,3,2,3][i];
+    const [x,y,z,yaw,pitch] = keys[i].map((v,k) => v + (keys[(i+1)%4][k] - v) * t * t * (3 - 2*t));
+    const axis = [Math.cos(yaw)*Math.cos(pitch), side*Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch)];
+    const spacing = id === 'spear' ? .275 : id === 'bat' ? .133 : 0;
+    const m = { wrist: [x,y*side,z], axis, spacing, side, frame };
+    meleeFrames.set(key, m);
+    return m;
+  };
+
   function pose(P, player) {
     const J = {};
     const arms = P.arms || 'walk', legs = P.legs || 'idle', af = P.af || 0, lf = P.lf || 0;
@@ -137,7 +166,23 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const sh = 0.29, fa = 0.28;
     let hL, hR, hintL = [-0.4, -0.7, -0.3], hintR = [-0.4, 0.7, -0.3];
     const swing = moving ? A * 0.9 : 0;
-    if (player && (arms === 'idleEmpty' || (arms === 'walk' && !P.held))) {
+    const melee = player && P.heldType === 'melee' && legs !== 'vault' && Fig.meleePose(P.held, arms, af);
+    if (melee) {
+      const { side, wrist, axis, spacing, frame } = melee;
+      const extension = frame <= 5 ? frame / 5 : (10 - frame) / 5;
+      const drive = extension * extension;
+      const bob = gait ? pass * (run ? .035 : .019) * (1 - drive) : 0;
+      const main = add(wrist, [crouch ? .09 : 0, neck[1], pz + bob]);
+      const off = spacing ? add(main, mul(axis, spacing))
+        : [.14 + drive * .06 + (crouch ? .12 : 0) + (gait ? stride * .15 : 0), -.235 * side + neck[1], pz - .035 + .31 * extension - bob + (run ? .12 : 0)];
+      hL = side < 0 ? main : off; hR = side < 0 ? off : main;
+      // Bring the striking shoulder forward without changing aim or hit range.
+      J.shR[0] += drive * (side > 0 ? .086 : .017);
+      J.shL[0] += drive * (side < 0 || spacing ? .086 : .017);
+      J.neck[0] += drive * .048; J.head[0] += drive * .055;
+      hintL = [-.34,-.48,-.89]; hintR = [-.34,.48,-.89];
+    }
+    else if (player && (arms === 'idleEmpty' || (arms === 'walk' && !P.held))) {
       // Opposite arm leads the advancing leg. Bend elbows more for a sprint.
       const pump = gait ? Math.sin(ph - .16) * (run ? .31 : crouch ? .12 : .205) * (.45 + .55 * Math.abs(forward)) : 0;
       const hand = side => {
@@ -193,10 +238,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     }
     else if (arms === 'swing' || arms === 'swingL' || arms === 'swingR') {
       const t = af / 4; // 0 wind-up .. 1 follow through
-      // A long crowbar raised to the old wind-up height passed straight across the face at the
-      // contact frame. Keep its arc at chest/shoulder height; other weapons and fists keep theirs.
-      const cb = P.held === 'crowbar';
-      const wind = [-0.15, 0.3, pz + (cb ? 0.55 : 0.85)], hit = [0.55, 0.1, pz + (cb ? 0.22 : 0.4)], fin = [0.5, -0.25, pz + 0.12];
+      const wind = [-0.15, 0.3, pz + .85], hit = [0.55, 0.1, pz + .4], fin = [0.5, -0.25, pz + 0.12];
       let q; if (t < 0.4) q = lerp3([0.1, 0.25, pz + 0.3], wind, t / 0.4); else if (t < 0.7) q = lerp3(wind, hit, (t - 0.4) / 0.3); else q = lerp3(hit, fin, (t - 0.7) / 0.3);
       const left = arms === 'swingL';
       if (P.grip === 'two') {

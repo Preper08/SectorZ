@@ -866,7 +866,7 @@
     // Held item (hand anchor scaled with the sprite). When the holding hand is on the far side
     // of the body, draw the item first so the torso covers it as the player rotates; the near
     // hand keeps drawing on top. Without this, weapons passed straight through the figure.
-    const it = p.heldDef;
+    const it = p.pose.legs === 'vault' && p.heldDef?.type === 'melee' ? null : p.heldDef;
     // A left-hand swing is anchored to the left hand for every held melee weapon, not only for
     // the two-handed bat/spear. One-handed weapons used to stay glued to the right hand while
     // the left arm swung, which read as two separate strikes.
@@ -876,17 +876,12 @@
     // weapon first so the hand sits over the grip; when it is farther, the weapon covers it.
     // SMG: behind the head at rear angles, in front of the off hand at side angles.
     const depthBias = it && it.id === 'smg' ? (Math.cos(p.ang) < -0.2 ? 0.07 : 0.012) : 0.012;
-    // A melee swing lifts the weapon into the hands, so the clothing must never paint over the
-    // grip. The hand-vs-body depth check can flip mid-rotation (raised swing hands can dip under
-    // the body depth at some headings) which made the bat drop behind the sleeve - the swing then
-    // looked like the clothing passed through the hands. While swinging, the weapon is in the
-    // hands and always draws over the clothing.
-    const swinging = !!it && !!p.pose && (p.pose.arms === 'swing' || p.pose.arms === 'swingL' || p.pose.arms === 'swingR');
-    const farHand = !!it && !swinging && (leftHeld ? s.hand2D : s.handD) < s.bodyD + depthBias;
+    const farHand = !!it && (leftHeld ? s.hand2D : s.handD) < s.bodyD + depthBias;
     const drawHeldItem = () => {
       if (!it) return;
       const hx = i[0] + heldAnchor[0] * CH_SCALE, hy = i[1] - lift + heldAnchor[1] * CH_SCALE;
-      const hx2 = i[0] + s.hand2[0] * CH_SCALE, hy2 = i[1] - lift + s.hand2[1] * CH_SCALE;
+      const other = leftHeld ? s.hand : s.hand2;
+      const hx2 = i[0] + other[0] * CH_SCALE, hy2 = i[1] - lift + other[1] * CH_SCALE;
       drawHeld(it, p, hx, hy, S, spec.skin, hx2, hy2);
     };
     if (farHand) drawHeldItem();
@@ -1117,36 +1112,40 @@
     // melee ----------------------------------------------------------------
     knife: { len: 0.34, th: 2.8, draw: W => {
       const { segT, P0, segV, V, hl, ctx, TOT } = W;
-      segT(TOT * -0.08, TOT * 0.2, 0, 0, 2.4, '#3a2a1e'); // handle
-      segV(TOT * 0.2, TOT * 0.24, -1.5, -1.5, 1.4, '#888'); // guard
-      segT(TOT * 0.24, TOT * 0.94, 0, 0, 2.5, '#c8ccd0'); // blade
-      const t0 = V(TOT * 0.94, -1.5), tm = V(TOT * 1.06, 0.3), t1 = V(TOT * 0.94, 1.5);
-      ctx.fillStyle = '#c8ccd0'; ctx.beginPath(); ctx.moveTo(t0[0], t0[1]); ctx.lineTo(tm[0], tm[1]); ctx.lineTo(t1[0], t1[1]); ctx.closePath(); ctx.fill(); // tip
-      hl(P0(TOT * 0.3, 0)[0], P0(TOT * 0.3, 0)[1], P0(TOT * 0.9, 0)[0], P0(TOT * 0.9, 0)[1], 0.7);
+      segT(-3.4, 3, 0, 0, 2.5, '#623f29');
+      segT(3, 3, -1.7, 1.7, 1, '#ae9b78');
+      const tip = V(TOT * 1.08,-1);
+      ctx.beginPath(); ctx.moveTo(...V(3,-1.4)); ctx.lineTo(...tip);
+      ctx.quadraticCurveTo(...V(TOT*.85,1.9), ...V(3,1.6)); ctx.closePath();
+      ctx.fillStyle = '#acbac5'; ctx.fill(); ctx.strokeStyle = '#323940'; ctx.lineWidth = .8; ctx.stroke();
+      hl(...V(3,1.7), ...V(TOT*.87,.8), 1.1);
     } },
     machete: { len: 0.55, th: 2.8, draw: W => {
       const { segT, P0, segV, V, hl, ctx, TOT } = W;
-      segT(TOT * -0.1, TOT * 0.13, 0, 0, 3, '#2a2018'); // handle
-      segV(TOT * 0.13, TOT * 0.16, -1.7, -1.7, 1.5, '#888'); // guard
-      segT(TOT * 0.16, TOT * 1.0, 0, 0, 4.3, '#b0b6ba'); // broad blade
-      const t0 = V(TOT * 1.0, -2.4), tm = V(TOT * 1.12, 0.8), t1 = V(TOT * 1.0, 2.4);
-      ctx.fillStyle = '#b0b6ba'; ctx.beginPath(); ctx.moveTo(t0[0], t0[1]); ctx.lineTo(tm[0], tm[1]); ctx.lineTo(t1[0], t1[1]); ctx.closePath(); ctx.fill(); // angled tip
-      hl(P0(TOT * 0.2, 0)[0], P0(TOT * 0.2, 0)[1], P0(TOT * 0.96, 0)[0], P0(TOT * 0.96, 0)[1], 0.9);
+      segT(-4, 4, 0, 0, 3, '#513422');
+      segT(4,4,-2,2,1.2,'#ac8c56');
+      ctx.beginPath(); ctx.moveTo(...V(4,-1.2)); ctx.lineTo(...V(TOT*.83,-2.8));
+      ctx.lineTo(...V(TOT*1.07,-1.9)); ctx.quadraticCurveTo(...V(TOT,2.7),...V(TOT*.73,2.5));
+      ctx.lineTo(...V(4,1.6)); ctx.closePath(); ctx.fillStyle = '#85929b'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = '#303339'; ctx.stroke();
+      ctx.strokeStyle = '#e5ece9'; ctx.beginPath(); ctx.moveTo(...V(5,1));
+      ctx.quadraticCurveTo(...V(TOT*.95,3),...V(TOT*1.02,-1.5)); ctx.stroke();
     } },
-    axe: { len: 0.42, th: 2.6, draw: W => {
+    axe: { len: 0.59, th: 2.6, draw: W => {
       const { segT, P0, seg, hl, ctx, TOT, px, py, V } = W;
       // Shorter haft with a grain highlight, matching the icon's brown shaft.
-      segT(TOT * -0.1, TOT * 0.78, 0, 0, 2.4, '#8a6a40');
+      segT(-5, TOT * 0.78, 0, 0, 2.8, '#a76b38');
+      segT(-5, 3, 0, 0, 3.1, '#493123');
       segT(TOT * -0.06, TOT * 0.44, -0.5, -0.5, 0.5, '#a88354');
-      const c = P0(TOT * 0.78, 0), tip = (t, n) => [c[0] + px * t, c[1] + py * t + n];
+      const tip = (t, n) => P0(TOT * .82 + t, n);
       // Single-bit fire-axe head: broad red blade on one side, short poll on the other, with a
       // pale steel cutting edge - the same shape as the inventory icon, not a thin wedge.
-      const pts = [tip(2.8, 6.4), tip(2.2, -2), tip(-2.6, -2), tip(-2.2, 6.4)];
+      const pts = [tip(4.3, 6.4), tip(2.2, -2), tip(-2.6, -2), tip(-2, 2), tip(-4, 6.4)];
       ctx.fillStyle = '#c84034'; ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
       ctx.closePath(); ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1; ctx.stroke();
-      const e0 = tip(2.8, 6.8), e1 = tip(-2.2, 6.8);
+      const e0 = tip(4.1, 6.4), e1 = tip(-3.8, 6.4);
       seg(e0[0], e0[1], e1[0], e1[1], 1.4, '#d8d6cf'); // ground cutting edge
       const pick0 = tip(-0.2, -2), pick1 = tip(-0.4, -4.2), pick2 = tip(-0.5, -5.4);
       seg(pick0[0], pick0[1], pick1[0], pick1[1], 1.6, '#8a9096'); // short fire-axe pick
@@ -1157,46 +1156,54 @@
     } },
     crowbar: { len: 0.50, th: 2.8, draw: W => {
       const { segT, P0, seg, V, hl, TOT, col } = W;
-      // Simple silhouette: one straight shaft ending in a single curved hook. The chisel plate,
-      // dark inner edge and extra prong were removed; the shaft keeps one subtle highlight line.
-      segT(TOT * -0.05, TOT * 0.76, 0, 0, 3.0, col);
+      segT(-4.5, TOT * .76, 0, 0, 2.7, col);
+      segT(-5.4,-3.6,.6,0,1.7,'#c6cbd1');
       const end = V(TOT * 0.76, 0), a = V(TOT * 0.88, -2.2), b = V(TOT * 0.95, -4.0), tip = V(TOT * 0.88, -5.4);
       seg(end[0], end[1], a[0], a[1], 2.8, col);
       seg(a[0], a[1], b[0], b[1], 2.5, col);
       seg(b[0], b[1], tip[0], tip[1], 2.1, col);
+      segT(TOT*.88,TOT*.71,-5.4,-5.5,1.5,'#c4cbd0');
       hl(V(TOT * 0.02, -0.9)[0], V(TOT * 0.02, -0.9)[1], V(TOT * 0.70, -0.9)[0], V(TOT * 0.70, -0.9)[1], 0.8);
     } },
     pipe: { len: 0.62, th: 2.8, draw: W => {
       const { segT, P0, V, hl, TOT, col } = W;
-      segT(TOT * -0.06, TOT * 0.86, 0, 0, 3.8, col); // heavy tube
+      segT(-4, TOT * 0.86, 0, 0, 3.5, col); // heavy tube
+      segT(-3, TOT*.19, 0, 0, 3.7, '#514943');
+      segT(TOT*.68,TOT*.73,0,0,4,'#965c39');
       segT(TOT * 0.86, TOT * 1.0, 0, 0, 4.8, '#5c626a'); // wider flange end
       hl(V(TOT * 0.05, -1.1)[0], V(TOT * 0.05, -1.1)[1], V(TOT * 0.82, -1.1)[0], V(TOT * 0.82, -1.1)[1], 1);
     } },
-    hammer: { len: 0.26, th: 2.6, draw: W => {
+    hammer: { len: 0.35, th: 2.6, draw: W => {
       const { segT, P0, seg, hl, TOT, px, py, V } = W;
       // Short, compact club hammer: a short wooden grip and a plain steel head, no claw.
-      segT(TOT * -0.05, TOT * 0.68, 0, 0, 2.4, '#946a3c');
+      segT(-3.5, TOT * 0.74, 0, 0, 2.4, '#ac743f');
       segT(TOT * -0.02, TOT * 0.42, -0.5, -0.5, 0.5, '#b8895a');
-      const c = P0(TOT * 0.74, 0), tip = (t, n) => [c[0] + px * t, c[1] + py * t + n];
+      const tip = (t, n) => P0(TOT * .78 + t, n);
       const a = tip(1.7, 3.4), b = tip(1.7, -3.4), d = tip(-1.7, 3.4);
       seg(a[0], a[1], b[0], b[1], 4.2, '#8a9096'); // plain flat head
-      seg(a[0] + px, a[1] + py, d[0] + px, d[1] + py, 3.6, '#b9bec4'); // striking face
+      seg(...tip(-1,3.8), ...tip(3.8,3.8), 1.8, '#c7ced4');
+      seg(...tip(.2,-3.5), ...tip(3.2,-3.5), 1.4, '#515965');
       hl(V(TOT * 0.05, -0.5)[0], V(TOT * 0.05, -0.5)[1], V(TOT * 0.42, -0.5)[0], V(TOT * 0.42, -0.5)[1], 0.6);
     } },
     spear: { len: 1.05, th: 2.4, draw: W => {
       const { segT, P0, hl, ctx, TOT, V } = W;
-      segT(TOT * -0.12, TOT * 0.84, 0, 0, 2.2, '#a07c48'); // long shaft
+      segT(TOT * -.27, TOT * 0.84, 0, 0, 2.2, '#a07c48'); // long shaft
+      segT(TOT*.74,TOT*.84,0,0,2.8,'#533822');
+      for (const t of [.75,.8]) segT(TOT*t,TOT*t+.5,-1.1,1.1,.7,'#dbbd85');
       const t0 = V(TOT * 0.84, -2.2), tm = V(TOT * 1.08, 0), t1 = V(TOT * 0.84, 2.2);
       ctx.fillStyle = '#c0c6ca'; ctx.beginPath();
       ctx.moveTo(t0[0], t0[1]); ctx.lineTo(tm[0], tm[1]); ctx.lineTo(t1[0], t1[1]); ctx.closePath(); ctx.fill(); // leaf tip
       ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 0.9; ctx.stroke();
+      hl(...V(TOT*.84,.8), ...tm, 1);
       hl(V(TOT * 0, -0.6)[0], V(TOT * 0, -0.6)[1], V(TOT * 0.78, -0.6)[0], V(TOT * 0.78, -0.6)[1], 0.7);
     } },
     bat: { len: 0.58, th: 2.8, draw: W => {
       const { segT, P0, V, hl, TOT, th, col } = W;
-      segT(TOT * -0.1, TOT * 0.22, 0, 0, th * 0.85, '#3a2a1c'); // grip
+      segT(-4, TOT * 0.26, 0, 0, th * 0.85, '#3a2a1c'); // grip
+      segT(-4,-4,-1,1,2.1,'#b8834d');
       segT(TOT * 0.22, TOT * 0.68, 0, 0, th * 1.1, col); // taper
       segT(TOT * 0.68, TOT * 1.0, 0, 0, th * 1.45, col); // barrel end
+      segT(TOT*.62,TOT*.62,-1.45,1.45,1.1,'#923c2b');
       hl(V(TOT * 0.28, -1)[0], V(TOT * 0.28, -1)[1], V(TOT * 0.95, -1)[0], V(TOT * 0.95, -1)[1], 1);
     } },
     // light ----------------------------------------------------------------
@@ -1257,7 +1264,7 @@
     } }
   };
 
-  function drawHeld(it, p, hx, hy, S, skin, hx2, hy2) {
+  function drawHeld(it, p, hx, hy, S, skin, hx2, hy2, measure = false) {
     // 3D direction from hand along facing, with elevation. No extra offset: in the live game the
     // facing angle turns smoothly, so any weapon bias reads as the barrel bending in the hands.
     // The figure sprite is rendered at 16 quantised headings; use the same angle here or the
@@ -1267,36 +1274,38 @@
     const ca = Math.cos(a), sa = Math.sin(a);
     let el = 0, L = 0.5, th = 3.4, col = '#2a2a2e', col2 = '#555';
     const wf = WEAPON_FIGS[it.id];
+    const melee = it.type === 'melee' && DSZ.Fig.meleePose(it.id, p.pose.arms, p.pose.af);
     if (wf) {
       L = wf.len; th = wf.th;
       if (it.type === 'gun') { L *= 0.92; th *= 0.9; }
       if (it.type === 'gun') { col = it.col || '#333'; el = it.id === 'smg' ? -0.3 : 0; } // SMG sits a touch lower in the hands
-      else if (it.type === 'melee') {
-        col = it.col || '#aaa';
-        if (p.pose.arms === 'swing' || p.pose.arms === 'swingL' || p.pose.arms === 'swingR') { const t = p.pose.af / 4; el = t < 0.4 ? 0.2 + t * 3 : (t < 0.7 ? 1.4 - (t - 0.4) * 5.5 : -0.3); } else el = 0.3; // carry angle closer to the body
-      }
+      else if (it.type === 'melee') col = it.col || '#aaa';
       else if (it.type === 'light') { col = it.col || '#d8c040'; el = 0; }
     }
     else if (it.type === 'gun') { L = it.w >= 4 ? 0.62 : 0.4; th = it.w >= 4 ? 3 : 2.6; col = it.col || '#333'; el = 0; }
     else if (it.type === 'melee') {
       L = it.range * 0.45; th = 2.8; col = it.col || '#aaa';
-      if (p.pose.arms === 'swing' || p.pose.arms === 'swingL' || p.pose.arms === 'swingR') { const t = p.pose.af / 4; el = t < 0.4 ? 0.2 + t * 3 : (t < 0.7 ? 1.4 - (t - 0.4) * 5.5 : -0.3); } else el = 0.3;
     }
     else if (it.type === 'light') { L = 0.2; th = 3.2; col = it.col || '#d8c040'; el = 0; }
     else if (it.id === 'fireextinguisher') { L = wf ? wf.len : 0.1; th = wf ? wf.th : 6; el = 0; }
     else if (it.id === 'repairkit') { L = wf ? wf.len : 0.1; th = wf ? wf.th : 6; el = 0; }
     else return;
-    const dx = ca * Math.cos(el) * L, dy = sa * Math.cos(el) * L, dz = Math.sin(el) * L;
-    ctx.lineCap = 'round';
+    const axis = melee ? melee.axis : [Math.cos(el), 0, Math.sin(el)];
+    const dx = (ca * axis[0] - sa * axis[1]) * L, dy = (sa * axis[0] + ca * axis[1]) * L, dz = axis[2] * L;
+    if (!measure) ctx.lineCap = 'round';
     const seg = (x1, y1, x2, y2, w, c) => { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = w + 1.5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
     const hl = (x1, y1, x2, y2, w) => { ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1 - 0.8); ctx.lineTo(x2, y2 - 0.8); ctx.stroke(); };
-    const fx = (dx - dy) * 32, fy = (dx + dy) * 16; // unit step along the weapon axis in screen space
+    // Include vertical motion in the direction as well as length. For long handles
+    // the two projected wrists define the actual shaft even at full arm extension.
+    const useHands = melee && melee.spacing && Math.hypot(hx2 - hx, hy2 - hy) > 1;
+    const fx = useHands ? hx2 - hx : (dx - dy) * 32;
+    const fy = useHands ? hy2 - hy : (dx + dy) * 16 - (melee ? dz * ZU : 0);
     const fl = Math.hypot(fx, fy) || 1, px = fx / fl, py = fy / fl; // unit direction along the weapon
     let nx = -py, ny = px; // unit normal (to the right of the weapon axis on screen)
     // A gun is held with the grip below the slide. The screen-space perpendicular flips to the
     // top side when the weapon points left, which made the grip look like it was rotating around
     // the gun as the player turned. Pick the perpendicular that points down the screen instead.
-    if (it.type === 'gun' && ny < 0) { nx = -nx; ny = -ny; }
+    if ((it.type === 'gun' || melee) && ny < 0) { nx = -nx; ny = -ny; }
     // The figure's hand anchor is the wrist, while every gun draws its grip a few px below that
     // point. Shift the whole weapon so the grip centre actually sits in the hand instead of
     // floating beside it - the offset is part of the weapon definition, not a global guess.
@@ -1321,7 +1330,9 @@
     const segV = (t0, t1, n0, n1, w, c) => { const A2 = V(t0, n0), B2 = V(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
 
     // full screen-space length of the weapon (behind-hand part + held part) in px
-    const TOT = Math.hypot(tipx - bx, tipy - by) / 0.82;
+    const TOT = melee ? Math.max(L * 23, Math.hypot(tipx - ox, tipy - oy) * 1.35)
+      : Math.hypot(tipx - bx, tipy - by) / 0.82;
+    if (measure) return [P0(-Math.max(5, TOT * .27)), P0(TOT * 1.08)];
     const dark = '#1e1e22';
     if (it.type === 'gun') {
       const wood = '#6a4a2a';
@@ -1361,15 +1372,6 @@
         knuckle(hx, hy, it.id === 'pistol' ? 1.6 : 1.5, 1); // trigger hand on the grip
         if (it.id !== 'pistol') knuckle(hx2, hy2, 1.4, 0.95); // support hand on the fore-end
       }
-      // The figure now draws its own hand caps at both wrists. A single knuckle repaint on a melee
-      // weapon made one hand look stronger than the other, so melee weapons get no extra overlay.
-      if (skin && it.type !== 'gun') {
-        const c = 'rgb(' + (skin[0] | 0) + ',' + (skin[1] | 0) + ',' + (skin[2] | 0) + ')';
-        ctx.strokeStyle = 'rgba(12,8,6,0.7)'; ctx.lineWidth = 5.4;
-        ctx.beginPath(); ctx.moveTo(hx - 2.4, hy - 1.2); ctx.lineTo(hx + 2.4, hy + 1.2); ctx.stroke();
-        ctx.strokeStyle = c; ctx.lineWidth = 3.6;
-        ctx.beginPath(); ctx.moveTo(hx - 2.4, hy - 1.2); ctx.lineTo(hx + 2.4, hy + 1.2); ctx.stroke();
-      }
       if (p.muzzle > 0) {
         // The gun art runs to TOT, not to tipx (tipx is only ~70% of TOT). Put the flash on the
         // real muzzle end of the drawn barrel or it sits in the middle of the gun.
@@ -1381,8 +1383,17 @@
       return;
     }
     if (it.type === 'melee') {
-      if (wf) wf.draw({ V, segV, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
+      if (wf) wf.draw({ V: P0, segV: segT, segT, P0, seg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); } // unknown melee fallback
+      if (skin && melee) {
+        const color = 'rgb(' + skin.join(',') + ')';
+        const fingers = (x,y) => {
+          seg(x - nx * 1.25, y - ny * 1.25, x + nx * 1.25, y + ny * 1.25, 2.8, color);
+          hl(x - px, y - py, x + px, y + py, .8);
+        };
+        fingers(hx, hy);
+        if (melee.spacing) fingers(hx2, hy2);
+      }
       return;
     }
     if (it.type === 'light') {
@@ -1444,6 +1455,8 @@
              y: p.y + s.handW[1] * CH_SCALE + sa * ce * L * k + gwy,
              z: s.handW[2] * CH_SCALE + Math.sin(el) * L };
   };
+  R.meleeBounds = (it, ang, pose, s) => drawHeld(it, { ang, pose },
+    s.ox + s.hand[0], s.oy + s.hand[1], null, null, s.ox + s.hand2[0], s.oy + s.hand2[1], true);
   R.drawHeldTo = function (target, it, p, hx, hy, skin, hx2, hy2) {
     const old = ctx; ctx = target;
     try { drawHeld(it, p, hx, hy, null, skin, hx2, hy2); } finally { ctx = old; }

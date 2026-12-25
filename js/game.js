@@ -805,13 +805,16 @@
       p.pose.legs = stepping ? (p.running ? 'run' : 'walk') : 'idle';
       p.pose.lf = stepping ? Math.floor(p.ph) : Math.floor(S.time * 2.4) & 7;
       p.pose.crouch = p.crouch;
-      if (p.atkT > 0) { p.pose.arms = p.atkHand === 'right' ? 'swingR' : 'swingL'; p.pose.af = Math.min(4, Math.floor((1 - p.atkT / p.atkTotal) * 5)); }
+      if (p.atkT > 0) {
+        p.pose.arms = p.atkHand === 'right' ? 'swingR' : 'swingL';
+        const remaining = p.atkT - dt;
+        // Match the damage check later in this tick even if a slow frame skips contact.
+        p.pose.af = mel ? (!p.atkDone && remaining < p.atkTotal * .55 ? 5 :
+          Math.min(10, Math.round((1 - remaining / p.atkTotal) * 10)))
+          : Math.min(4, Math.floor((1 - p.atkT / p.atkTotal) * 5));
+      }
       else if (gun) { p.pose.arms = h && h.id === 'shotgun' ? 'aimPump' : 'aim'; p.pose.af = 0; } else if (h && h.id === 'fireextinguisher') { p.pose.arms = 'extinguisher'; p.pose.af = 0; } else if (h && h.id === 'repairkit') { p.pose.arms = 'carry'; p.pose.af = 0; } else if (P.equip.light && p.lightOn && !mel) { p.pose.arms = 'light'; } else if (mel && p.aiming) { p.pose.arms = 'walk'; } else { p.pose.arms = h ? 'walk' : 'idleEmpty'; p.pose.af = 0; }
-      // A baseball bat is swung with both hands. Mark the pose so the figure puts the off hand
-      // on the grip instead of throwing a second punch; other melee weapons stay one-handed.
-      // Long two-handed weapons keep both hands on the handle during a swing; other melee
-      // weapons are one-handed with the free hand relaxed at the side.
-      p.pose.grip = (h && (h.id === 'bat' || h.id === 'spear') && (p.pose.arms === 'swingL' || p.pose.arms === 'swingR')) ? 'two' : null;
+      p.pose.grip = h && (h.id === 'bat' || h.id === 'spear') ? 'two' : null;
       // The figure needs the weapon id and type to place each hand at the right grip point.
       p.pose.held = h ? h.id : null;
       p.pose.heldType = h && I[h.id] ? I[h.id].type : null;
