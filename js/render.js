@@ -823,6 +823,20 @@
     }
   }
   const wallParts = new WeakMap();
+  const siding = ['siding_sage','siding_slate','siding_clay'];
+  function facadeMat(b, mat) {
+    if (!b || b.kind !== 'house' || b.id%3 !== 1) return mat;
+    if (mat.startsWith('siding')) return siding[Math.floor(b.id/3)%3];
+    if (mat === 'stucco') return b.id%2 ? 'stucco_rose' : 'stucco_ash';
+    return mat;
+  }
+  function exterior(b, tx, ty, kind, side) {
+    if (!b || (side === 'L' ? ty !== b.y+b.h-1 : tx !== b.x+b.w-1)) return '';
+    if (kind !== 'plain') return b.shop || 'trim';
+    if (side === 'L' && tx === b.x+b.w-1) return 'drain';
+    if (side === 'R' && ty === b.y+1 && (b.shop || b.id%3 === 0)) return 'ac';
+    return (tx*17+ty*31+b.id)%9 === 0 ? 'crack' : 'trim';
+  }
   function drawWall(o, d, tx, ty, a) {
     const wh = C.WH, Wl = DSZ.Walls;
     const nS = W.getObj(tx, ty + 1), nE = W.getObj(tx + 1, ty);
@@ -851,8 +865,8 @@
     let parts = wallParts.get(o);
     if (!parts || parts.drawS !== drawS || parts.drawE !== drawE || parts.smat !== smat || parts.emat !== emat || parts.sKind !== sKind || parts.eKind !== eKind || parts.v !== v || parts.topColor !== topColor) {
       parts = { drawS, drawE, smat, emat, sKind, eKind, v, topColor,
-        left: drawS ? Wl.get(smat, sKind, 'L', v) : null,
-        right: drawE ? Wl.get(emat, eKind, 'R', v) : null,
+        left: drawS ? Wl.get(facadeMat(b,smat), sKind, 'L', v, exterior(b,tx,ty,sKind,'L')) : null,
+        right: drawE ? Wl.get(facadeMat(b,emat), eKind, 'R', v, exterior(b,tx,ty,eKind,'R')) : null,
         top: topColor ? Wl.top(topColor) : null };
       wallParts.set(o, parts);
     }
@@ -905,7 +919,41 @@
     if (!rt) { rt = b._rt = [roofTile(b.roof, 0), roofTile(b.roof, 1), roofTile(b.roof, 2), roofTile(b.roof, 3)]; }
     ctx.drawImage(rt[(tx * 7 + ty * 13) & 3], ex - 33, ey - wh - 1);
     if (edge) roofTrim(ctx, b, tx, ty, ex, ey - wh);
+    if (roofFixture(b, tx+ty) === tx) drawFixture(ctx,b,ex,ey-wh+16);
     ctx.globalAlpha = 1;
+  }
+  // Only the strip carrying a chimney needs extra transparent headroom.
+  function roofFixture(b, depth) {
+    if (b.kind !== 'house' || b.id%4 === 0) return -1;
+    const tx = b.x + (b.id%2 ? 2 : b.w-3);
+    return depth === tx+b.y+2 ? tx : -1;
+  }
+  function drawFixture(x,b,px,py) {
+    x.save(); x.translate(px,py);
+    function face(color,...points) {
+      x.fillStyle=color; x.beginPath(); x.moveTo(points[0],points[1]);
+      for (let i=2;i<points.length;i+=2) x.lineTo(points[i],points[i+1]);
+      x.fill();
+    }
+    face('#16141a70',-12,0,0,7,30,0,18,-6);
+    if (b.id%3 === 0) {
+      x.fillStyle='#24272a'; x.fillRect(6,-45,2,46);
+      x.fillStyle='#a8aaa4'; x.fillRect(6,-45,1,44);
+      for (let y=-43;y<-24;y+=7) {
+        face('#222528',-5,y+5,19,y-6,19,y-4,-5,y+7);
+        face('#c5c6be',-5,y+5,19,y-6,19,y-5,-5,y+6);
+      }
+    }
+    for (let i=0;i<5;i++) {
+      const y=-i*5;
+      face('#492e29',-10,y,0,y+5,10,y,10,y-6,-10,y-6);
+      face(i%2?'#a66146':'#97523d',-10,y-1,0,y+4,0,y,-10,y-5);
+      face('#68392e',0,y+4,10,y-1,10,y-5,0,y);
+    }
+    face('#383437',-12,-25,0,-19,12,-25,12,-21,0,-15,-12,-21);
+    face('#afa594',-12,-25,0,-31,12,-25,0,-19);
+    face('#252328',-7,-25,0,-28,7,-25,0,-22);
+    x.restore();
   }
   function roofTrim(x, b, tx, ty, px, py) {
     x.save(); x.translate(px,py);
@@ -932,8 +980,10 @@
       tiles.push([tx, ty, ex]); minX = Math.min(minX, ex); maxX = Math.max(maxX, ex);
     }
     if (!tiles.length) return null;
-    const ox = minX - 33, oy = depth * 16 - C.WH - 1;
-    const [c, x] = U.canvas2d(maxX - minX + 66, 34);
+    const fixture = roofFixture(b, depth), pad = fixture < 0 ? 0 : 36;
+    const ox = minX - 33, oy = depth * 16 - C.WH - 1 - pad;
+    const [c, x] = U.canvas2d(maxX - minX + 66, 34 + pad);
+    if (pad) x.translate(0,pad);
     let rt = b._rt;
     if (!rt) rt = b._rt = [roofTile(b.roof, 0), roofTile(b.roof, 1), roofTile(b.roof, 2), roofTile(b.roof, 3)];
     for (const [tx, ty, ex] of tiles) {
@@ -942,6 +992,7 @@
       if (tx === b.x || ty === b.y || tx === b.x + b.w - 1 || ty === b.y + b.h - 1) {
         roofTrim(x, b, tx, ty, px, 1);
       }
+      if (tx === fixture) drawFixture(x,b,px,17);
     }
     strip = { c, x: ox, y: oy, frame: -1 }; rows.set(depth, strip);
     return strip;

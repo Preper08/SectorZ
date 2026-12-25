@@ -7,6 +7,8 @@
   const cache = new Map();
 
   const COL = {
+    siding_sage: [123,155,148], siding_slate: [97,112,132], siding_clay: [176,121,94],
+    stucco_rose: [183,143,124], stucco_ash: [151,155,146],
     siding_w: [186, 184, 176], siding_b: [128, 150, 170], siding_g: [120, 146, 118], siding_y: [190, 172, 118], siding_r: [150, 82, 70],
     brick_r: [128, 66, 52], brick_b: [104, 72, 56], block: [128, 128, 124], stucco: [186, 170, 140], metal: [112, 122, 130], barn: [120, 52, 44],
     bwood: [150, 108, 66], bmetal: [118, 124, 132],
@@ -57,7 +59,7 @@
     } else if (mat === 'bwood') {
       for (let y = 0; y < WH; y += 11) { x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(0, y + 9, AW, 2); x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(0, y, AW, 1); x.fillStyle = rgb(c, 0.85 + rng() * 0.3); x.globalAlpha = 0.4; x.fillRect(0, y + 1, AW, 8); x.globalAlpha = 1; }
       x.fillStyle = 'rgba(40,28,16,0.8)'; for (let y = 4; y < WH; y += 11) { x.fillRect(4, y, 2, 2); x.fillRect(58, y, 2, 2); }
-    } else if (mat === 'stucco') {
+    } else if (mat.startsWith('stucco')) {
       for (let i = 0; i < 400; i++) { x.fillStyle = rng() < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.1)'; x.fillRect(rng() * AW, rng() * WH, 2, 2); }
       if (rng() < 0.6) { x.strokeStyle = 'rgba(30,24,20,0.6)'; x.lineWidth = 1; x.beginPath(); let px = rng() * AW, py = 0; x.moveTo(px, py); while (py < WH * 0.7) { px += (rng() - 0.5) * 6; py += 4 + rng() * 5; x.lineTo(px, py); } x.stroke(); }
     } else if (mat === 'int_tile') {
@@ -137,7 +139,88 @@
     for (let y = 22; y < WH; y += 9) { x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(4, y + 7, 56, 2); x.fillStyle = 'rgba(255,255,255,0.15)'; x.fillRect(4, y, 56, 1); }
   }
 
-  Walls.art = function (mat, kind, v) {
+  const shops = {
+    grocery: ['MARKET','#516e39'], pharmacy: ['+ MED','#197566'],
+    guns: ['ARMS','#853f30'], clothing: ['WEAR','#704463'],
+    general: ['GOODS','#936030'], electronics: ['TECH','#326482'],
+    diner: ['DINER','#aa3933'], gas: ['FUEL','#ad541e']
+  };
+  // Applied once, before projection. Only perimeter faces receive these details.
+  function facade(x, kind, detail, rng, v) {
+    const rect = (c,a,b,w,h) => { x.fillStyle=c; x.fillRect(a,b,w,h); };
+    const door = kind === 'door' || kind === 'doorOpen';
+    const shop = shops[detail];
+    if (!door && kind !== 'garage' && kind !== 'store') {
+      rect('#24222288',0,WH-12,AW,12);
+      rect('#c5b9a569',0,WH-12,AW,2);
+      rect('#201e1cb0',0,WH-3,AW,3);
+    }
+    rect('#191b20aa',0,0,AW,7);
+    rect('#c1bba8aa',0,1,AW,2);
+    if (shop && (door || kind === 'store')) {
+      const [name,color] = shop;
+      rect('#151719',0,2,64,door ? 13 : 26);
+      rect(color,0,3,64,door ? 11 : 20);
+      if (door) {
+        x.fillStyle='#ffedc5'; x.font='bold 12px sans-serif'; x.textAlign='center';
+        x.fillText(name,32,13,58);
+      } else {
+        for (let i=0;i<64;i+=16) rect('#f1dab9',i,3,8,20);
+        rect('#32251f66',0,16,64,7);
+        rect('#ffedc880',0,15,64,2);
+        for (const y of [59,78]) {
+          for (let j=0;j<7;j++) {
+            const h=4+rng()*9;
+            rect(rng()<.5?'#bc925466':'#689a9866',9+j*7,y-h,5,h);
+          }
+          rect('#13191e',7,y,50,3);
+        }
+      }
+    } else if (kind === 'window' || kind === 'boarded') {
+      rect('#1f191667',7,70,50,5);
+      rect('#e2d5b9',7,65,50,3);
+      rect('#19181788',8,18,48,3);
+      if (kind === 'window' && v === 1) {
+        x.strokeStyle='#c1deebbe'; x.lineWidth=1.2;
+        x.beginPath(); x.moveTo(16,26); x.lineTo(30,30); x.lineTo(24,42);
+        x.lineTo(36,48); x.lineTo(44,45); x.lineTo(50,38);
+        x.moveTo(36,48); x.lineTo(39,55); x.lineTo(36,63); x.stroke();
+        for (const a of [15,21,35]) rect('#aac4d1',a,63,4,2);
+      }
+      if (kind === 'boarded') {
+        x.save(); x.translate(32,44); x.rotate(-.74);
+        rect('#37251d',-34,-4,68,11); rect('#996842',-34,-5,68,9);
+        rect('#d6a467',-34,-5,68,1.5);
+        for (const a of [-30,27]) rect('#272326',a,-2,3,3);
+        x.restore();
+      }
+    } else if (detail === 'drain') {
+      rect('#221d1a70',46,4,13,WH-4);
+      rect('#353638',43,0,10,WH-5); rect('#858982',44,0,6,WH-6);
+      rect('#ced0bf',45,0,2,WH-6);
+      for (const y of [8,42,79]) {
+        rect('#343331',41,y,14,5); rect('#989387',42,y,12,2);
+      }
+    } else if (detail === 'ac') {
+      rect('#24212088',12,24,46,32); rect('#423f38',8,20,46,30);
+      rect('#c1bfac',9,20,44,27); rect('#eee2c9',9,20,44,3);
+      rect('#706c5d',15,50,4,WH-50);
+      for (let y=26;y<45;y+=4) rect('#54595a',35,y,15,2);
+      x.beginPath(); x.arc(22,34,10,0,Math.PI*2); x.fillStyle='#33393a'; x.fill();
+      for (let y=28;y<42;y+=3) rect('#959689',14,y,16,1);
+      rect('#b1ad96',20,32,4,4);
+    } else if (detail === 'crack') {
+      x.beginPath(); x.moveTo(24,5);
+      let a=24;
+      for (let y=11;y<73;y+=7) {
+        a+=(rng()-.45)*16; x.lineTo(a,y);
+        if (rng()<.35) { x.lineTo(a+12,y+4); x.moveTo(a,y); }
+      }
+      x.strokeStyle='#241c18aa'; x.lineWidth=2; x.stroke();
+    }
+  }
+
+  Walls.art = function (mat, kind, v, detail) {
     const [c, x] = U.canvas2d(AW, WH);
     const rng = U.mulberry32((mat.length * 7919 + v * 104729 + kind.length * 31337) >>> 0);
     baseArt(x, mat, rng);
@@ -148,15 +231,16 @@
     else if (kind === 'doorOpen') doorArt(x, rng, v & 3, true);
     else if (kind === 'store') storeArt(x, rng, v);
     else if (kind === 'garage') garageArt(x, rng);
+    if (detail) facade(x, kind, detail, rng, v);
     return c;
   };
 
   // Face sprite (32 x WH+16): side 'L' faces +y, 'R' faces +x
-  Walls.get = function (mat, kind, side, v) {
-    const key = mat + '|' + kind + '|' + side + '|' + v;
+  Walls.get = function (mat, kind, side, v, detail = '') {
+    const key = mat + '|' + kind + '|' + side + '|' + v + '|' + detail;
     let f = cache.get(key);
     if (f) return f;
-    const art = Walls.art(mat, kind, v);
+    const art = Walls.art(mat, kind, v, detail);
     const [c, x] = U.canvas2d(32, WH + 16);
     x.imageSmoothingQuality = 'high';
     if (side === 'L') x.setTransform(0.5, 0.25, 0, 1, 0, 0); else x.setTransform(0.5, -0.25, 0, 1, 0, 16);
