@@ -311,11 +311,18 @@
   Game.refuelNearby = function (S, it) {
     const p = S.player; if (!it) { for (const x of Inv.all(p.inv)) if (x.id === 'gascan' && x.fuel > 0) { it = x; break; } }
     if (!it || !(it.fuel > 0)) { Game.toast(S, 'You need a gas can with fuel.'); return false; }
-    let car = p.driving; if (!car) for (const c of S.cars) if (c.drivable && Math.hypot(c.x - p.x, c.y - p.y) < DSZ.CarArt.reach(c.kind) + 1.5) { car = c; break; }
+    let car = p.driving, nearest = Infinity;
+    if (!car) for (const c of S.cars) {
+      if (!c.drivable) continue;
+      const gap = Math.hypot(c.x-p.x,c.y-p.y);
+      if (gap < DSZ.CarArt.reach(c.kind)+1.5 && gap < nearest) { nearest = gap; car = c; }
+    }
     if (!car) { Game.toast(S, 'No vehicle nearby.'); return false; }
     const amt = Math.min(it.fuel, car.maxfuel - car.fuel); if (amt <= 0.5) { Game.toast(S, 'Tank is full.'); return false; }
     it.fuel -= amt; if (DSZ.settings.godmode) it.fuel = Math.max(it.fuel, it.maxfuel || 100); // god mode: endless fuel
-    car.fuel += amt; A.play('drink'); Game.toast(S, 'Added ' + Math.round(amt) + ' fuel'); return true;
+    car.fuel += amt;
+    if (car === p.driving && !car.engineOn && car.hp > 0) { car.engineOn = true; A.play('click'); }
+    A.play('drink'); Game.toast(S, 'Added ' + Math.round(amt) + ' fuel'); return true;
   };
   // Roadside wrecks are repairable too: once a kit brings their hull back up they become
   // drivable. Only burnt-out shells (dead) are beyond saving.
@@ -445,7 +452,7 @@
 
   // ---------------------------------------------------------------- interaction
   function findFocus(S) {
-    const p = S.player; if (p.driving) { const car = p.driving; return { kind: 'car', ref: car, x: car.x, y: car.y, label: 'E  Exit vehicle' + (car.fuel < car.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') + (car.hp < (car.maxhp || 140) && Inv.has(p.inv, 'repairkit') ? '    Hold K  Repair' : '') }; }
+    const p = S.player; if (p.driving) { const car = p.driving; return { kind: 'car', ref: car, x: car.x, y: car.y, label: 'E  Exit vehicle' + (car.fuel < car.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') + (car.hp < (car.maxhp || 140) && Inv.has(p.inv, 'repairkit') ? '    Exit to repair' : '') }; }
     let best = null, bs = 1e9;
     const consider = (kind, ref, x, y, label, maxd, bias) => { const d = Math.hypot(x - p.x, y - p.y); if (d > maxd) return; const a = Math.abs(U.angDiff(p.aimAng, Math.atan2(y - p.y, x - p.x))); const s = d + (d > 0.9 ? a * 0.5 : 0) + (bias || 0); if (s < bs) { bs = s; best = { kind, ref, x, y, label }; } };
     for (const d of S.drops) consider('drop', d, d.x, d.y, 'E  ' + (Game.autoEquipSlot(p.inv, d.item) ? 'Equip ' : 'Pick up ') + I[d.item.id].name + (d.item.q > 1 ? ' x' + d.item.q : ''), 1.5, -0.3);
@@ -561,6 +568,7 @@
     }
   }
   Game.enterCar = function (S, c) {
+    S.repair = null;
     const p = S.player; p.driving = c; c.engineOn = c.fuel > 0; p.x = c.x; p.y = c.y; A.play('door', c.x, c.y, 0.8);
     Game.toast(S, c.fuel > 0 ? 'W/S drive   A/D steer   Space handbrake   L lights   H horn' + (DSZ.CarArt.K(c.kind).hasSiren ? '   N siren' : '') + '   E exit' : 'No fuel. Find a gas can.');
     if (c.fuel > 0) { A.play('click'); E.noise(S, c.x, c.y, 14); }
@@ -579,6 +587,15 @@
       if (!W.hitCircle(x, y, 0.3) && clearOfCars(x, y)) { p.x = x; p.y = y; ok = true; break; }
     } if (ok) break; }
     if (!ok) { const f = W.freeNear(c.x, c.y, 6); p.x = f[0]; p.y = f[1]; }
+    if (S.dog && !S.dog.stay) {
+      const d = S.dog;
+      d.x = p.x; d.y = p.y; d.ang = p.ang;
+      for (const along of [-.85,.85]) {
+        const x = p.x+along*ca, y = p.y+along*sa;
+        if (!W.hitCircle(x,y,d.r) && clearOfCars(x,y)) { d.x=x; d.y=y; break; }
+      }
+    }
+    c.rev = c.braking = false;
     p.driving = null; c.engineOn = false; c.lightsOn = false; c.sirenOn = false; A.engine(false); A.siren(false); A.play('door', c.x, c.y, 0.8);
   };
   Game.trySleep = function (S) {
@@ -835,7 +852,7 @@
       if (S.repair) {
         const s = S.repair;
         if (!In.down('KeyK') || S.build.active || p.dead || !Inv.has(P, 'repairkit') || s.o.hp >= (s.o.maxhp || 140) ||
-            Math.hypot(s.o.x - p.x, s.o.y - p.y) > 2.6) S.repair = null;
+            s.o.dead || Math.hypot(s.o.x - p.x, s.o.y - p.y) > DSZ.CarArt.reach(s.o.kind)+1.5) S.repair = null;
         else {
           s.t += dt;
           if (Math.random() < dt * 3) { A.play('build', s.o.x, s.o.y, 0.35); E.sparks(S, s.o.x, s.o.y, 0.8, 2); }

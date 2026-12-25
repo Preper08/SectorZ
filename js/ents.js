@@ -264,26 +264,27 @@
     const ang = a * Math.PI / 4, d = ring * 0.4;
     unstickDirs.push([Math.cos(ang) * d, Math.sin(ang) * d]);
   }
+  const probe = {}, probeCircles = [];
+  function carBlocked(c, x, y, ang) {
+    probe.kind = c.kind; probe.x = x; probe.y = y; probe.ang = ang;
+    writeCarCircles(probe, probeCircles);
+    const r = DSZ.CarArt.K(c.kind).wcol;
+    for (const q of probeCircles) if (W.hitCircle(q[0], q[1], r)) return true;
+    return false;
+  }
   E.unstickCar = function (S, c) {
     if (c.dead || c.kind === undefined) return false;
-    const K = DSZ.CarArt.kinds[c.kind], cp = [];
-    E.carCircles(c, cp);
-    let embedded = false;
-    for (const q of cp) if (W.hitCircle(q[0], q[1], K.wcol)) { embedded = true; break; }
-    if (!embedded) return false;
+    if (!carBlocked(c,c.x,c.y,c.ang)) return false;
     const ox = c.x, oy = c.y, ang = c.ang;
     for (const d of unstickDirs) {
       const nx = ox + d[0], ny = oy + d[1];
-      E.carCircles({ x: nx, y: ny, ang }, cp);
-      let ok = true;
-      for (const q of cp) if (W.hitCircle(q[0], q[1], K.wcol)) { ok = false; break; }
-      if (!ok) continue;
+      if (carBlocked(c,nx,ny,ang)) continue;
       // Prefer not to land on top of another car, but take the spot if nothing better exists.
       let clash = false;
       for (const o of S.cars) {
         if (o === c || Math.abs(o.x - nx) > 5 || Math.abs(o.y - ny) > 5) continue;
         const B = E.carCircles(o, []);
-        for (const q of cp) for (const b of B) if (Math.hypot(q[0] - b[0], q[1] - b[1]) < q[2] + b[2] - 0.1) { clash = true; break; }
+        for (const q of probeCircles) for (const b of B) if (Math.hypot(q[0] - b[0], q[1] - b[1]) < q[2] + b[2] - 0.1) { clash = true; break; }
         if (clash) break;
       }
       if (clash) continue;
@@ -694,7 +695,6 @@
     for (const z of S.zombies) { if (z.dead) continue; const d = Math.hypot(z.x - x, z.y - y); if (d < r) { const f = 1 - d / r; E.hurtZombie(S, z, dmg * f + 10, Math.atan2(z.y - y, z.x - x), 8 * f); if (!z.dead) z.burn = 3; } }
     const p = S.player, pd = Math.hypot(p.x - x, p.y - y); if (pd < r && !p.dead && src && p.driving !== src) DSZ.Game.hurtPlayer(S, dmg * (1 - pd / r) * 0.8, x, y, 'blast');
   };
-  const cp = [];
   E.updateCars = function (S, dt) {
     const p = S.player;
     for (const c of S.cars) {
@@ -703,15 +703,21 @@
         c.fireT -= dt; if (Math.random() < dt * 8) E.smoke(S, c.x + (Math.random() - 0.5), c.y + (Math.random() - 0.5), 0.9, 50, 0.7, 2.2);
         if (c.fireT <= 0) { c.fire = false; if (!c.dead) E.destroyCar(S, c); }
         if (c.drivable && !c.dead && c.fireT < 3) E.destroyCar(S, c);
-      } else if (c.smoke && Math.random() < dt * 5) E.smoke(S, c.x + Math.cos(c.ang) * 0.9, c.y + Math.sin(c.ang) * 0.9, 0.8, 34, 0.5, 1.6);
+      } else if (c.smoke && Math.random() < dt * 5) {
+        const k = DSZ.CarArt.K(c.kind), hood = k.L*.38;
+        E.smoke(S,c.x+Math.cos(c.ang)*hood,c.y+Math.sin(c.ang)*hood,k.hh,34,.5,1.6);
+      }
       // A stationary car is normally skipped below, so resolve any embed first - otherwise a
       // car shoved into a traffic light/wall by another car can never recover on its own.
       E.unstickCar(S, c);
       const driven = p.driving === c;
-      if (!driven && Math.abs(c.speed) < 0.05 && !c.vx && !c.vy) { if (c.engineOn && !driven) c.engineOn = false; continue; }
+      if (!driven && Math.abs(c.speed) < 0.05 && !c.vx && !c.vy) {
+        c.engineOn = c.braking = c.rev = false; c.bounce = 0; continue;
+      }
       if (!driven) { c.throttle = 0; }
       E.stepCar(S, c, dt, driven);
     }
+    if (p.driving) { p.x = p.driving.x; p.y = p.driving.y; }
   };
   E.stepCar = function (S, c, dt, driven) {
     const K = DSZ.CarArt.kinds[c.kind], G = DSZ.Game; const inp = driven ? S.carInput : { thr: 0, str: 0, hand: true };
@@ -719,15 +725,18 @@
     let vf = c.vx * fx + c.vy * fy, vl = c.vx * lx + c.vy * ly;
     const hasFuel = c.fuel > 0 && c.hp > 0, max = (c.kind === 'taxi' ? 12.5 : (c.kind === 'van' || c.kind === 'ambulance') ? 10 : c.kind === 'pickup' ? 11 : c.kind === 'armored' ? 9.5 : 12) * (c.hp < 40 ? 0.7 : 1);
     let thr = driven && hasFuel && c.engineOn ? inp.thr : 0;
-    c.braking = false; c.rev = vf < -0.5 && thr < 0;
-    if (thr > 0) { if (vf < -0.3) { vf += 30 * dt; c.braking = true; } else vf += 10.5 * dt * (1 - Math.max(0, vf) / max); }
-    else if (thr < 0) { if (vf > 0.3) { vf -= 30 * dt; c.braking = true; } else vf -= 7 * dt * (1 - Math.max(0, -vf) / 4.5); }
-    vf -= vf * 0.45 * dt + Math.sign(vf) * 0.25 * dt; if (Math.abs(vf) < 0.03 && thr === 0) vf = 0;
+    c.braking = false;
+    if (thr > 0) { if (vf < -0.3) { vf = Math.min(0,vf+30*dt); c.braking = true; } else vf += 10.5 * dt * (1 - Math.max(0, vf) / max); }
+    else if (thr < 0) { if (vf > 0.3) { vf = Math.max(0,vf-30*dt); c.braking = true; } else vf -= 7 * dt * (1 - Math.max(0, -vf) / 4.5); }
+    vf = Math.sign(vf)*Math.max(0,Math.abs(vf)*(1-.45*dt)-.25*dt);
+    if (Math.abs(vf) < 0.03 && thr === 0) vf = 0;
+    c.rev = driven && vf < -.1 && !c.braking;
     const grip = inp.hand ? 1.6 : 8.5; vl *= Math.exp(-grip * dt);
     if (inp.hand && Math.abs(vf) > 1) { vf *= Math.exp(-0.9 * dt); c.braking = true; }
     const steerT = (inp.str || 0); c.steer += (steerT - c.steer) * Math.min(1, dt * 8);
     const turn = c.steer * 2.1 / (1 + Math.abs(vf) * 0.09) * Math.min(1, Math.abs(vf) / 2.4) * (vf >= 0 ? 1 : -1);
-    c.ang += turn * dt;
+    const nextAngle = c.ang + turn*dt;
+    if (turn && !carBlocked(c,c.x,c.y,nextAngle)) c.ang = nextAngle;
     const nfx = Math.cos(c.ang), nfy = Math.sin(c.ang);
     c.vx = nfx * vf + (-nfy) * vl; c.vy = nfy * vf + nfx * vl; c.speed = vf;
     // move with collision
@@ -735,34 +744,26 @@
     let hit = 0;
     for (let s = 0; s < steps; s++) {
       const mx = c.vx * dt / steps, my = c.vy * dt / steps;
-      const nx = c.x + mx, ny = c.y + my; let blockX = false, blockY = false;
-      E.carCircles({ x: nx, y: c.y, ang: c.ang }, cp); for (const q of cp) if (W.hitCircle(q[0], q[1], K.wcol)) blockX = true;
-      E.carCircles({ x: c.x, y: ny, ang: c.ang }, cp); for (const q of cp) if (W.hitCircle(q[0], q[1], K.wcol)) blockY = true;
+      const nx = c.x + mx, ny = c.y + my;
+      const blockX = carBlocked(c,nx,c.y,c.ang);
       if (!blockX) c.x = nx; else { hit = Math.max(hit, Math.abs(c.vx)); c.vx *= -0.25; }
+      const blockY = carBlocked(c,c.x,ny,c.ang);
       if (!blockY) c.y = ny; else { hit = Math.max(hit, Math.abs(c.vy)); c.vy *= -0.25; }
       if (blockX || blockY) { c.speed *= 0.4; }
     }
-    // rotation collision (stuck against walls)
-    E.carCircles(c, cp); let pen = false; for (const q of cp) if (W.hitCircle(q[0], q[1], K.wcol * 0.95)) pen = true; if (pen) { c.x -= c.vx * dt * 1.3; c.y -= c.vy * dt * 1.3; c.vx *= 0.5; c.vy *= 0.5; }
     // cars vs cars — only apply a shove if it lands both cars in clear space. The old code
     // teleported unconditionally, which could bury a car inside a traffic light or wall and
     // freeze it permanently (the axis-separated mover then blocks every direction).
     for (const o of S.cars) {
       if (o === c || o.kind === undefined || Math.abs(o.x - c.x) > 5 || Math.abs(o.y - c.y) > 5) continue;
-      const A1 = E.carCircles(c, []), B1 = E.carCircles(o, []), oK = DSZ.CarArt.kinds[o.kind];
+      const A1 = E.carCircles(c, []), B1 = E.carCircles(o, []);
       for (const a of A1) for (const b of B1) {
         const dx = a[0] - b[0], dy = a[1] - b[1], d = Math.hypot(dx, dy), m = a[2] + b[2];
         if (d >= m || d <= 1e-4) continue;
         const f = (m - d) / d * 0.5;
         const nx = c.x + dx * f, ny = c.y + dy * f;
         const ox = o.x - dx * f * 0.4, oy = o.y - dy * f * 0.4;
-        let clear = true;
-        E.carCircles({ x: nx, y: ny, ang: c.ang }, cp);
-        for (const q of cp) if (W.hitCircle(q[0], q[1], K.wcol)) { clear = false; break; }
-        if (clear) {
-          E.carCircles({ x: ox, y: oy, ang: o.ang }, cp);
-          for (const q of cp) if (W.hitCircle(q[0], q[1], oK.wcol)) { clear = false; break; }
-        }
+        const clear = !carBlocked(c,nx,ny,c.ang) && !carBlocked(o,ox,oy,o.ang);
         if (clear) { c.x = nx; c.y = ny; o.x = ox; o.y = oy; }
         const rel = Math.hypot(c.vx - o.vx, c.vy - o.vy);
         if (rel > 2.5) { hit = Math.max(hit, rel); o.vx += c.vx * 0.3; o.vy += c.vy * 0.3; E.damageCar(S, o, rel * 2, c.x, c.y); }
@@ -778,7 +779,15 @@
     }
     // visuals: skid marks, fuel, noise
     const slip = Math.abs(vl);
-    if ((slip > 3 || (inp.hand && Math.abs(vf) > 4)) && Math.random() < dt * 20) { for (const s of [-0.4, 0.4]) { const bx = c.x - nfx * 0.7 - nfy * s, by = c.y - nfy * 0.7 + nfx * s; E.decal(S, { type: 'skid', x: bx, y: by, x2: bx - c.vx * 0.05, y2: by - c.vy * 0.05, a: 0.5, ttl: 30 }); } E.smoke(S, c.x - nfx * 0.8, c.y - nfy * 0.8, 0.2, 28, 0.35, 1); }
+    c.wheelPhase = ((c.wheelPhase || 0) + (c.vx*nfx+c.vy*nfy)*dt/K.tireRadius) % (Math.PI*2);
+    if ((slip > 3 || (inp.hand && Math.abs(vf) > 4)) && Math.random() < dt * 20) {
+      const rearX = c.x-nfx*K.wb, rearY = c.y-nfy*K.wb;
+      for (const s of [-K.W*.46,K.W*.46]) {
+        const bx = rearX-nfy*s, by = rearY+nfx*s;
+        E.decal(S, {type:'skid',x:bx,y:by,x2:bx-c.vx*.05,y2:by-c.vy*.05,a:.5,ttl:30});
+      }
+      E.smoke(S,rearX,rearY,.2,28,.35,1);
+    }
     if (driven && c.engineOn) { c.fuel = Math.max(0, c.fuel - dt * (0.02 + Math.abs(thr) * 0.06)); if (c.fuel <= 0) { S.toast && DSZ.Game.toast(S, 'Out of fuel'); c.engineOn = false; } c.noiseT -= dt; if (c.noiseT <= 0) { c.noiseT = 0.6; E.noise(S, c.x, c.y, (S.worldMode === 'living' ? 40 : 16) + Math.abs(vf)); } }
     c.bounce = Math.max(0, Math.min(2, (c.bounce || 0) * 0.9 + (hit > 3 ? 1 : 0)));
   };

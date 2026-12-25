@@ -103,6 +103,7 @@
         gg.addColorStop(0, sh(gc, 1.9)); gg.addColorStop(0.5, sh(gc, 1.0)); gg.addColorStop(1, sh(gc, 0.6));
         x.fillStyle = gg; x.fill();
         x.save(); x.clip(); x.fillStyle = 'rgba(255,255,255,0.13)'; x.beginPath(); x.moveTo(mx - 30, maxY); x.lineTo(mx - 6, minY); x.lineTo(mx + 6, minY); x.lineTo(mx - 18, maxY); x.fill();
+        if (f.windowDetail) f.windowDetail(x, pts, f.role);
         if (f.crack) { x.strokeStyle = 'rgba(230,240,255,0.55)'; x.lineWidth = 0.7; const r = U.mulberry32(f.crack); for (let i = 0; i < 7; i++) { x.beginPath(); const px = mx + (r() - 0.5) * 20, py = my + (r() - 0.5) * 8; x.moveTo(px, py); x.lineTo(px + (r() - 0.5) * 24, py + (r() - 0.5) * 12); x.stroke(); } }
         x.restore();
       }
@@ -113,7 +114,7 @@
         f.d(x, f.dw, f.dh, s);
         x.restore();
       }
-      if (!opt.noEdge) {
+      if (!opt.noEdge && !f.noEdge) {
         path(); x.strokeStyle = 'rgba(0,0,0,0.38)'; x.lineWidth = 0.8; x.lineJoin = 'round'; x.stroke();
       }
     }

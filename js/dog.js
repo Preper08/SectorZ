@@ -371,6 +371,13 @@
     d.unfed = (d.unfed || 0) + dt;
     if (d.unfed > 180) d.bond = Math.max(0, d.bond - 0.004 * dt);
 
+    if (p.driving && !d.stay) {
+      d.x = p.x; d.y = p.y; d.vx = d.vy = 0;
+      d.moving = d.following = false; d.mode = 'sit';
+      if (d.trail) d.trail.length = 0;
+      return;
+    }
+
     const dx = p.x - d.x, dy = p.y - d.y;
     const dist = Math.hypot(dx, dy);
     const trail = d.trail || (d.trail = []);

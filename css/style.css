@@ -70,6 +70,12 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
    corner as the self-and-companion panels, and Rozika's panel stacks above it. */
 #carhud { position: absolute; left: 18px; bottom: 162px; width: 200px; padding: 7px 10px 8px; display: flex; flex-direction: column; gap: 5px; }
 #hud.win-open #carhud { visibility: hidden; }
+.carstrip { display: flex; align-items: center; gap: 8px; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
+#cargear { min-width: 20px; padding: 1px 4px; text-align: center; color: #14171b; background: var(--accent); border-radius: 2px; }
+#carbeam { margin-left: auto; }
+#carbeam.on { color: #9adeff; }
+#carengine.on { color: #94daa2; }
+#carengine.warn { color: #ff8867; }
 .crow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .cname { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text); }
 .cspeed { display: flex; align-items: baseline; gap: 3px; }

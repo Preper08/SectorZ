@@ -62,6 +62,9 @@
     const mk = (n, stops) => { const [c, x] = U.canvas2d(n, n), g = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); for (const s of stops) g.addColorStop(s[0], s[1]); x.fillStyle = g; x.fillRect(0, 0, n, n); return c; };
     sprites.smoke = mk(64, [[0, 'rgba(180,180,180,0.55)'], [0.5, 'rgba(140,140,140,0.25)'], [1, 'rgba(120,120,120,0)']]);
     sprites.glow = mk(64, [[0, 'rgba(255,255,255,0.9)'], [0.25, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']]);
+    for (const [name,rgb] of [['stop','255,28,12'],['blue','32,101,255'],['beam','255,240,191']]) {
+      sprites[name] = mk(64,[[0,`rgba(${rgb},1)`],[.22,`rgba(${rgb},.55)`],[1,`rgba(${rgb},0)`]]);
+    }
     sprites.fire = mk(64, [[0, 'rgba(255,240,180,0.95)'], [0.3, 'rgba(255,150,40,0.7)'], [0.7, 'rgba(200,50,10,0.25)'], [1, 'rgba(120,20,0,0)']]);
     sprites.flare = mk(128, [[0, 'rgba(255,255,255,1)'], [0.12, 'rgba(255,255,255,0.55)'], [0.4, 'rgba(255,255,255,0.12)'], [1, 'rgba(255,255,255,0)']]);
     sprites.blood = mk(32, [[0, 'rgba(120,6,6,0.95)'], [0.6, 'rgba(90,4,4,0.6)'], [1, 'rgba(70,0,0,0)']]);
@@ -458,7 +461,7 @@
     if (!p.driving) pushItem(p.x + p.y + 0.01, 5, p);
     // the dog sorts by its own ground position, and sits just in front of the player's depth so
     // the two never fight for the same sort key when it is standing at the heel
-    if (S.dog) pushItem(S.dog.x + S.dog.y - 0.02, 8, S.dog);
+    if (S.dog && (!p.driving || S.dog.stay)) pushItem(S.dog.x + S.dog.y - 0.02, 8, S.dog);
     for (const pt of S.particles) { if (pt.x < tx0 - 2 || pt.x > tx1 + 2 || pt.y < ty0 - 2 || pt.y > ty1 + 2) continue; if (Math.abs(pt.x - px) + Math.abs(pt.y - py) > lodFar) continue; if (!entOn(pt.x, pt.y, 120, 160)) continue; pushItem(pt.x + pt.y + 0.5, 6, pt); }
     // ---- shadows (ground pass)
     if (DSZ.settings.shadows !== false) drawShadows(S, sun, svx0, svy0, svx1, svy1);
@@ -988,11 +991,40 @@
     ctx.globalAlpha = 1;
   }
   function drawCar(c, S) {
-    const s = DSZ.CarArt.get(c.kind, c.color, c.state, c.ang), i = iso(c.x, c.y - 0);
-    const lift = (c.bounce || 0);
-    ctx.drawImage(s.c, i[0] - s.ox, i[1] - s.oy - lift);
-    if (c.fire) { const f = 0.85 + 0.15 * Math.sin(T * 21 + c.seed); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; for (let k = -1; k <= 1; k++) { const sz = 44 * f; ctx.drawImage(sprites.fire, i[0] + k * 14 - sz / 2, i[1] - 36 - sz * 0.8 - (k & 1) * 6, sz, sz * 1.3); } ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
-    if (c.flash > 0) { ctx.globalAlpha = c.flash * 0.5; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(whiteSil(s), i[0] - s.ox, i[1] - s.oy); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    const s = DSZ.CarArt.get(c.kind,c.color,c.state,c.ang), i = iso(c.x,c.y);
+    ctx.save(); ctx.translate(...i);
+    ctx.fillStyle = '#09090c70'; ctx.fill(s.footprint);
+    ctx.translate(0,-(c.bounce || 0));
+    ctx.drawImage(s.c,-s.ox,-s.oy);
+    if (Math.abs(c.speed) > .08) for (const [x,y] of s.hubs) {
+      ctx.save(); ctx.translate(x,y);
+      ctx.transform(s.axle[0],s.axle[1],0,-ZU,0,0);
+      ctx.rotate(c.wheelPhase || 0); ctx.fillStyle='#ced4d8';
+      for (let j=0;j<3;j++) { ctx.fillRect(.048,-.013,.09,.026); ctx.rotate(Math.PI*2/3); }
+      ctx.restore();
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    const brake = c.braking && S.player.driving === c;
+    if (!c.dead && (c.lightsOn || (!s.front && (brake || c.rev)))) {
+      const size = s.front ? 19 : brake || c.rev ? 15 : 8;
+      const glow = s.front ? sprites.beam : c.rev ? sprites.glow : sprites.stop;
+      for (const [x,y] of s.lamps) ctx.drawImage(glow,x-size,y-size,size*2,size*2);
+    }
+    if (s.bar && c.sirenOn) {
+      const phase = Math.sin(T*8), [x,y] = s.bar[phase>0 ? 0 : 1];
+      ctx.globalAlpha = Math.abs(phase);
+      ctx.drawImage(phase>0 ? sprites.stop : sprites.blue,x-26,y-26,52,52);
+    }
+    if (c.fire) {
+      ctx.globalAlpha = .9;
+      for (let k=-1;k<=1;k++) {
+        const sz = 39 + 7*Math.sin(T*21+(c.seed||0)+k);
+        const t = c.dead ? k*.8 : .9+k*.2;
+        ctx.drawImage(sprites.fire,s.hood[0]*t+k*7-sz/2,s.hood[1]+k*3-sz*.9,sz,sz*1.3);
+      }
+    }
+    if (c.flash > 0) { ctx.globalAlpha = c.flash*.5; ctx.drawImage(whiteSil(s),-s.ox,-s.oy); }
+    ctx.restore();
   }
   function drawDrop(d, S) {
     const i = iso(d.x, d.y), ic = DSZ.Icons.get(d.item.id), bob = Math.sin(T * 3 + d.x * 5) * 1.5;
@@ -1806,11 +1838,12 @@
         if (ph > 0) castLight(c.x, c.y, 11, [255, 34, 34], 1.15 * ph, null, null, 36, 1, false);
         else castLight(c.x, c.y, 11, [46, 96, 255], -1.15 * ph, null, null, 36, 1, false);
       }
-      if (!c.lightsOn) continue;
+      if (!c.lightsOn && !c.rev && !c.braking) continue;
       const ca = Math.cos(c.ang), sa = Math.sin(c.ang), front = DSZ.CarArt.reach(c.kind), fx = c.x + ca * front, fy = c.y + sa * front;
+      if (!c.dead && p.driving === c && (c.braking || c.rev)) castLight(c.x-ca*front,c.y-sa*front,3.2,c.rev ? [255,255,255] : [255,30,20],.5,null,null,16,1,false);
+      if (!c.lightsOn) continue;
       castLight(fx, fy, 15, [255, 244, 210], 1.05, c.ang - 0.42, c.ang + 0.42, 44, 1, true);
       castLight(fx, fy, 6, [255, 240, 200], 0.55, c.ang - 0.95, c.ang + 0.95, 30, 1, true);
-      if (c.braking || c.rev) castLight(c.x - ca * front, c.y - sa * front, 3.2, c.rev ? [255, 255, 255] : [255, 30, 20], 0.5, null, null, 16, 1, false);
     }
     // player lights
     if (!p.driving || true) {
@@ -1870,6 +1903,22 @@
     if (dl > 0.8) return;
     ctx.globalCompositeOperation = 'lighter';
     const v = R.view, a = (1 - dl);
+    // Keep the driver's lamp cores luminous after the night multiply pass.
+    const car = S.player.driving;
+    if (car && (car.lightsOn || car.braking || car.rev || car.sirenOn)) {
+      const s = DSZ.CarArt.get(car.kind,car.color,car.state,car.ang);
+      const [cx,cy] = iso(car.x,car.y), y0 = cy-(car.bounce || 0);
+      if (car.lightsOn || (!s.front && (car.braking || car.rev))) {
+        ctx.globalAlpha = a * (s.front || car.braking || car.rev ? .95 : .45);
+        const glow = s.front ? sprites.beam : car.rev ? sprites.glow : sprites.stop;
+        for (const [x,y] of s.lamps) ctx.drawImage(glow,cx+x-11,y0+y-11,22,22);
+      }
+      if (car.sirenOn && s.bar) {
+        const ph = Math.sin(T*8), [x,y] = s.bar[ph>0 ? 0 : 1];
+        ctx.globalAlpha = Math.abs(ph);
+        ctx.drawImage(ph>0 ? sprites.stop : sprites.blue,cx+x-20,y0+y-20,40,40);
+      }
+    }
     for (const l of W.lights) {
       if (l.kind !== 'lamp' && l.kind !== 'fire' && l.kind !== 'traffic') continue;
       if (l.x < v.tx0 || l.x > v.tx1 || l.y < v.ty0 || l.y > v.ty1) continue;
@@ -1877,10 +1926,6 @@
       if (l.flick === 1) { const n = U.vnoise(T * 7 + l.seed, l.seed, 3); f = n > 0.78 ? 0.2 : 1; }
       if (l.kind === 'lamp') { const sz = 70 * f; ctx.globalAlpha = 0.55 * a * f; ctx.drawImage(sprites.flare, i[0] + 0.5 * 32 * 0.7 - sz / 2, i[1] - 2.98 * ZU - sz / 2 + 10, sz, sz); }
       else if (l.kind === 'traffic') continue;
-    }
-    for (const c of S.cars) {
-      if (!c.lightsOn) continue; const ca = Math.cos(c.ang), sa = Math.sin(c.ang), front = DSZ.CarArt.reach(c.kind), halfW = DSZ.CarArt.halfW(c.kind);
-      for (const s of [-halfW * 0.62, halfW * 0.62]) { const wx = c.x + ca * front - sa * s, wy = c.y + sa * front + ca * s, i = iso(wx, wy); ctx.globalAlpha = 0.9; ctx.drawImage(sprites.flare, i[0] - 22, i[1] - 0.45 * ZU - 22, 44, 44); }
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }

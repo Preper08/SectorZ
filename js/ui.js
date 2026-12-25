@@ -33,6 +33,7 @@
     // tabs
     document.querySelectorAll('#win .tabs button').forEach(b => b.addEventListener('click', () => UI.showTab(b.dataset.tab)));
     els['char-rot'].onclick = () => { charAng += Math.PI / 8; renderChar(); A.play('click'); };
+    for (const id of ['cargear','carengine','carbeam']) els[id] = $(id);
     els['char-pose'].onclick = () => { charPose = (charPose + 1) % CHAR_POSES.length; els['char-pose'].textContent = 'Pose: ' + CHAR_POSES[charPose]; renderChar(); A.play('click'); };
     els['char-bald'].onclick = () => { if (!S) return; const ap = S.player.appearance || {}; DSZ.Game.setAppearance(S, 'bald', !ap.bald); renderChar(); A.play('click'); };
     $('winx').onclick = () => UI.closeWin(); $('mapx').onclick = () => UI.closeMap();
@@ -1006,7 +1007,8 @@
     const stay = !!d.stay;
     // The note is the actionable half of the panel: can she eat right now, or not.
     let note, sig;
-    if (d.fedT > 0) { note = '<b>' + Math.ceil(d.fedT) + 's</b> until she is hungry'; }
+    if (S.player.driving) note = stay ? 'Waiting outside' : 'Riding with you';
+    else if (d.fedT > 0) { note = '<b>' + Math.ceil(d.fedT) + 's</b> until she is hungry'; }
     else if (DSZ.Dog.pickFood(S.player.inv)) { note = 'E to <b>feed</b> her'; }
     else { note = 'no food - E to <b>pet</b>'; }
     sig = bond + '|' + ti + '|' + note + '|' + (stay ? 1 : 0);
@@ -1038,11 +1040,20 @@
     const hp = Math.max(0, Math.round(c.hp)), maxhp = Math.max(1, Math.round(c.maxhp || 140));
     const fuel = Math.max(0, Math.round(c.fuel)), maxfuel = Math.max(1, Math.round(c.maxfuel || 60));
     const hasSiren = !!(DSZ.CarArt.K(c.kind).hasSiren), siren = !!c.sirenOn;
-    const sig = c.kind + '|' + hp + '|' + fuel + '|' + (siren ? 1 : 0);
+    const gear = c.speed < -.1 ? 'R' : c.speed > .1 ? 'D' : 'N';
+    const status = c.fire ? 'Fire!' : !c.fuel ? 'No fuel' : S.carInput.hand ? 'Handbrake' :
+      c.braking ? 'Brake' : c.smoke ? 'Damage' : c.engineOn ? 'Engine on' : 'Engine off';
+    const sig = c.kind + '|' + hp + '|' + fuel + '|' + siren + '|' + gear + '|' + status + '|' + c.lightsOn;
     if (sig === carSig) return;
     carSig = sig;
     els.carname.textContent = DSZ.CarArt.name(c.kind);
+    els.cargear.textContent = gear;
+    els.carengine.textContent = status;
+    els.carengine.className = status === 'Engine on' ? 'on' : status === 'Engine off' ? '' : 'warn';
+    els.carbeam.classList.toggle('on',!!c.lightsOn);
+    const resize = els.carsirenrow.classList.contains('hidden') === hasSiren;
     els.carsirenrow.classList.toggle('hidden', !hasSiren);
+    if (resize) fitHud();
     if (hasSiren) { els.carsiren.textContent = siren ? 'ON' : 'OFF'; els.carsiren.classList.toggle('on', siren); }
     const hf = hp / maxhp, ff = fuel / maxfuel;
     els.carhp.style.width = (hf * 100) + '%';
@@ -1168,7 +1179,14 @@
     }
     // prompt
     const f = S.focus, pr = els.prompt;
-    if (f && !UI.open.win && !S.search && !S.prying && !S.repair && !UI.open.death) { const sp = DSZ.Render.toScreenCss(f.x, f.y, 1.7); pr.classList.remove('hidden'); if (pr.textContent !== f.label) pr.textContent = f.label; pr.style.left = sp[0] + 'px'; pr.style.top = sp[1] + 'px'; } else pr.classList.add('hidden');
+    if (f && !UI.open.win && !S.search && !S.prying && !S.repair && !UI.open.death) {
+      const car = p.driving, k = car && DSZ.CarArt.K(car.kind);
+      const height = car ? k.ch + (k.armored ? 1.05 : k.van ? .92 : .66) : 1.7;
+      const sp = DSZ.Render.toScreenCss(car ? car.x : f.x, car ? car.y : f.y, height);
+      pr.classList.remove('hidden');
+      if (pr.textContent !== f.label) pr.textContent = f.label;
+      pr.style.left = sp[0] + 'px'; pr.style.top = (car ? Math.max(34,sp[1]) : sp[1]) + 'px';
+    } else pr.classList.add('hidden');
     // progress
     const pg = els.progress, pgs = S.search || S.prying || S.repair || (S.sleeping && { t: S.sleeping.t, total: 8, label: 'Sleeping' }) || (p.reload > 0 && { t: 1 - p.reload / (p.reloadItem ? I[p.reloadItem.id].reload : 1), total: 1, label: 'Reloading' });
     if (pgs) { pg.classList.remove('hidden'); els.proglabel.textContent = pgs.label || (S.prying ? 'Prying door open' : S.repair ? 'Repairing vehicle' : 'Searching'); els.progressBar.style.width = Math.min(100, pgs.t / pgs.total * 100) + '%'; } else pg.classList.add('hidden');
