@@ -121,6 +121,84 @@
   }
 
   // ---------------------------------------------------------------- ground chunks
+  // Small stamps are generated once in tile space, then flattened into the
+  // ground cache. World coordinates choose the variants, never the game RNG.
+  const groundStamps = new Map();
+  function stamp(kind, variant) {
+    const key = kind + variant;
+    if (groundStamps.has(key)) return groundStamps.get(key);
+    const [c, x] = U.canvas2d(64, 64), rand = U.mulberry32(751 + variant * 113);
+    if (kind === 'cover') {
+      for (const [radius, color] of [[23,'#242325'],[21,'#858076'],[19,'#373739'],[16,'#514e48']]) {
+        x.fillStyle = color; x.beginPath(); x.arc(32,32,radius,0,Math.PI*2); x.fill();
+      }
+      x.translate(32,32); x.rotate(.35 + variant);
+      for (let i = -12; i <= 12; i += 5) {
+        const w = Math.sqrt(222 - i*i);
+        x.fillStyle = '#292a2b'; x.fillRect(-w,i,w*2,2);
+        x.fillStyle = '#79756b'; x.fillRect(-w,i+2,w*2,1);
+      }
+      for (const i of [-18,15]) { x.fillStyle = '#191b1d'; x.fillRect(i,-2,3,5); }
+    } else if (kind === 'drain') {
+      x.fillStyle = '#383633'; x.fillRect(11,2,42,21);
+      x.fillStyle = '#8b8576'; x.fillRect(12,3,40,18);
+      x.fillStyle = '#242628'; x.fillRect(14,5,36,14);
+      x.fillStyle = '#5c5851';
+      for (let i = 16; i < 50; i += 5) x.fillRect(i,5,2,14);
+    } else {
+      const meadow = kind === 'meadow', paper = kind === 'paper';
+      const colors = meadow ? ['#94a35a','#546632','#b1a561','#344825'] : ['#a26a36','#85522c','#bc8f49','#665031'];
+      const cx = 18 + rand()*28, cy = 18 + rand()*28;
+      const g = x.createRadialGradient(cx,cy,0,cx,cy,28);
+      g.addColorStop(0, meadow ? '#25371785' : '#261e1555'); g.addColorStop(1,'#30251900');
+      x.fillStyle = g; x.fillRect(0,0,64,64);
+      for (let i = 0; i < (paper ? 4 : 22); i++) {
+        x.save(); x.translate(cx+(rand()-.5)*40,cy+(rand()-.5)*37); x.rotate(rand()*Math.PI);
+        if (paper) {
+          x.fillStyle = '#211f1a66'; x.fillRect(-4,-5,10,14);
+          x.fillStyle = i === 1 ? '#a69575' : '#c6bda8'; x.fillRect(-5,-6,9,13);
+          x.fillStyle = '#625f5566'; x.fillRect(-4,-4,7,3); x.fillRect(-4,1,6,1);
+        } else {
+          x.fillStyle = colors[(rand()*4)|0]; x.fillRect(-1,-1,3+rand()*5,2+rand()*2);
+          if (meadow && i%4 === 0) { x.fillStyle = variant%2 ? '#e5c365' : '#ddd7b2'; x.fillRect(1,0,3,4); }
+        }
+        x.restore();
+      }
+    }
+    groundStamps.set(key,c); return c;
+  }
+  const edges = [[0,-1],[1,0],[0,1],[-1,0]];
+  function surfaceDetail(x, g, tx, ty, a, b) {
+    const variant = (b * 8) | 0;
+    if (g === G.SIDEWALK || g === G.ASPHALT) {
+      const pavement = g === G.SIDEWALK;
+      for (let i = 0; i < 4; i++) {
+        const neighbor = W.groundAt(tx + edges[i][0], ty + edges[i][1]);
+        if (neighbor !== (pavement ? G.ASPHALT : G.SIDEWALK)) continue;
+        x.save(); x.translate(32,32); x.rotate(i * Math.PI / 2); x.translate(-32,-32);
+        if (pavement) {
+          x.fillStyle = '#38332eaa'; x.fillRect(0,0,64,9);
+          x.fillStyle = '#ada591'; x.fillRect(1,1,62,6);
+          x.fillStyle = '#ece0c677'; x.fillRect(1,1,62,2);
+          if (a < .35) x.drawImage(stamp('leaves',variant), 0,-3,58,30);
+        } else {
+          x.fillStyle = '#1c1b1b66'; x.fillRect(0,0,64,6);
+          x.fillStyle = '#201d1b33'; x.fillRect(0,6,64,10);
+          if ((tx + ty) % 9 === 0) x.drawImage(stamp('drain',0),0,0);
+        }
+        x.restore();
+      }
+    }
+    let kind;
+    if (g === G.GRASS && a < .17) kind = 'meadow';
+    else if ((g === G.FOREST || g === G.DIRT) && a < .28) kind = 'leaves';
+    else if (g === G.ASPHALT && tx % 12 === 3 && ty % 12 === 5) kind = 'cover';
+    else if (g === G.SIDEWALK || g === G.PARKING || g === G.ASPHALT || g === G.CONCRETE) {
+      if (a > .956) kind = 'paper';
+      else if (a < .08) kind = 'leaves';
+    }
+    if (kind) x.drawImage(stamp(kind,variant),0,0);
+  }
   function chunkKey(cx, cy) { return cy * 1000 + cx; }
   function chunkRect(cx, cy) {
     const x0 = cx * CH, y0 = cy * CH, pad = 6;
@@ -137,6 +215,7 @@
       const sx = Math.floor(hs * (256 - 64) / info.step) * info.step, sy = Math.floor(hs2 * (256 - 64) / info.step) * info.step;
       x.setTransform(0.5, 0.25, -0.5, 0.25, (tx - ty) * 32 - ox, (tx + ty) * 16 - oy);
       x.drawImage(tex, sx, sy, 64, 64, -0.35, -0.35, 64.7, 64.7);
+      surfaceDetail(x, g, tx, ty, U.hash2(tx,ty,127), hs2);
       // per-tile tint variance
       x.setTransform(1, 0, 0, 1, (tx - ty) * 32 - ox, (tx + ty) * 16 - oy);
       const v = (U.hash2(tx, ty, 21) - 0.5);
@@ -160,6 +239,12 @@
       for (const m of marks) {
         const a = m.a * (0.75 + U.hash2((m.x * 10) | 0, (m.y * 10) | 0, 3) * 0.25);
         x.globalAlpha = a; x.fillStyle = m.col; x.fillRect(m.x, m.y, m.w, m.h);
+        if (m.w > .4 && m.h > .4) {
+          // Broken flecks on the broad crosswalk stripes.
+          const rand = U.mulberry32((m.x * 100 | 0) * 317 + (m.y * 100 | 0));
+          x.fillStyle = '#38353688';
+          for (let i = 0; i < 18; i++) x.fillRect(m.x + rand() * (m.w-.1), m.y + rand() * (m.h-.1), .025 + rand()*.07, .025 + rand()*.07);
+        }
       }
       x.globalAlpha = 1;
     }
@@ -181,7 +266,7 @@
   R.dirtyAt = function (tx, ty) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) chunks.delete(chunkKey(Math.floor((tx + dx) / CH), Math.floor((ty + dy) / CH)));
   };
-  R.dirtyAll = function () { chunks.clear(); roofStrips = new WeakMap(); };
+  R.dirtyAll = function () { chunks.clear(); roofStrips = new WeakMap(); snowPatch = null; };
 
   // ---------------------------------------------------------------- helpers
   const iso = (wx, wy) => [(wx - wy) * 32, (wx + wy) * 16];
@@ -211,7 +296,7 @@
     const svx0 = camIx - DW / 2 * iz, svx1 = camIx + DW / 2 * iz;
     const svy0 = camIy - DH / 2 * iz, svy1 = camIy + DH / 2 * iz;
     const MX = 160, MT = 280, MB = 60;
-    const amb = R.ambient(S.hour), dl = R.daylight(S.hour), sun = sunShadow(S), p = S.player;
+    const amb = R.ambient(S.hour), sun = sunShadow(S), dl = sun.dl, p = S.player;
     applyDisplayBrightness(dl);
     const pb = W.buildingAt(Math.floor(p.x), Math.floor(p.y));
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#07080a'; ctx.fillRect(0, 0, VW, VH);
@@ -225,7 +310,7 @@
     tx0 = Math.max(0, Math.floor(tx0) - 2); ty0 = Math.max(0, Math.floor(ty0) - 2); tx1 = Math.min(C.W - 1, Math.ceil(tx1) + 2); ty1 = Math.min(C.H - 1, Math.ceil(ty1) + 2);
     R.view = { tx0, ty0, tx1, ty1 };
     // ---- ground chunks
-    bakeBudget = 3; let drawn = 0;
+    bakeBudget = 3; let drawn = 0, preload = null, nearest = Infinity;
     for (let cy = Math.floor(ty0 / CH); cy <= Math.floor(ty1 / CH); cy++) for (let cx = Math.floor(tx0 / CH); cx <= Math.floor(tx1 / CH); cx++) {
       if (cx < 0 || cy < 0 || cx * CH >= C.W || cy * CH >= C.H) continue;
       const rc = chunkRect(cx, cy);
@@ -236,9 +321,18 @@
       const near = !(csx >= VW + 260 || csx + cw <= -260 || csy >= VH + 260 || csy + chh <= -260);
       if (!onScreen && !near) continue;
       const k = chunkKey(cx, cy); let ch = chunks.get(k);
-      if (!ch) { if (!near || bakeBudget <= 0) continue; bakeBudget--; ch = bakeChunk(cx, cy); chunks.set(k, ch); }
-      else { chunks.delete(k); chunks.set(k, ch); }
+      if (!ch) {
+        if (bakeBudget <= 0) continue;
+        if (!onScreen) {
+          // Give missing visible ground priority over speculative edge loads.
+          const d = Math.max(-csx - cw, csx - VW, -csy - chh, csy - VH);
+          if (d < nearest) { nearest = d; preload = {cx, cy, k}; }
+          continue;
+        }
+        bakeBudget--; ch = bakeChunk(cx, cy); chunks.set(k, ch);
+      }
       if (!onScreen) continue;
+      chunks.delete(k); chunks.set(k, ch);
       // draw only the part of the chunk that is actually inside the viewport
       const ix0 = ch.ox > svx0 ? ch.ox : svx0, iy0 = ch.oy > svy0 ? ch.oy : svy0;
       const ix1 = (ch.ox + rc.w) < svx1 ? (ch.ox + rc.w) : svx1, iy1 = (ch.oy + rc.h) < svy1 ? (ch.oy + rc.h) : svy1;
@@ -246,7 +340,20 @@
       ctx.drawImage(ch.c, ix0 - ch.ox, iy0 - ch.oy, ix1 - ix0, iy1 - iy0, ix0, iy0, ix1 - ix0, iy1 - iy0);
       drawn++;
     }
-    if (chunks.size > 110) { let n = chunks.size - 90; for (const k of chunks.keys()) { chunks.delete(k); if (--n <= 0) break; } }
+    // Keep the entire visible set resident even on a large, zoomed-out display.
+    const capacity = Math.max(110, drawn + 12);
+    if (preload && bakeBudget > 0) {
+      // When full, replace a distant chunk, never another nearby preload.
+      let victim, farthest = nearest + 32;
+      if (chunks.size >= capacity) for (const [key, ch] of chunks) {
+        const d = Math.max((svx0 - ch.ox - ch.c.width) * sx, (ch.ox - svx1) * sx,
+          (svy0 - ch.oy - ch.c.height) * sy, (ch.oy - svy1) * sy);
+        if (d > farthest) { farthest = d; victim = key; }
+      }
+      if (victim !== undefined) chunks.delete(victim);
+      if (chunks.size < capacity) chunks.set(preload.k, bakeChunk(preload.cx, preload.cy));
+    }
+    while (chunks.size > capacity) chunks.delete(chunks.keys().next().value);
     R.stats.chunks = drawn;
     // ---- snow cover and the prints left on it
     drawSnowGround(S, tx0, ty0, tx1, ty1);
@@ -300,8 +407,9 @@
       const i = ty * C.W + tx, o = W.obj[i];
       // screen-space cull: skip tiles whose sprites cannot reach the viewport
       const sx = (tx - ty) * 32, sy = (tx + ty) * 16;
-      const onScreen = sx > svx0 - MX && sx < svx1 + MX && sy > svy0 - MT && sy < svy1 + MB;
-      if (o) {
+      // Tile origins sit at ground level; tall sprites extend up into the view.
+      const onScreen = sx > svx0 - MX && sx < svx1 + MX && sy > svy0 - MB && sy < svy1 + MT;
+      if (o && onScreen) {
         const d = D[o.t];
         // cutaway: walls in front of the player when inside their building
         if (d.wall && insideB && o.b === insideB.id && tx + ty > pkey - 0.4 && Math.abs(tx - px) < 11 && Math.abs(ty - py) < 11) o.ft = 0.14;
@@ -315,9 +423,11 @@
         else if (d.tall && tx + ty > pkey + 0.5 && tx + ty < pkey + 6 && Math.abs((tx - ty) - (px - py)) < 2.4) o.ft = 0.38;
         else o.ft = 1;
         o.fa = o.fa === undefined ? o.ft : o.fa + (o.ft - o.fa) * Math.min(1, dt * 9);
-        if (onScreen) pushItem(tx + ty + 1, 0, o, tx, ty);
+        // Walls have fixed bounds; keep the larger margins for trees and tall props.
+        if (!d.wall || o.hit > 0 || (sx + 33 > svx0 && sx - 33 < svx1 && sy + 33 > svy0 && sy - C.WH - 1 < svy1))
+          pushItem(tx + ty + 1, 0, o, tx, ty);
       }
-      if (onScreen) {
+      if (onScreen && sx + 33 > svx0 && sx - 33 < svx1 && sy - C.WH + 33 > svy0 && sy - C.WH - 1 < svy1) {
         const rb = W.room[i];
         if (rb && W.blds[rb].roofA > 0.02) {
           const b = W.blds[rb], depth = tx + ty;
@@ -351,7 +461,7 @@
     if (S.dog) pushItem(S.dog.x + S.dog.y - 0.02, 8, S.dog);
     for (const pt of S.particles) { if (pt.x < tx0 - 2 || pt.x > tx1 + 2 || pt.y < ty0 - 2 || pt.y > ty1 + 2) continue; if (Math.abs(pt.x - px) + Math.abs(pt.y - py) > lodFar) continue; if (!entOn(pt.x, pt.y, 120, 160)) continue; pushItem(pt.x + pt.y + 0.5, 6, pt); }
     // ---- shadows (ground pass)
-    drawShadows(S, sun, tx0, ty0, tx1, ty1);
+    if (DSZ.settings.shadows !== false) drawShadows(S, sun, svx0, svy0, svx1, svy1);
     // ---- sorted draw
     order.sort((a, b) => a.k - b.k);
     R.stats.items = order.length;
@@ -437,16 +547,29 @@
   }
 
   // ---------------------------------------------------------------- shadows
-  function drawShadows(S, sun, tx0, ty0, tx1, ty1) {
+  function drawShadows(S, sun, vx0, vy0, vx1, vy1) {
     ctx.save();
     const str = sun.str;
     // building shadows (convex hull of footprint + extruded footprint)
+    const dx = Math.round(sun.sx * C.WH), dy = Math.round(sun.sy * C.WH);
+    const minX = vx0 - Math.max(0, dx), maxX = vx1 - Math.min(0, dx);
+    const minY = vy0 - Math.max(0, dy), maxY = vy1 - Math.min(0, dy);
+    ctx.fillStyle = 'rgba(4,6,14,' + (str * .95) + ')';
     for (const b of W.blds) {
-      if (!b || b.x > tx1 + 30 || b.y > ty1 + 30 || b.x + b.w < tx0 - 30 || b.y + b.h < ty0 - 30) continue;
-      const pts = []; const hgt = C.WH;
-      for (const [cx, cy] of [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]]) { const i = iso(cx, cy); pts.push([i[0], i[1]]); pts.push([i[0] + sun.sx * hgt, i[1] + sun.sy * hgt]); }
-      const hull = convexHull(pts);
-      ctx.fillStyle = 'rgba(4,6,14,' + (str * 0.95) + ')'; ctx.beginPath(); hull.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
+      if (!b) continue;
+      const x = (b.x - b.y) * 32, y = (b.x + b.y) * 16;
+      if (x + b.w * 32 < minX || x - b.h * 32 > maxX || y > maxY || y + (b.w + b.h) * 16 < minY) continue;
+      let sh = buildingShadows.get(b);
+      if (!sh || sh.dx !== dx || sh.dy !== dy) {
+        const pts = [];
+        for (const [cx, cy] of [[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]]) {
+          const q = iso(cx, cy); pts.push(q, [q[0] + dx, q[1] + dy]);
+        }
+        const path = new Path2D();
+        for (const q of convexHull(pts)) path.lineTo(q[0], q[1]);
+        path.closePath(); sh = {dx, dy, path}; buildingShadows.set(b, sh);
+      }
+      ctx.fill(sh.path);
     }
     const plx = S.player.x, ply = S.player.y;
     for (const it of order) {
@@ -503,6 +626,7 @@
     ctx.setTransform(zx, 0, -sun.sx * hscale * zx, -sun.sy * hscale * zy, zx * ax + R.VW / 2 - camIx * zx, zy * ay + R.VH / 2 - camIy * zy);
     ctx.drawImage(sl, -s.ox, -s.oy);
   }
+  const buildingShadows = new WeakMap();
   function convexHull(pts) {
     pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -748,7 +872,24 @@
     x.fillStyle = color; x.beginPath(); x.moveTo(33, 0); x.lineTo(66, 17); x.lineTo(33, 34); x.lineTo(0, 17); x.closePath(); x.fill();
     x.save(); x.clip();
     for (let i = 0; i < 70; i++) { x.fillStyle = r() < 0.5 ? 'rgba(0,0,0,' + (0.04 + r() * 0.1) + ')' : 'rgba(255,255,255,' + (0.02 + r() * 0.05) + ')'; x.fillRect(r() * 66, r() * 34, 2 + r() * 8, 1 + r() * 2); }
-    x.strokeStyle = 'rgba(0,0,0,0.12)'; x.lineWidth = 1; for (let i = 0; i < 6; i++) { x.beginPath(); x.moveTo(0, 3 + i * 6); x.lineTo(66, 3 + i * 6 + 0.0); x.stroke(); }
+    x.setTransform(.5,.25,-.5,.25,33,1);
+    const metal = color === '#4a4e52' || color === '#33353a' || color === '#3a3c40';
+    if (metal) {
+      for (let col = 0; col < 64; col += 16) {
+        x.fillStyle = '#14141a77'; x.fillRect(col,0,3,64);
+        x.fillStyle = '#ffffff30'; x.fillRect(col+3,0,2,64);
+        x.fillStyle = '#221d19aa'; x.fillRect(col+3,8,2,3);
+      }
+    } else {
+      for (let row = 0; row < 64; row += 16) {
+        x.fillStyle = '#14131866'; x.fillRect(0,row,64,3);
+        x.fillStyle = '#ffffff19'; x.fillRect(0,row+3,64,2);
+        for (let col = (row / 16 % 2)*16; col < 64; col += 32) {
+          x.fillStyle = '#16161d55'; x.fillRect(col,row,2,16);
+          x.fillStyle = r() < .5 ? '#00000013' : '#ffc9950d'; x.fillRect(col+2,row+4,30,12);
+        }
+      }
+    }
     x.restore();
     roofPat[k] = cc; return cc;
   }
@@ -760,8 +901,19 @@
     let rt = b._rt;
     if (!rt) { rt = b._rt = [roofTile(b.roof, 0), roofTile(b.roof, 1), roofTile(b.roof, 2), roofTile(b.roof, 3)]; }
     ctx.drawImage(rt[(tx * 7 + ty * 13) & 3], ex - 33, ey - wh - 1);
-    if (edge) { ctx.globalAlpha = b.roofA * 0.25; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(ex, ey - wh); ctx.lineTo(ex + 32, ey - wh + 16); ctx.lineTo(ex, ey - wh + 32); ctx.lineTo(ex - 32, ey - wh + 16); ctx.fill(); }
+    if (edge) roofTrim(ctx, b, tx, ty, ex, ey - wh);
     ctx.globalAlpha = 1;
+  }
+  function roofTrim(x, b, tx, ty, px, py) {
+    x.save(); x.translate(px,py);
+    const sides = [ty === b.y, tx === b.x+b.w-1, ty === b.y+b.h-1, tx === b.x];
+    const corners = [[0,0],[32,16],[0,32],[-32,16]];
+    for (let i=0; i<4; i++) if (sides[i]) {
+      x.beginPath(); x.moveTo(...corners[i]); x.lineTo(...corners[(i+1)%4]);
+      x.strokeStyle = '#151619d9'; x.lineWidth = 4; x.stroke();
+      x.strokeStyle = '#999385b0'; x.lineWidth = 1.2; x.stroke();
+    }
+    x.restore();
   }
   function roofStrip(b, depth) {
     let rows = roofStrips.get(b);
@@ -785,8 +937,7 @@
       const px = ex - ox;
       x.globalAlpha = 1; x.drawImage(rt[(tx * 7 + ty * 13) & 3], px - 33, 0);
       if (tx === b.x || ty === b.y || tx === b.x + b.w - 1 || ty === b.y + b.h - 1) {
-        x.globalAlpha = 0.25; x.fillStyle = '#000'; x.beginPath();
-        x.moveTo(px, 1); x.lineTo(px + 32, 17); x.lineTo(px, 33); x.lineTo(px - 32, 17); x.fill();
+        roofTrim(x, b, tx, ty, px, 1);
       }
     }
     strip = { c, x: ox, y: oy, frame: -1 }; rows.set(depth, strip);
@@ -1622,9 +1773,11 @@
     const night = 1 - dl;
     // collect lights
     const L = visibleLights; L.length = 0; const px = p.x, py = p.y;
-    if (dl < 0.92 || true) for (const l of W.lights) {
+    for (const l of W.lights) {
       if (l.x < tx0 - 12 || l.x > tx1 + 12 || l.y < ty0 - 12 || l.y > ty1 + 12) continue;
       if (dl > 0.82 && l.kind !== 'fire') continue;
+      const lx = (l.x - l.y) * 32 - camIx, ly = (l.x + l.y) * 16 - camIy;
+      if (Math.abs(lx) > R.DW / (2 * zoom) + l.r * SC || Math.abs(ly) > R.DH / (2 * zoom) + l.r * SC * .5) continue;
       L.push(l);
     }
     L.sort((a, b) => ((a.x - px) ** 2 + (a.y - py) ** 2) - ((b.x - px) ** 2 + (b.y - py) ** 2));
@@ -1657,7 +1810,7 @@
     // player lights
     if (!p.driving || true) {
       // personal glow (so the player is never in total black)
-      castLight(p.x, p.y, 2.6, [120, 126, 150], 0.34 + night * 0.18, null, null, 28, 1, true);
+      castLight(p.x, p.y, 2.6, [120, 126, 150], 0.34 + night * 0.18, null, null, 28, 1, true, p.pose);
       const lt = p.lightDef;
       if (lt && p.lightOn) {
         const fl = lt.type === 'light' && lt.cone < 6 ? 1 - (p.lightFlick || 0) : 0.85 + 0.15 * Math.sin(T * 14);
@@ -1678,14 +1831,30 @@
     const vis = 0.5 + night * 0.28 + (S.weather.rain * 0.04) + snow * 0.075;
     lctx.globalCompositeOperation = 'source-over'; lctx.globalAlpha = 1;
     lctx.fillStyle = 'rgba(2,3,8,' + vis + ')'; lctx.beginPath(); lctx.rect(-4, -4, LW + 8, LH + 8);
-    const eye = pb ? 0.0 : 0.0;
+    const dirs = W.circleDirections(nR + 1);
     for (let i = 0; i <= nR; i++) {
-      const a = i / nR * Math.PI * 2, d = visionRays[i] + (visionRays[i] < vr - 0.01 ? 3.2 : 0), q = lmPos(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
+      const d = visionRays[i] + (visionRays[i] < vr - 0.01 ? 3.2 : 0), q = lmPos(p.x + dirs[i*2] * d, p.y + dirs[i*2+1] * d);
       i ? lctx.lineTo(q[0], q[1]) : lctx.moveTo(q[0], q[1]);
     }
     lctx.closePath(); lctx.fill('evenodd');
     // vignette is baked into the lightmap (one less full-screen pass, identical result)
     if (R.vigL) { lctx.globalCompositeOperation = 'source-over'; lctx.globalAlpha = 1; lctx.drawImage(R.vigL, 0, 0); }
+    // Grade and dither the light buffer instead of reading back two full-screen blends.
+    if (night > .01) {
+      lctx.globalCompositeOperation = 'soft-light'; lctx.fillStyle = 'rgba(20,40,70,' + (.18 * night) + ')';
+      lctx.fillRect(0, 0, LW, LH);
+    }
+    if (DSZ.settings.grain) {
+      if (!R.grainBig) {
+        const [gc, gx] = U.canvas2d(LW + 128, LH + 128);
+        for (let y = 0; y < gc.height; y += 128) for (let x = 0; x < gc.width; x += 128) gx.drawImage(grain, x, y);
+        R.grainBig = gc;
+      }
+      lctx.globalCompositeOperation = 'overlay'; lctx.globalAlpha = .065;
+      lctx.drawImage(R.grainBig, -((Math.random()*128)|0), -((Math.random()*128)|0));
+      lctx.globalAlpha = 1;
+    }
+    lctx.globalCompositeOperation = 'source-over';
     // ---- composite
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
     ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(lm, 0, 0, LW, LH, 0, 0, R.VW, R.VH);
@@ -1715,19 +1884,27 @@
   // second, while chunks are shared by the whole town. Only outdoor tiles are painted, so a
   // cutaway house keeps its own floor rather than looking snowed-in. Patches thin out as the
   // cover melts, which reads better than a uniform sheet fading to nothing.
+  let snowPatch = null;
   function drawSnowGround(S, tx0, ty0, tx1, ty1) {
     const cover = S.snowCover || 0;
     if (cover < 0.015) return;
     ctx.fillStyle = 'rgba(225,235,246,' + (cover * 0.72).toFixed(3) + ')';
-    ctx.beginPath();
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+    const density = cover >= .98 ? 1 : Math.round(cover * 64) / 64;
+    if (snowPatch && snowPatch.room === W.room && snowPatch.density === density &&
+        snowPatch.x0 <= tx0 && snowPatch.y0 <= ty0 && snowPatch.x1 >= tx1 && snowPatch.y1 >= ty1) {
+      ctx.fill(snowPatch.path); return;
+    }
+    const path = new Path2D();
+    const x0 = Math.max(0, tx0-4), y0 = Math.max(0, ty0-4), x1 = Math.min(C.W-1,tx1+4), y1 = Math.min(C.H-1,ty1+4);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
       const i = ty * C.W + tx;
       if (W.room[i]) continue;                                  // building floor
-      if (cover < 0.98 && U.hash2(tx, ty, 71) > cover) continue; // patchy while melting
-      const sx = (tx - ty) * 32, sy = (tx + ty) * 16;
-      ctx.moveTo(sx, sy - 16.2); ctx.lineTo(sx + 32.2, sy); ctx.lineTo(sx, sy + 16.2); ctx.lineTo(sx - 32.2, sy);
+      if (density < 1 && U.hash2(tx, ty, 71) > density) continue;
+      const sx = (tx - ty) * 32, sy = (tx + ty + 1) * 16;
+      path.moveTo(sx, sy - 16.2); path.lineTo(sx + 32.2, sy); path.lineTo(sx, sy + 16.2); path.lineTo(sx - 32.2, sy);
     }
-    ctx.fill();
+    snowPatch = { path, room: W.room, density, x0, y0, x1, y1 };
+    ctx.fill(path);
   }
   // A footprint is one compressed ellipse in world direction, projected to the isometric
   // ground plane. They sit on top of the snow cover and fade out when the trail gets old.
@@ -1801,20 +1978,6 @@
       }
       ctx.globalAlpha = 0.10 + k * 0.22; ctx.fillStyle = infVig; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
     }
-    // film grain (pre-tiled into one canvas, then offset per frame - same animated grain, one draw)
-    if (DSZ.settings.grain) {
-      if (!R.grainBig || R.grainBig.width !== VW + 128 || R.grainBig.height !== VH + 128) {
-        const [gc, gx] = U.canvas2d(VW + 128, VH + 128);
-        for (let yy = 0; yy < gc.height; yy += 128) for (let xx = 0; xx < gc.width; xx += 128) gx.drawImage(grain, xx, yy);
-        R.grainBig = gc;
-      }
-      ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.09;
-      const ox = (Math.random() * 128) | 0, oy = (Math.random() * 128) | 0;
-      ctx.drawImage(R.grainBig, -ox, -oy);
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    }
-    // desaturate slightly in a cold teal grade at night (cheap colour tint)
-    ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(20,40,70,' + (0.18 * (1 - dl)) + ')'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = 'source-over';
     // letterbox bars for the cinematic look in the reference
     const bar = Math.max(0, (S.cinema || 0)) * VH * 0.05; if (bar > 1) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, bar); ctx.fillRect(0, VH - bar, VW, bar); }
   }
