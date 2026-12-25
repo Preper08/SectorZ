@@ -296,6 +296,23 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // the projection helper so garments can place depth-sensitive pieces (e.g. coat tails).
     // The sixth draws flat decals (patch pockets) that would look bulky as capsules.
     if (cf) cf(J, cap, shirt, !!spec.vestId, pr, quad);
+    if (!spec.vestId && ['tshirt', 'jacket', 'leather', 'flannel'].includes(spec.bodyId)) {
+      // Cloth details stay on the torso axis even when crouching or leaning.
+      const front = (t, y) => add(lerp3(J.pel, J.neck, t), [.166, y, 0]);
+      const shade = shirt.map(v => v * .64), light = shirt.map(v => v * 1.18 + 14);
+      if (spec.bodyId === 'tshirt') {
+        cap(front(.94, -.075), front(.88, 0), .016, shade);
+        cap(front(.94, .075), front(.88, 0), .016, shade);
+        quad([front(.76, -.11), front(.76, -.018), front(.59, -.018), front(.59, -.11)], shade, { edge: true });
+        cap(front(.75, -.11), front(.75, -.018), .009, light);
+      } else {
+        for (const side of [-1, 1]) {
+          quad([front(.99, side * .09), front(.92, side * .15), front(.71, side * .065), front(.88, 0)], light, { edge: true });
+        }
+        if (spec.bodyId === 'jacket') cap(front(.12, 0), front(.86, 0), .012, [186, 182, 152]);
+        if (spec.bodyId === 'flannel') for (const t of [.34, .57, .8]) cap(front(t, 0), front(t, 0), .016, [222, 209, 179]);
+      }
+    }
   }
 
   // Narrow trim around a rounded garment, visible at the same width from every angle.
@@ -316,6 +333,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       cap(J.shR, J.elR, rb + 0.012, sleeve); cap(J.elR, r, rb + 0.008, sleeve);
       cap(l, J.handL, rb * 0.85, spec.glove || skin);
       cap(r, J.handR, rb * 0.85, spec.glove || skin);
+      if (spec.bodyId !== 'santacoat' && spec.id[0] === 'P') {
+        const rib = sleeve.map(v => v * .55);
+        for (const [el, hand] of [[J.elL, J.handL], [J.elR, J.handR]]) {
+          const cuff = lerp3(el, hand, .72);
+          cap(lerp3(el, hand, .63), cuff, rb + .009, rib, { d: Math.max(pr(cuff).d, pr(lerp3(el, hand, .41)).d) + .01 });
+        }
+      }
       if (spec.bodyId === 'santacoat') {
         for (const [el, hand] of [[J.elL, J.handL], [J.elR, J.handR]]) {
           const cuff = lerp3(el, hand, .7);
@@ -825,7 +849,9 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         x.beginPath(); x.moveTo(tr.x, tr.y); x.quadraticCurveTo(tc.x, tc.y, tl.x, tl.y); x.stroke();
         x.globalAlpha = 1;
       }
-      x.fillStyle = rgb(spec.hat, 1); x.beginPath();
+      const panel = x.createLinearGradient(hp.x - r, top, hp.x + r, base);
+      panel.addColorStop(0, rgb(spec.hat, 1.55)); panel.addColorStop(.52, rgb(spec.hat, 1)); panel.addColorStop(1, rgb(spec.hat, .56));
+      x.fillStyle = panel; x.beginPath();
       x.moveTo(hp.x - r, base);
       x.lineTo(hp.x - r, top + rad);
       x.quadraticCurveTo(hp.x - r, top, hp.x - r + rad, top);
@@ -841,6 +867,11 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       x.strokeStyle = rgb(spec.hat, 0.66); x.lineWidth = 2.4;
       x.beginPath(); x.ellipse(hp.x, base - hr * 0.05, r * 0.96, hr * 0.22, 0, Math.PI, 2 * Math.PI); x.stroke();
       x.fillStyle = rgb(spec.hat, 1.3); x.beginPath(); x.arc(hp.x, cy - r + 1, 1.4, 0, 7); x.fill();
+      if (fv > .25) {
+        const px = hp.x + pr([.1, 0, 0]).x;
+        x.fillStyle = '#e8d9af'; x.fillRect(px - 1.9, base - 4.7, 3.8, 2.7);
+        x.fillStyle = '#814331'; x.fillRect(px - 1, base - 3.9, 2, 1);
+      }
     },
     // surgical cap: low soft cloth dome, no visor, gathered at the back with short ties.
     // Unlike the beanie there are no knitting ribs or folded cuff - it reads as scrub wear.
@@ -908,11 +939,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       x.fillStyle = rgb(spec.hat, 1); x.beginPath();
       x.arc(hp.x, hp.y - 1, r, Math.PI, 2 * Math.PI);
       x.lineTo(hp.x + r, base); x.lineTo(hp.x - r, base); x.closePath(); x.fill();
+      x.save(); x.clip();
       // knitting ribs follow the dome
       x.strokeStyle = rgb(dk, 1); x.lineWidth = 1;
       for (const k of [-0.62, -0.31, 0, 0.31, 0.62]) {
         x.beginPath(); x.moveTo(hp.x + k * hr, hp.y - 1 - r + 1); x.lineTo(hp.x + k * r, base); x.stroke();
       }
+      x.restore();
       // folded ribbed cuff
       x.strokeStyle = rgb(dk, 1); x.lineWidth = 3.4;
       x.beginPath(); x.ellipse(hp.x, base - hr * 0.14, r * 0.98, hr * 0.3, 0, Math.PI, 2 * Math.PI); x.stroke();
@@ -920,6 +953,8 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       for (let i = -3; i <= 3; i++) {
         x.beginPath(); x.moveTo(hp.x + i * hr * 0.27, base - hr * 0.36); x.lineTo(hp.x + i * hr * 0.27, base + hr * 0.02); x.stroke();
       }
+      x.fillStyle = '#c69356'; x.fillRect(hp.x + r * .34, base - 2.8, 2.6, 2.8);
+      x.fillStyle = '#513527'; x.fillRect(hp.x + r * .34 + .5, base - 2, 1.6, .9);
     },
     // bucket hat: soft cotton crown with a wide, drooping all-round brim. No visor - the
     // continuous brim is what separates it from the cap from every heading.
@@ -944,6 +979,10 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       x.quadraticCurveTo(hp.x + r * 0.96, top + hr * 0.3, hp.x + r, base);
       x.closePath(); x.fill();
       // crown band just above the brim
+      for (const side of [-1, 1]) {
+        x.fillStyle = '#c1ab79'; x.beginPath(); x.arc(hp.x + side * r * .54, top + hr * .47, .9, 0, 7); x.fill();
+        x.fillStyle = '#29281e'; x.beginPath(); x.arc(hp.x + side * r * .54, top + hr * .47, .5, 0, 7); x.fill();
+      }
       x.strokeStyle = rgb(spec.hat, 0.7); x.lineWidth = 2;
       x.beginPath(); x.ellipse(hp.x, base - hr * 0.02, r * 0.99, hr * 0.16, 0, 0, Math.PI); x.stroke();
       // brim stitching follows the droop, with a lighter front edge
@@ -1061,6 +1100,12 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       const cuff = [col[0] * 0.82, col[1] * 0.82, col[2] * 0.82];
       cap(lerp3(J.kneeL, J.footL, 0.7), lerp3(J.kneeL, J.footL, 0.9), 0.086, cuff);
       cap(lerp3(J.kneeR, J.footR, 0.7), lerp3(J.kneeR, J.footR, 0.9), 0.086, cuff);
+      // Worn denim along the thigh, with a warm double-stitched outer seam.
+      for (const [hip, knee, side] of [[J.hipL, J.kneeL, -1], [J.hipR, J.kneeR, 1]]) {
+        const at = (t, x, y) => add(lerp3(hip, knee, t), [x, side * y, 0]);
+        cap(at(.33, .085, 0), at(.77, .085, 0), .042, col.map(v => v * 1.12 + 14));
+        cap(at(.16, 0, .1), at(.92, 0, .1), .009, [157, 125, 81]);
+      }
       // front fly seam
       cap(J.hipL, lerp3(J.hipL, J.kneeL, 0.3), 0.012, [col[0] * 1.35 + 25, col[1] * 1.35 + 25, col[2] * 1.35 + 25], { d: pr(J.hipL).d + 0.04 });
     },
@@ -1432,10 +1477,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         if (p.edge) { x.strokeStyle = 'rgba(0,0,0,0.32)'; x.lineWidth = 0.8; x.stroke(); }
         continue;
       }
+      // The outsole is a thin strip, not another full capsule over the upper and laces.
+      if (!p.sole || spec.id[0] !== 'P') {
       x.lineWidth = p.w + 1.6; x.strokeStyle = 'rgba(0,0,0,0.55)'; x.beginPath(); x.moveTo(p.pa.x, p.pa.y); x.lineTo(p.pb.x, p.pb.y); x.stroke();
       x.lineWidth = p.w; x.strokeStyle = rgb(col, 0.82); x.beginPath(); x.moveTo(p.pa.x, p.pa.y); x.lineTo(p.pb.x, p.pb.y); x.stroke();
       x.lineWidth = p.w * 0.62; x.strokeStyle = rgb(col, 1.08); x.beginPath(); x.moveTo(p.pa.x - p.w * 0.1, p.pa.y - p.w * 0.12); x.lineTo(p.pb.x - p.w * 0.1, p.pb.y - p.w * 0.12); x.stroke();
       x.lineWidth = p.w * 0.22; x.strokeStyle = 'rgba(255,255,255,0.14)'; x.beginPath(); x.moveTo(p.pa.x - p.w * 0.22, p.pa.y - p.w * 0.2); x.lineTo(p.pb.x - p.w * 0.22, p.pb.y - p.w * 0.2); x.stroke();
+      }
       if (p.lace) { // boot laces: short cross stitches along the shaft
         x.strokeStyle = 'rgba(20,16,12,0.6)'; x.lineWidth = Math.max(0.8, p.w * 0.28);
         const dx2 = p.pb.x - p.pa.x, dy2 = p.pb.y - p.pa.y, n = 4;
@@ -1454,7 +1502,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         x.lineCap = 'round';
         x.strokeStyle = 'rgba(18,14,10,0.85)'; x.lineWidth = Math.max(1, p.w * 0.5);
         x.beginPath(); x.moveTo(saddle[0][0], saddle[0][1]); x.lineTo(saddle[1][0], saddle[1][1]); x.stroke();
-        const pale = (col[0] + col[1] + col[2]) / 3 > 150;
+        const pale = spec.feetId === 'sneakers' || (col[0] + col[1] + col[2]) / 3 > 150;
         if (pale) {
           x.strokeStyle = 'rgba(245,245,238,0.95)'; x.lineWidth = Math.max(1, p.w * 0.28);
           x.beginPath(); x.moveTo(saddle[0][0], saddle[0][1]); x.lineTo(saddle[1][0], saddle[1][1]); x.stroke();
@@ -1533,7 +1581,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // Appearance overrides come from the character screen; old saves / NPCs keep the defaults.
     // They must be part of the cache id or two looks with the same outfit would share a sprite.
     const skin = eq.skinCol || SKIN[1], hair = eq.hairCol || HAIR[1], bald = !!eq.bald, pants = eq.legsCol || skin;
-    const fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'hoodie', 'sweater', 'padded', 'santacoat'].indexOf(eq.bodyId) >= 0;
+    const fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'leather', 'hoodie', 'sweater', 'padded', 'santacoat'].indexOf(eq.bodyId) >= 0;
     // Colours are part of the sprite's identity. Without them, two tints of the same item share
     // a cache key and the rendered colour appears to change whenever the pose or angle changes.
     const ck = c => c ? c.join(',') : '-';

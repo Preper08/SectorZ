@@ -327,19 +327,59 @@
     if (d.type === 'gun') { add('Magazine', it.mag + ' / ' + d.mag); add('Ammo', I[d.ammo].name); add('Range', d.range); }
     if (it.dur !== undefined && d.dur) add('Condition', Math.max(0, Math.round(it.dur / d.dur * 100)) + '%');
     if (d.food) add('Food', '+' + d.food); if (d.water) add('Water', (d.water > 0 ? '+' : '') + d.water); if (d.heal) add('Health', '+' + d.heal);
-    if (d.def) add('Protection', d.def);
-    if (d.warm) add('Warmth', d.warm);
-    if (d.rain) add('Rain cover', Math.round(d.rain * 100) + '%');
+    const wearable = S && d.type === 'clothes' && d.slot;
+    const equipped = wearable && S.player.inv.equip[d.slot];
+    const compare = wearable && equipped !== it;
+    const old = compare && equipped ? I[equipped.id] : {};
+    function stat(label, value = 0, prior = 0, unit = '', lower = false) {
+      if (!value && !(compare && prior)) return;
+      const diff = value - prior;
+      const delta = compare && diff ? ' <strong class="' + ((lower ? diff < 0 : diff > 0) ? 'gain' : 'loss') + '">' + (diff > 0 ? '+' : '') + diff + unit + '</strong>' : '';
+      add(label, value + unit + delta);
+    }
+    stat('Protection', d.def, old.def);
+    stat('Warmth', d.warm, old.warm);
+    stat('Rain cover', Math.round((d.rain || 0) * 100), Math.round((old.rain || 0) * 100), '%');
+    if (wearable) {
+      stat('Speed', Math.round((d.speed || 0) * 100), Math.round((old.speed || 0) * 100), '%');
+      stat('Storage slots', d.cols * d.rows || 0, old.cols * old.rows || 0);
+      if (d.slot === 'feet') stat('Noise ↓', d.quiet ?? 4, old.quiet ?? 4, '', true);
+    }
     if (d.type === 'light' && it.bat !== undefined) add('Battery', Math.round(it.bat) + '%'); if (it.burn !== undefined) add('Burn time', Math.round(it.burn) + 's');
     if (it.fuel !== undefined && d.type === 'fuel') add('Fuel', Math.round(it.fuel) + ' / ' + d.maxfuel);
     if (d.sick) add('Risk', 'Sickness');
     if (d.cols) add(d.slot === 'bag' ? 'Storage' : 'Pockets', d.cols + ' × ' + d.rows);
-    if (d.quiet !== undefined) add('Noise', d.quiet);
+    if (!wearable && d.quiet !== undefined) add('Noise', d.quiet);
     add('Size', d.w + ' × ' + d.h);
-    return '<div class="t">' + d.type + '</div><b>' + d.name + (it.q > 1 ? ' ×' + it.q : '') + '</b>' + (d.desc ? '<div class="d">' + d.desc + '</div>' : '') + '<div class="s">' + rows.join('') + '</div>';
+    const title = wearable ? d.slot + ' · ' + (compare ? 'Try on' : 'Equipped') : d.type;
+    const preview = wearable ? '<canvas width="248" height="120"></canvas>' + (compare ? '<div class="vs">Compared with ' + (old.name || 'empty slot') + '</div>' : '') : '';
+    return '<div class="t">' + title + '</div><b>' + d.name + (it.q > 1 ? ' ×' + it.q : '') + '</b>' + preview + (d.desc ? '<div class="d">' + d.desc + '</div>' : '') + '<div class="s">' + rows.join('') + '</div>';
   }
-  function showTip(it, el) { els.tip.innerHTML = itemTip(it); els.tip.classList.remove('hidden'); const r = el.getBoundingClientRect(); placeTip(r.right + 8, r.top); }
-  function placeTip(x, y) { const t = els.tip, w = t.offsetWidth, h = t.offsetHeight; t.style.left = Math.min(window.innerWidth - w - 6, x) + 'px'; t.style.top = Math.min(window.innerHeight - h - 6, y) + 'px'; }
+  function showTip(it, el) {
+    els.tip.innerHTML = itemTip(it);
+    const cv = els.tip.querySelector('canvas');
+    if (cv) {
+      const p = S.player, slot = I[it.id].slot, x = cv.getContext('2d');
+      const look = DSZ.Game.equipmentLook(p, { ...p.inv.equip, [slot]: it });
+      const spec = DSZ.Fig.playerSpec(look);
+      x.imageSmoothingEnabled = false;
+      for (const [cx, angle] of [[45, Math.PI / 8], [124, Math.PI * 9 / 8]]) {
+        const sp = DSZ.Fig.get(spec, angle, { arms: 'idleEmpty', legs: 'idle', face: true });
+        const k = Math.min(78 / sp.c.width, 120 / sp.c.height);
+        x.drawImage(sp.c, Math.round(cx - sp.c.width * k / 2), Math.round((120 - sp.c.height * k) / 2), sp.c.width * k, sp.c.height * k);
+      }
+      x.drawImage(DSZ.Icons.get(it.id, it.tint), 172, 26, 68, 68);
+    }
+    els.tip.classList.remove('hidden');
+    const r = el.getBoundingClientRect(); placeTip(r.right + 8, r.top);
+  }
+  function placeTip(x, y) {
+    const t = els.tip, w = t.offsetWidth, h = t.offsetHeight;
+    const right = window.innerWidth - w - 6;
+    if (x > right && x - w - 32 >= 6) x -= w + 32;
+    t.style.left = Math.max(6, Math.min(right, x)) + 'px';
+    t.style.top = Math.max(6, Math.min(window.innerHeight - h - 6, y)) + 'px';
+  }
   function posTip(e) { if (hovered) placeTip(e.clientX + 16, e.clientY + 14); }
   function hideTip() { hovered = null; els.tip.classList.add('hidden'); }
 

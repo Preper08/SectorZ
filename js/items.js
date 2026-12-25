@@ -208,6 +208,15 @@
   // Optional colour ways for common civilian clothes. The chosen tint lives on the item instance,
   // never in the definition, so item ids, stats, loot tables and old saves are all unchanged.
   DSZ.CLOTH_TINTS = {
+    jeans: ['#3a5a8c', '#243958', '#6485a2', '#444955'],
+    trousers: ['#8a8f96', '#585356', '#776853', '#364352'],
+    cargopants: ['#5a6248', '#87724d', '#474c50', '#485b53'],
+    leather: ['#3e2e26', '#282831', '#804434', '#614530'],
+    raincoat: ['#c8a828', '#bb582b', '#356f76', '#486540'],
+    wintercoat: ['#a5602c', '#305467', '#754048', '#576450'],
+    boots: ['#5a4028', '#392e2b', '#976640', '#444744'],
+    sneakers: ['#8a8a8a', '#974039', '#385574', '#e3d8be', '#30323a'],
+    runners: ['#c8c8d0', '#323747', '#427586', '#aa493b'],
     jacket: ['#4a5a6a', '#5a4a6a', '#6a5a4a', '#3a5a54', '#6a3a3a', '#3a4a6a'],
     hoodie: ['#6a4a4a', '#3a5a6a', '#4a6a4a', '#6a5a3a', '#5a3a5a', '#3a3a44', '#8a8a8c'],
     sweater: ['#b8862e', '#8a3a3a', '#3a5a7a', '#4a7a5a', '#6a4a7a', '#8a8a86'],

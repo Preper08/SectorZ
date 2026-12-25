@@ -231,6 +231,11 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 .btn.big { padding: 11px 26px; font-size: 17px; min-width: 240px; }
 #takeall { margin-top: 8px; width: 100%; }
 #tip { position: fixed; z-index: 70; padding: 8px 11px; max-width: 280px; pointer-events: none; font-size: 14px; line-height: 1.35; }
+#tip canvas { display: block; width: min(248px, 78vw); height: auto; margin: 6px 0; background: radial-gradient(ellipse at 34% 55%, #3b4142, #15191d 75%); border-block: 1px solid #ffffff24; }
+#tip .vs { color: var(--accent); font-size: 12px; margin-bottom: 4px; }
+#tip .s > span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+#tip .gain { color: #87dcaa; } #tip .loss { color: #ff907a; }
+@media (max-height: 460px) { #tip canvas { width: 160px; } #tip .d { display: none; } }
 #tip b { font-size: 16px; display: block; } #tip .t { color: var(--accent); font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 700; } #tip .d { color: var(--dim); } #tip .s { margin-top: 4px; display: grid; grid-template-columns: auto auto; gap: 0 14px; font-size: 13px; }
 #dragghost { position: fixed; z-index: 80; pointer-events: none; opacity: 0.9; border: 1px solid var(--accent); background: rgba(217,164,65,0.18); }
 #dragghost img { width: 90%; height: 90%; object-fit: contain; display:block; margin: 5% auto; }

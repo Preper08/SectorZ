@@ -180,8 +180,8 @@
   santahat: [200, 48, 40], santacoat: [200, 48, 40], santapants: [200, 48, 40], santaboots: [36, 36, 40], santasack: [184, 44, 36] };
   // p.look carries only what the figure renderer consumes: an id per equipment slot
   // (selects the draw entry in CLOTHING/VEST/HEADWEAR/FOOTWEAR/LEGS_FIGS) and its colour
-  Game.refreshEquipVisuals = function (S) {
-    const p = S.player, e = p.inv.equip, L = {};
+  Game.equipmentLook = function (p, e) {
+    const L = {};
     // Appearance is stored on the player so the character screen can edit it independently of
     // the equipped items. Old saves have no appearance field and simply use the figure defaults.
     const ap = p.appearance || {};
@@ -189,10 +189,14 @@
     if (e.body) { L.bodyId = e.body.id; L.bodyCol = (e.body.tint && hexRgb(e.body.tint)) || CLOTH_COL[e.body.id] || [90, 90, 90]; }
     if (e.vest) { L.vestId = e.vest.id; L.vestCol = CLOTH_COL[e.vest.id] || [58, 64, 70]; }
     if (e.head) { L.headId = e.head.id; L.headCol = (e.head.tint && hexRgb(e.head.tint)) || CLOTH_COL[e.head.id] || [80, 80, 80]; }
-    if (e.feet) { L.feetId = e.feet.id; L.feetCol = (e.feet.tint && hexRgb(e.feet.tint)) || CLOTH_COL[e.feet.id] || [90, 90, 90]; }
+    if (e.feet) { L.feetId = e.feet.id; L.feetCol = hexRgb(e.feet.tint) || CLOTH_COL[e.feet.id] || hexRgb(I[e.feet.id].col) || [90, 90, 90]; }
     if (e.legs) { L.legsId = e.legs.id; L.legsCol = (e.legs.tint && hexRgb(e.legs.tint)) || CLOTH_COL[e.legs.id] || [84, 98, 126]; }
     if (e.bag) { L.bagId = e.bag.id; L.bagCol = (e.bag.tint && hexRgb(e.bag.tint)) || CLOTH_COL[e.bag.id]; }
-    p.look = L;
+    return L;
+  };
+  Game.refreshEquipVisuals = function (S) {
+    const p = S.player, e = p.inv.equip;
+    p.look = Game.equipmentLook(p, e);
     const lt = e.light; p.lightDef = lt ? Object.assign({}, I[lt.id], { id: lt.id }) : null;
     if (!lt) p.lightOn = false;
   };

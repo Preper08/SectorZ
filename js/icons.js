@@ -13,6 +13,18 @@
   function poly(x, pts, fill) { x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.fillStyle = fill; x.fill(); x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 1.5; x.stroke(); }
   function gloss(x, px, py, w, h) { x.fillStyle = 'rgba(255,255,255,0.22)'; x.fillRect(px, py, w, h); }
 
+  function trainer(x, c, running) {
+    const trim = running ? '#ed593d' : '#e5ddc8';
+    poly(x, [[6,42],[8,22],[19,27],[25,26],[29,17],[42,30],[55,34],[59,40],[56,46],[12,47]], grad(x, 20, 19, 28, 47, c, 1.45, .55));
+    poly(x, [[7,34],[9,24],[16,28],[20,42],[8,42]], shade(c,.63));
+    poly(x, [[6,40],[22,40],[38,43],[59,39],[58,45],[48,49],[7,48]], '#e6e2d6');
+    capsule(x, 9, 48, 24, 48, 2, '#282a2d');
+    capsule(x, 39, 49, 55, 46, 2, '#282a2d');
+    if (running) poly(x, [[13,32],[25,34],[35,29],[30,35],[41,36],[23,40]], trim);
+    else for (const i of [0,5]) capsule(x, 19+i, 31, 24+i, 38, 1.8, trim);
+    for (let i=0; i<3; i++) capsule(x, 26+i*4, 25+i*3, 32+i*4, 22+i*3, 1.4, '#ece4cc');
+    capsule(x, 45, 37, 52, 36, 1.3, shade(c, 1.5));
+  }
   const draw = {
     bat: (x, c) => { x.lineCap = 'round'; capsule(x, 14, 52, 50, 14, 5, c); capsule(x, 36, 28, 52, 12, 9, c); capsule(x, 12, 54, 18, 48, 6, '#222'); },
     // Wrecking bar: straight shaft, a flat chisel at the grip end and the classic forked claw
@@ -347,7 +359,18 @@
     buckethat: (x, c) => { const col = c || '#6a6a52'; x.beginPath(); x.ellipse(32, 40, 26, 9, 0, 0, 7); x.fillStyle = grad(x, 8, 32, 56, 48, col, 1.08, 0.62); x.fill(); x.beginPath(); x.moveTo(16, 36); x.quadraticCurveTo(15, 15, 32, 15); x.quadraticCurveTo(49, 15, 48, 36); x.closePath(); x.fillStyle = grad(x, 16, 14, 48, 38, col, 1.3, 0.68); x.fill(); x.strokeStyle = shade(col, 0.7); x.lineWidth = 2.6; x.beginPath(); x.ellipse(32, 35, 15.5, 4.6, 0, 0, Math.PI); x.stroke(); x.strokeStyle = shade(col, 0.78); x.lineWidth = 1.1; x.beginPath(); x.ellipse(32, 40, 22.5, 7.6, 0, 0.2, Math.PI - 0.2); x.stroke(); x.strokeStyle = shade(col, 1.35); x.lineWidth = 1; x.beginPath(); x.ellipse(32, 18, 7, 2, 0, 0, 7); x.stroke(); },
     // surgical cap: soft surgical green cloth dome with a straight brow edge and a small tie at the back
     surgicalcap: (x, c) => { const col = c || '#3aaf9c'; x.beginPath(); x.moveTo(13, 39); x.quadraticCurveTo(13, 13, 32, 13); x.quadraticCurveTo(51, 13, 51, 39); x.closePath(); x.fillStyle = grad(x, 13, 13, 51, 39, col, 1.22, 0.7); x.fill(); x.strokeStyle = shade(col, 0.68); x.lineWidth = 2; x.beginPath(); x.moveTo(14, 39); x.lineTo(50, 39); x.stroke(); x.strokeStyle = shade(col, 1.3); x.lineWidth = 1.2; x.beginPath(); x.moveTo(23, 23); x.quadraticCurveTo(32, 16, 41, 23); x.stroke(); circ(x, 52, 34, 2.4, shade(col, 0.8)); x.strokeStyle = shade(col, 0.75); x.lineWidth = 1.4; x.beginPath(); x.moveTo(52, 35); x.lineTo(57, 41); x.moveTo(52, 35); x.lineTo(58, 38); x.stroke(); },
-    boots: (x, c) => { poly(x, [[18, 10], [34, 10], [34, 38], [56, 42], [56, 54], [14, 54], [14, 30]], grad(x, 14, 10, 56, 54, '#6a4a2e', 1.3, 0.6)); x.fillStyle = '#222'; x.fillRect(14, 50, 42, 5); },
+    boots: (x, c) => {
+      poly(x, [[10,12],[32,11],[35,32],[42,37],[54,39],[58,46],[56,51],[8,51],[8,41],[12,33]], grad(x, 12, 14, 36, 50, c, 1.62, .68));
+      rr(x, 8, 9, 26, 8, 3, shade(c,.55));
+      poly(x, [[9,37],[17,33],[24,41],[24,49],[9,49]], shade(c,.7));
+      for (let i=0; i<4; i++) {
+        capsule(x, 23+i, 21+4*i, 33+i, 19+4*i, 1.3, '#d7bc8c');
+        circ(x, 23+i, 21+4*i, 1.4, '#cd9b4e');
+      }
+      capsule(x, 43, 41, 52, 42, 1.4, shade(c, 1.8));
+      rr(x, 7, 47, 51, 6, 2, '#282421');
+      for (const px of [8,15,22,34,41,48]) rr(x, px, 52, 5, 3, 1, '#201e1c');
+    },
     // police duty boots: black shaft with a folded cuff, silver speed laces and a heavy sole
     policeboots: (x, c) => { const col = c || '#141a2b'; poly(x, [[18, 10], [34, 10], [34, 36], [54, 41], [56, 50], [12, 50], [14, 37]], grad(x, 12, 10, 56, 50, col, 1.5, 0.5)); rr(x, 18, 10, 16, 6, 2, shade(col, 0.62)); x.fillStyle = '#080b12'; x.fillRect(12, 46, 44, 6); x.strokeStyle = '#98a6c0'; x.lineWidth = 1.6; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(23, 20 + i * 6); x.lineTo(31, 20 + i * 6); x.stroke(); } },
     // t-shirt: classic tee silhouette - body + short sleeves + neckline
@@ -358,7 +381,19 @@
     // trousers: grey, slim tapered full-length legs with a pressed crease
     trousers: (x, c) => { poly(x, [[17, 16], [47, 16], [48, 28], [44, 54], [35, 54], [32, 29], [29, 54], [20, 54], [16, 28]], grad(x, 16, 16, 48, 54, c || '#8a8f96', 1.18, 0.7)); x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(17, 16, 30, 4); x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(22, 22); x.lineTo(23, 52); x.moveTo(42, 22); x.lineTo(41, 52); x.stroke(); },
     // jeans: denim blue, baggy legs with a rolled cuff and a fly seam
-    jeans: (x, c) => { poly(x, [[13, 14], [51, 14], [53, 28], [48, 54], [37, 54], [32, 30], [27, 54], [16, 54], [11, 28]], grad(x, 11, 14, 53, 54, c || '#3a5a8c', 1.25, 0.62)); x.fillStyle = 'rgba(0,0,0,0.32)'; x.fillRect(13, 14, 38, 5); x.fillStyle = '#28406a'; x.fillRect(13, 48, 22, 6); x.fillRect(29, 48, 22, 6); x.strokeStyle = 'rgba(230,190,110,0.5)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(32, 20); x.lineTo(32, 32); x.moveTo(32, 32); x.lineTo(24, 34); x.stroke(); },
+    jeans: (x, c) => {
+      poly(x, [[15,9],[49,9],[51,24],[47,55],[36,55],[32,27],[28,55],[17,55],[13,24]], grad(x, 12, 12, 48, 52, c, 1.35, .63));
+      rr(x, 14, 8, 36, 6, 1, shade(c,.78));
+      circ(x, 32, 11, 1.7, '#c59958');
+      for (const s of [-1,1]) {
+        x.save(); x.translate(32,0); x.scale(s,1);
+        capsule(x, 10, 9, 10, 14, 2, shade(c,1.3));
+        x.strokeStyle = '#d6ae77'; x.lineWidth = 1; x.beginPath(); x.moveTo(7,15); x.quadraticCurveTo(8,21,17,22); x.lineTo(14,51); x.stroke();
+        x.fillStyle = '#ffffff26'; x.fillRect(7,24,5,16);
+        rr(x, 3, 50, 14, 6, 1, shade(c,1.22));
+        x.restore();
+      }
+    },
     // tracksuit pants: slim full-length with a light side stripe
     tracksuit: (x, c) => { poly(x, [[18, 16], [46, 16], [48, 28], [44, 54], [35, 54], [32, 30], [29, 54], [20, 54], [16, 28]], grad(x, 16, 16, 48, 54, c || '#3c5a48', 1.25, 0.65)); x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(18, 16, 28, 4); capsule(x, 20, 22, 26, 52, 2.5, '#e8e8e0'); capsule(x, 44, 22, 38, 52, 2.5, '#e8e8e0'); },
     // cargo pants: full-length + side pocket flaps on both legs
@@ -377,11 +412,11 @@
     // prisoner trousers: plain orange cotton with an elastic waist and a small stencilled mark
     prisonerpants: (x, c) => { const col = c || '#d4551a'; poly(x, [[16, 16], [48, 16], [50, 28], [46, 54], [35, 54], [32, 30], [29, 54], [18, 54], [14, 28]], grad(x, 14, 16, 50, 54, col, 1.25, 0.62)); x.fillStyle = shade(col, 0.65); x.fillRect(16, 16, 32, 5); x.strokeStyle = shade(col, 0.7); x.lineWidth = 1.2; x.beginPath(); x.moveTo(21, 24); x.lineTo(22, 52); x.moveTo(43, 24); x.lineTo(42, 52); x.stroke(); x.fillStyle = 'rgba(28,24,20,0.8)'; x.fillRect(23, 31, 12, 5); x.fillRect(23, 39, 8, 4); },
     // sneakers: low shoe with a light sole and lace hints
-    sneakers: (x, c) => { poly(x, [[12, 34], [30, 30], [46, 32], [54, 40], [54, 48], [10, 48]], grad(x, 10, 30, 54, 48, c || '#8a8a8a', 1.2, 0.65)); x.fillStyle = '#d8d8d4'; x.fillRect(10, 46, 44, 6); x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 1.2; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(20 + i * 6, 32); x.lineTo(24 + i * 6, 40); x.stroke(); } },
+    sneakers: (x, c) => trainer(x, c, false),
     // casual shoes: plain leather lace-up with eyelets and a thin dark sole; tint picks black/brown
     casualshoes: (x, c) => { const col = c || '#2a2a2e'; poly(x, [[12, 34], [30, 30], [46, 32], [54, 41], [54, 49], [10, 49]], grad(x, 10, 30, 54, 49, col, 1.35, 0.55)); x.fillStyle = shade(col, 0.45); x.fillRect(10, 46, 44, 5); x.strokeStyle = shade(col, 1.7); x.lineWidth = 1.3; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(23 + i * 6, 33 + i); x.lineTo(27 + i * 6, 39 + i); x.stroke(); } x.fillStyle = shade(col, 0.4); for (let i = 0; i < 3; i++) { circ(x, 22 + i * 6, 33 + i, 1.1, shade(col, 0.4)); circ(x, 30 + i * 6, 33 + i, 1.1, shade(col, 0.4)); } },
     // running shoes: slim profile, white sole, side stripe
-    runners: (x, c) => { poly(x, [[12, 36], [30, 32], [46, 34], [54, 42], [54, 48], [10, 48]], grad(x, 10, 32, 54, 48, c || '#c8c8d0', 1.2, 0.65)); x.fillStyle = '#f0f0ee'; x.fillRect(10, 47, 44, 4); poly(x, [[14, 40], [50, 38], [52, 44], [12, 44]], '#d04040'); x.strokeStyle = 'rgba(0,0,0,0.3)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(26, 34); x.lineTo(34, 42); x.stroke(); },
+    runners: (x, c) => trainer(x, c, true),
     backpack: (x, c) => { const col = c || '#5c6a46'; rr(x, 12, 12, 40, 46, 10, grad(x, 12, 12, 52, 58, col, 1.3, 0.6)); rr(x, 18, 36, 28, 16, 3, 'rgba(0,0,0,0.25)'); x.fillStyle = shade(col, 1.9); x.fillRect(30, 40, 4, 4); x.strokeStyle = shade(col, 0.6); x.lineWidth = 3; x.beginPath(); x.arc(32, 14, 8, Math.PI, 0); x.stroke(); },
     bigpack: (x, c) => { rr(x, 10, 8, 44, 52, 10, grad(x, 10, 8, 54, 60, '#8a4a30', 1.3, 0.6)); rr(x, 16, 38, 32, 16, 3, 'rgba(0,0,0,0.25)'); rr(x, 16, 16, 32, 14, 3, 'rgba(0,0,0,0.2)'); },
     // tactical police pack: black/navy duty block, top flap, MOLLE webbing, side pouches
@@ -468,7 +503,37 @@
     const def = DSZ.ITEMS[id]; const [cv, x] = U.canvas2d(64, 64);
     x.lineJoin = 'round'; x.lineCap = 'round';
     const f = draw[id];
-    if (f) f(x, tint || (def ? def.col : '#aaa'));
+    if (f) {
+      const col = tint || (def ? def.col : '#aaa');
+      if (id === 'jacket' || id === 'leather' || id === 'hoodie') {
+        for (const side of [-1, 1]) {
+          x.save(); x.translate(32, 0); x.scale(side, 1);
+          poly(x, [[15,19],[25,26],[28,47],[19,49],[14,30]], grad(x, 26, 26, 18, 46, col, 1.24, .64));
+          rr(x, 19, 46, 9, 5, 1, shade(col, .56));
+          x.restore();
+        }
+      }
+      f(x, col);
+      if (id === 'leather' || id === 'jacket') {
+        for (const s of [-1,1]) {
+          poly(x, [[32+s*7,9],[32+s*12,15],[32+s*5,22],[32,19]], shade(col,1.35));
+          circ(x, 32+s*7, 16, 1, '#c6b999');
+          capsule(x, 32+s*10, 39, 32+s*6, 44, 1.2, '#c6b999');
+        }
+      } else if (id === 'cap') {
+        rr(x, 32, 25, 10, 8, 2, '#e8d9af');
+        capsule(x, 35, 29, 39, 29, 1.5, '#a7462b');
+        circ(x, 29, 20, 2, shade(col,1.45));
+      } else if (id === 'beanie') {
+        rr(x, 36, 34, 9, 9, 1, '#c69356');
+        capsule(x, 38, 38, 43, 38, 1.3, '#513527');
+      } else if (id === 'buckethat') {
+        for (const px of [23,41]) circ(x, px, 28, 1.8, '#c1ab79');
+      } else if (id === 'tshirt') {
+        poly(x, [[34,25],[42,25],[42,33],[38,35],[34,33]], shade(col,.75));
+        capsule(x, 35, 26, 41, 26, 1, shade(col,1.12));
+      }
+    }
     else {
       // generic crate-ish fallback by colour
       rr(x, 12, 14, 40, 40, 6, grad(x, 12, 14, 52, 54, def ? def.col : '#888', 1.3, 0.6));
