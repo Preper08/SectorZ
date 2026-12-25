@@ -11,7 +11,7 @@
   // ambient wind rather than ducking it.
   let pcHumS = null, pcHumGen = 0;
   // Christmas title theme: a soft procedural carol, started only after a user gesture.
-  let xmasBus = null, xmasTimer = null, xmasStep = 0, xmasNext = 0;
+  let xmasBus = null, xmasTimer = null;
 
   function mkNoise() {
     const len = ac.sampleRate * 2, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
@@ -283,31 +283,41 @@
     // Gentle, looping title-screen carol. All synthesized: a bell melody, a warm pad and
     // brushed sleigh bells. Routed through musBus so the player's music/volume settings apply.
     startTitleMusic() {
-      if (!ac || xmasTimer) return;
-      if (!xmasBus) { xmasBus = ac.createGain(); xmasBus.gain.value = 0.65; xmasBus.connect(musBus); }
-      else xmasBus.gain.setTargetAtTime(0.65, ac.currentTime, 0.05);
-      xmasStep = 0; xmasNext = ac.currentTime + 0.08;
+      if (!ac || xmasTimer !== null) return;
+      const bus = xmasBus = ac.createGain();
+      bus.gain.value = .62; bus.connect(musBus);
+      let step = 0, next = ac.currentTime + .08;
       const midi = n => 440 * Math.pow(2, (n - 69) / 12);
-      // A soft bell voice: fundamental plus two inharmonic partials with independent decay.
-      const bell = (t, freq, amp) => {
-        [[1, 1, 0.55], [2.01, 0.32, 0.30], [3.93, 0.12, 0.18]].forEach(([m, gv, dec]) => {
-          const o = ac.createOscillator(), g = ac.createGain();
-          o.type = 'sine'; o.frequency.value = freq * m;
-          g.gain.setValueAtTime(0.0001, t);
-          g.gain.exponentialRampToValueAtTime(amp * gv, t + 0.006);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
-          o.connect(g); g.connect(xmasBus); o.start(t); o.stop(t + dec + 0.05);
-        });
+      // Short, dark early reflections shared by the whole bell section.
+      const bells = ac.createGain();
+      bells.connect(bus);
+      for (const [seconds,pan,level] of [[.073,-.64,.15],[.121,.64,.105]]) {
+        const delay = ac.createDelay(.2), filter = ac.createBiquadFilter(), send = ac.createGain();
+        delay.delayTime.value = seconds; filter.frequency.value = 2600; send.gain.value = level;
+        bells.connect(delay); delay.connect(filter); filter.connect(send);
+        if (ac.createStereoPanner) {
+          const pos = ac.createStereoPanner(); pos.pan.value = pan;
+          send.connect(pos); pos.connect(bus);
+        } else send.connect(bus);
+      }
+      const bell = (t,n,amp,hold) => {
+        const f = midi(n);
+        tone(bells,t,hold ? 2.45 : 1.32,f,f,'sine',amp,.009);
+        tone(bells,t,.62,f*2.006,f*2.006,'sine',amp*.26,.005);
+        tone(bells,t,.26,f*3.97,f*3.97,'sine',amp*.065,.003);
+        tone(bells,t+.009,hold ? 1.9 : 1.1,f*.5,f*.5,'triangle',amp*.32,.019);
       };
-      // A warm string-like pad chord: slow attack, long release.
+      // Stagger the chord entrances and overlap the releases across bar lines.
       const pad = (t, notes, dur) => {
-        notes.forEach(n => {
+        notes.forEach((n,j) => {
           const o = ac.createOscillator(), g = ac.createGain();
           o.type = 'triangle'; o.frequency.value = midi(n);
-          g.gain.setValueAtTime(0.0001, t);
-          g.gain.linearRampToValueAtTime(0.018, t + dur * 0.35);
-          g.gain.linearRampToValueAtTime(0.0001, t + dur);
-          o.connect(g); g.connect(xmasBus); o.start(t); o.stop(t + dur + 0.05);
+          o.detune.value = (j-1)*3;
+          g.gain.setValueAtTime(0,t);
+          g.gain.linearRampToValueAtTime(.014,t+.29+j*.06);
+          g.gain.linearRampToValueAtTime(.011,t+dur-.19);
+          g.gain.linearRampToValueAtTime(0,t+dur+.35);
+          o.connect(g); g.connect(bus); o.start(t); o.stop(t+dur+.36);
         });
       };
       // Jingle Bells in C major, exactly as written: E E E / E E E / E G C D / E,
@@ -320,36 +330,52 @@
       const P4 = [77,0,77,0,77,0,77,0, 77,0,76,0,76,0,76,0,
                   79,0,79,0,77,0,74,0, 72,0,0,0,0,0,0,0];
       const mel = [...P1, ...P2, ...P1, ...P4];
-      // A quiet third below the held notes; C under E, D under F, E under G.
-      const harm = mel.map((n, i) => (n === 76 || n === 79) && i % 4 === 0 ? 72 :
-                                    (n === 77 && i % 4 === 0) ? 74 : 0);
-      // One root per bar: C C F C, repeated; the last line uses G before returning to C.
-      const bass = [], chords = [];
-      for (let bar = 0; bar < 16; bar++) {
-        const root = bar === 14 ? 43 : (bar % 4 === 2 ? 53 : 48);
-        bass.push(root); for (let k = 1; k < 8; k++) bass.push(0);
-        chords.push(root === 53 ? [53,57,60] : root === 43 ? [43,47,50] : [48,52,55]);
-      }
+      // Bass and close-voiced strings. The second phrase opens up, then
+      // resolves back to the same C major chord that begins the loop.
+      const C = [36,52,55,60], F = [41,53,57,60], G = [43,50,55,59];
+      const Am = [45,52,57,60], Dm = [38,53,57,62], Em = [40,52,55,59];
+      const score = [C,C,C,Am, F,C,Dm,G, C,Am,C,Em, F,C,G,C];
       const STEP = 0.27;
       const tick = () => {
-        if (!ac) return;
+        if (!ac || bus !== xmasBus) return;
         const now = ac.currentTime;
-        while (xmasNext < now + 0.5) {
-          const t = xmasNext, i = xmasStep % mel.length;
-          if (mel[i]) bell(t, midi(mel[i]), 0.085);
-          if (harm[i]) bell(t + 0.015, midi(harm[i]), 0.035);
-          if (bass[i]) tone(xmasBus, t, 1.1, midi(bass[i]), midi(bass[i]), 'sine', 0.075, 0.12);
-          if (i % 8 === 0) pad(t, chords[(i / 8) | 0], STEP * 8);
-          // brushed sleigh bells on off-beats, very quiet
-          if (i % 4 === 2) noise(xmasBus, t, 0.08, 5600, 7200, 1.8, 'bandpass', 0.022, 0.003);
-          xmasNext += STEP; xmasStep++;
+        // A throttled background tab must not play all the missed beats at once.
+        if (next < now) {
+          const missed = Math.ceil((now-next)/STEP);
+          step += missed; next += missed*STEP;
+        }
+        while (next < now + .5) {
+          const t = next, i = step % mel.length, beat = i % 8;
+          const bar = i >> 3, chord = score[bar], closing = bar === 15;
+          if (mel[i]) bell(t,mel[i],beat === 0 ? .084 : beat === 4 ? .078 : .067,!mel[i+2]);
+          if (!beat) {
+            pad(t,chord.slice(1),STEP*8);
+            const bass = midi(chord[0]);
+            tone(bus,t,1.9,bass,bass,'sine',.065,.047);
+            tone(bus,t,1.12,bass*2,bass*2,'triangle',.023,.025);
+          }
+          if (!closing && (beat === 2 || beat === 6)) {
+            const f = midi(chord[beat === 2 ? 2 : 3]);
+            tone(bus,t+.014,.72,f,f,'triangle',.031,.012);
+            noise(bells,t,.145,6400,4400,1.5,'bandpass',.017,.008);
+            noise(bells,t+.043,.105,8300,6100,2,'bandpass',.011,.005);
+          }
+          if ((bar >= 8 || bar === 3 || bar === 7) && beat%2 && (!closing || beat<6)) {
+            const n = chord[[1,2,3,2][beat>>1]]+12;
+            tone(bells,t+.012,.94,midi(n),midi(n),'sine',.019,.018);
+          }
+          next += STEP; step++;
         }
       };
       tick(); xmasTimer = setInterval(tick, 120);
     },
     stopTitleMusic() {
-      if (xmasTimer) { clearInterval(xmasTimer); xmasTimer = null; }
-      if (xmasBus && ac) xmasBus.gain.setTargetAtTime(0, ac.currentTime, 0.15);
+      if (xmasTimer !== null) { clearInterval(xmasTimer); xmasTimer = null; }
+      if (xmasBus && ac) {
+        const old = xmasBus; xmasBus = null;
+        old.gain.setTargetAtTime(0,ac.currentTime,.11);
+        setTimeout(() => old.disconnect(),900);
+      }
     },
     setAmbient(night, rain, snow) {
       if (!ac || !wind) return;

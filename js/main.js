@@ -135,9 +135,8 @@
   function titleAudioUnlock() {
     if (!UI.open.title) return;
     A.init(); A.setVolume();
-    // The context was suspended at boot, so the first schedule was lost. Rebuild the
-    // carol from the live clock now that the browser allows audio to play.
-    A.stopTitleMusic(); A.startTitleMusic();
+    // AudioContext time pauses while suspended. Resume the existing phrase.
+    A.startTitleMusic();
   }
   window.addEventListener('pointerdown', titleAudioUnlock);
   window.addEventListener('keydown', titleAudioUnlock);
