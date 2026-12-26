@@ -13,6 +13,7 @@
   let displayGain = -1;
   const chunks = new Map();
   let roofStrips = new WeakMap(), roofFrame = 0, roofBakeBudget = 0;
+  const houseRoofs = [];
   let bakeBudget = 3;
   const order = [], pool = [];
   const visibleZombies = [];
@@ -85,11 +86,12 @@
     const [c, x] = U.canvas2d(spr.c.width, spr.c.height); x.drawImage(spr.c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height);
     silCache.set(spr.c, c); return c;
   }
-  const whiteCache = new WeakMap();
-  function whiteSil(spr) {
-    let s = whiteCache.get(spr.c); if (s) return s;
-    const [c, x] = U.canvas2d(spr.c.width, spr.c.height); x.drawImage(spr.c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-    whiteCache.set(spr.c, c); return c;
+  const whiteCache = new WeakMap(), zombieSilCache = new WeakMap();
+  function whiteSil(spr) { return tintedSil(spr,whiteCache,'#fff'); }
+  function tintedSil(spr,cache,color) {
+    let s = cache.get(spr.c); if (s) return s;
+    const [c, x] = U.canvas2d(spr.c.width, spr.c.height); x.drawImage(spr.c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+    cache.set(spr.c, c); return c;
   }
 
   // ---------------------------------------------------------------- time of day
@@ -405,7 +407,7 @@
   R.dirtyAt = function (tx, ty) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) chunks.delete(chunkKey(Math.floor((tx + dx) / CH), Math.floor((ty + dy) / CH)));
   };
-  R.dirtyAll = function () { chunks.clear(); roofStrips = new WeakMap(); snowPatch = null; };
+  R.dirtyAll = function () { chunks.clear(); roofStrips = new WeakMap(); DSZ.HouseRoofs?.clear(); snowPatch = null; };
 
   // ---------------------------------------------------------------- helpers
   const iso = (wx, wy) => [(wx - wy) * 32, (wx + wy) * 16];
@@ -525,12 +527,14 @@
     const px = p.x, py = p.y, pkey = px + py;
     // roof / wall fade targets
     const insideB = pb;
-    // A roof hides whatever stands behind it, which used to make the player and zombies vanish
-    // completely. Roofs already fade out when you walk inside, so the same fade is reused here:
-    // any roof covering the player (or a nearby outdoor zombie) turns partly transparent until
-    // they are readable again, then fades back. A building entirely behind a character is drawn
-    // before it and therefore never hides it. Characters inside a building are handled as before,
-    // so roaming indoors still reveals the interior exactly like it always did.
+    houseRoofs.length=0;
+    for (const b of W.blds) {
+      if (!b || !DSZ.HouseRoofs.active(b)) continue;
+      const x=(b.x-b.y)*32, y=(b.x+b.y)*16-C.WH;
+      if (x+b.w*32+12<svx0 || x-b.h*32-12>svx1 || y-64>svy1 || y+(b.w+b.h)*16+12<svy0) continue;
+      houseRoofs.push(DSZ.HouseRoofs.get(b,drawFixture,S.snowCover));
+    }
+    // Flat roofs retain their outdoor cutaway. Houses use outdoor silhouettes instead.
     // Collected once per frame and flagged on the buildings, so the cost is a few tile lookups
     // per character rather than a scan of every building against every zombie.
     const playerOccl = roofOccluder(px, py, []);
@@ -550,9 +554,14 @@
     for (const b of W.blds) {
       if (!b) continue;
       const tgt = insideB === b ? 0 : (b._hide === undefined ? 1 : b._hide);
-      b.roofA = b.roofA === undefined ? 1 : b.roofA + (tgt - b.roofA) * Math.min(1, dt * 7);
+      if (insideB!==b && DSZ.HouseRoofs.active(b)) b.roofA=1;
+      else b.roofA = b.roofA === undefined ? 1 : b.roofA + (tgt - b.roofA) * Math.min(1, dt * 7);
       b._hideW = b._hide !== undefined;   // kept for the wall cutaway below
       b._hide = undefined;
+    }
+    for (const roof of houseRoofs) {
+      const b=roof.b;
+      if (b.roofA>.02) pushItem(roof.depth,7,roof,null,b);
     }
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const i = ty * C.W + tx, o = W.obj[i];
@@ -578,11 +587,11 @@
         o.fa = o.fa === undefined ? o.ft : o.fa + (o.ft - o.fa) * Math.min(1, dt * 9);
         // Walls have fixed bounds; keep the larger margins for trees and tall props.
         if (!d.wall || o.hit > 0 || (sx + 33 > svx0 && sx - 33 < svx1 && sy + 33 > svy0 && sy - C.WH - 1 < svy1))
-          pushItem(tx + ty + 1, 0, o, tx, ty);
+          pushItem(d.tree ? treeDepth(tx,ty,sx,sy) : tx+ty+1, 0, o, tx, ty);
       }
       if (onScreen && sx + 33 > svx0 && sx - 33 < svx1 && sy - C.WH + 33 > svy0 && sy - C.WH - 1 < svy1) {
         const rb = W.room[i];
-        if (rb && W.blds[rb].roofA > 0.02) {
+        if (rb && W.blds[rb].roofA > 0.02 && !DSZ.HouseRoofs.active(W.blds[rb])) {
           const b = W.blds[rb], depth = tx + ty;
           R.stats.roofTiles++;
           // Batched strips work for faded roofs too - fading was forcing one drawImage per tile.
@@ -628,7 +637,15 @@
         case 4: drawDrop(it.a, S); break;
         case 5: drawPlayer(S); break;
         case 6: drawParticle(it.a, S); break;
-        case 7: ctx.globalAlpha = it.c.roofA; ctx.drawImage(it.a.c, it.a.x, it.a.y); ctx.globalAlpha = 1; R.stats.roofDraws++; break;
+        case 7:
+          ctx.globalAlpha = it.c.roofA; ctx.drawImage(it.a.c, it.a.x, it.a.y);
+          if (it.a.top && it.c!==insideB) {
+            for (const z of visibleZombies) {
+              if (z.x+z.y<it.a.depth) drawRoofSilhouette(it.a,z,true);
+            }
+            if (!insideB && !p.driving) drawRoofSilhouette(it.a,p,false);
+          }
+          ctx.globalAlpha = 1; R.stats.roofDraws++; break;
         case 8: DSZ.Dog.setContext(ctx); DSZ.Dog.draw(S); break;
         case 9: {
           const x=it.b+.5,y=it.c+.5;
@@ -804,6 +821,45 @@
     const u = sx / 32, v = (sy + 76) / 16;
     return [Math.round((u + v) / 2), Math.round((v - u) / 2)];
   }
+  // A full roof sorts at its nearest corner. Keep foreground foliage on the
+  // street side of it even when the trunk is farther back than that corner.
+  function treeDepth(tx,ty,sx,sy) {
+    let depth=tx+ty+1;
+    for (const roof of houseRoofs) {
+      const b=roof.b;
+      if (depth>=roof.depth || b.roofA<=.02 || (tx<b.x+b.w && ty<b.y+b.h)) continue;
+      if (sx<roof.x-80 || sx>roof.x+roof.c.width+80 || sy<roof.y || sy>roof.y+roof.c.height+250) continue;
+      depth=roof.depth+.001*(tx+ty+1);
+    }
+    return depth;
+  }
+  function drawRoofSilhouette(roof,p,zombie) {
+    const sx=(p.x-p.y)*32, sy=(p.x+p.y)*16;
+    const u=Math.round(sx-roof.x), v=sy-roof.y;
+    const sc=CH_SCALE*(zombie ? p.sc || 1 : 1);
+    if (u<0 || u>=roof.top.length || v<roof.top[u] || v-90*sc>roof.bottom[u]) return;
+    if (zombie && (p.alpha===0 || W.buildingAt(Math.floor(p.x),Math.floor(p.y)))) return;
+    const s=p.sprite;
+    if (!s) return;
+    if (!roof.clip) {
+      const path=roof.clip=new Path2D();
+      for (let i=0;i<roof.top.length;i++) if (roof.bottom[i]>=0) path.lineTo(roof.x+i,roof.y+roof.top[i]);
+      for (let i=roof.bottom.length-1;i>=0;i--) if (roof.bottom[i]>=0) path.lineTo(roof.x+i,roof.y+roof.bottom[i]);
+      path.closePath();
+    }
+    ctx.save(); ctx.clip(roof.clip);
+    ctx.globalAlpha=zombie ? .72*(p.alpha ?? 1) : .48;
+    const mask=zombie ? tintedSil(s,zombieSilCache,'#ff6155') : whiteSil(s);
+    ctx.drawImage(mask,sx-s.ox*sc,sy-s.oy*sc,s.c.width*sc,s.c.height*sc);
+    ctx.restore();
+  }
+  function pitchedCover(sx,sy) {
+    for (const roof of houseRoofs) {
+      const col=Math.round(sx-roof.x), y=sy-roof.y;
+      if (roof.b.roofA>.5 && y>=roof.top[col] && y<=roof.bottom[col]) return true;
+    }
+    return false;
+  }
   // Which roofs, if any, cover a character standing at (x,y)? Four points up the sprite column
   // are sampled (feet to head), so a half-covered character still counts. A roof is only drawn
   // after characters at a smaller depth, so tiles at or behind the character cannot hide it.
@@ -816,7 +872,7 @@
       if (tx + ty <= x + y) continue;                 // drawn before the character
       if (!W.inb(tx, ty)) continue;
       const b = W.blds[W.room[ty * C.W + tx]];
-      if (b) out.push(b);
+      if (b && !DSZ.HouseRoofs.active(b)) out.push(b);
     }
     return out;
   }
@@ -2286,7 +2342,9 @@
       for (let i = 0; i < n; i++) {
         const px = ((i * 97.13 + T * 400) % (VW + 100)) - 20, py = ((i * 53.7 + T * 1200 + (i % 7) * 31) % (VH + 60)) - 20;
         // roofTileAt works in world iso pixels; streaks here are raw canvas pixels.
-        const rt = roofTileAt((px - VW / 2) * izx + camIx, (py - VH / 2) * izy + camIy);
+        const rx=(px-VW/2)*izx+camIx, ry=(py-VH/2)*izy+camIy;
+        if (pitchedCover(rx,ry)) continue;
+        const rt = roofTileAt(rx,ry);
         const b = W.inb(rt[0], rt[1]) && W.blds[W.room[rt[1] * C.W + rt[0]]];
         if (b && b.roofA > 0.5) continue; // covered by a visible roof
         ctx.moveTo(px, py); ctx.lineTo(px + 5, py + 14);
@@ -2303,7 +2361,9 @@
       for (let i = 0; i < n; i++) {
         const px = ((i * 83.31 + T * (20 + (i % 5) * 7) + Math.sin(T * 0.6 + i) * 14) % (VW + 100)) - 20;
         const py = ((i * 61.73 + T * (70 + (i % 7) * 16)) % (VH + 80)) - 20;
-        const rt = roofTileAt((px - VW / 2) * izx + camIx, (py - VH / 2) * izy + camIy);
+        const rx=(px-VW/2)*izx+camIx, ry=(py-VH/2)*izy+camIy;
+        if (pitchedCover(rx,ry)) continue;
+        const rt = roofTileAt(rx,ry);
         const b = W.inb(rt[0], rt[1]) && W.blds[W.room[rt[1] * C.W + rt[0]]];
         if (b && b.roofA > 0.5) continue;
         const sz = 1.1 + (i % 4) * 0.55;
