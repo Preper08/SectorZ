@@ -470,7 +470,7 @@
     }
     const tx = Math.floor(p.x), ty = Math.floor(p.y);
     for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) {
-      const o = W.getObj(x, y); if (!o) continue; const d = D[o.t], cx = x + 0.5, cy = y + 0.5;
+      const o = W.getObj(x, y); if (!o) continue; const d = D[o.t], cx = x + 0.5 + (o.fit?.dx||0), cy = y + 0.5 + (o.fit?.dy||0);
       if (d.door) { const lab = o.open ? 'E  Close door' : (o.locked ? 'E  Locked' + (Inv.has(p.inv, 'crowbar') || Inv.has(p.inv, 'axe') ? ' (hold to pry)' : '') : 'E  Open door'); if (o.t === O.BGATE) consider('door', o, cx, cy, o.open ? 'E  Close gate' : 'E  Open gate', 1.9); else consider('door', o, cx, cy, lab, 1.9, 0.2); }
       // A bed is a place to sleep first. World beds also hide loot underneath (they carry a
       // cont), which stays reachable through the same secondary 'T' key vehicles use, so the

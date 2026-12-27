@@ -393,6 +393,42 @@
     if (!id) { id = ++faceId; faceIds.set(face, id); }
     return id;
   }
+  // A 60% core with short arms to adjoining tiles. Anchor perimeter walls
+  // under the eaves; centre partitions on the original collision grid.
+  Walls.slim = function (left,right,color,mask,ax,ay,wallS,wallE) {
+    const key=['slim',idFor(left),idFor(right),color,mask,ax,ay,+!!wallS,+!!wallE].join(',');
+    if (joined.has(key)) return joined.get(key);
+    const [c,x]=U.canvas2d(64,WH+32);
+    const l=ax*.2, r=l+.6, t=ay*.2, b=t+.6;
+    const west=mask&1, east=mask&2, north=mask&4, south=mask&8;
+    const x0=west?0:l, x1=east?1:r, y0=north?0:t, y1=south?1:b;
+    // Crop along the sheared face rather than squeezing doors and windows.
+    function face(img,from,to,offset,flip) {
+      if (!img || to<=from) return;
+      const start=flip?1-to:from, width=(to-from)*32;
+      const dx=32+(flip?offset-to:from-offset)*32;
+      x.drawImage(img,start*32,0,width,WH+16,dx,offset*16,width,WH+16);
+    }
+    if (!south) face(left,x0,x1,b,false);
+    else {
+      face(left,x0,l,b,false); face(left,r,x1,b,false);
+      if (!wallS) face(left,l,r,1,false);
+    }
+    if (!east) face(right,y0,y1,r,true);
+    else {
+      face(right,y0,t,r,true); face(right,b,y1,r,true);
+      if (!wallE) face(right,t,b,1,true);
+    }
+    if (color) {
+      x.beginPath();
+      for (const [u,v] of [[l,y0],[r,y0],[r,t],[x1,t],[x1,b],[r,b],
+        [r,y1],[l,y1],[l,b],[x0,b],[x0,t],[l,t]]) x.lineTo(32+(u-v)*32,(u+v)*16);
+      x.closePath(); x.fillStyle=color; x.fill();
+      x.lineWidth=1; x.strokeStyle='#ffffff1a'; x.stroke();
+    }
+    joined.set(key,c);
+    return c;
+  };
   Walls.join = function (left, right, top) {
     if (!left && !right && !top) return null;
     const key = idFor(left) + ',' + idFor(right) + ',' + idFor(top);

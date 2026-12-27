@@ -413,6 +413,42 @@
     for (let i = 0; i < 26; i++) { const c = U.pick(rng, cs), t = ya + rng() * (yb - ya); if (rng() < 0.5) addZ(c + (rng() - 0.5) * 5, t); else addZ(t, c + (rng() - 0.5) * 5); }
   }
 
+  // Half-depth of each model behind its centre, in tiles. Keep the grid
+  // anchor for saves and pathfinding; fit the back against the thinner wall.
+  const backDepth = new Map([
+    [O.FRIDGE,.3],[O.KCAB,.3],[O.COUNTER,.32],[O.SINK,.3],[O.BED,.52],
+    [O.COUCH,.4],[O.WARDROBE,.25],[O.BOOKSHELF,.18],[O.TV,.2],
+    [O.TOILET,.3],[O.SHOWER,.45]
+  ]);
+  function fitFurniture(b) {
+    for (const o of b.props) {
+      if (!backDepth.has(o.t) || W.getObj(o.x,o.y)!==o) continue;
+      const {x,y}=o, f=o.f&3;
+      const fit={x:0,y:0,dx:0,dy:0};
+      function align(dx,dy,depth) {
+        const wx=x+dx, wy=y+dy, wall=W.getObj(wx,wy);
+        if (!wall || wall.t!==O.WALL || wall.b!==b.id) return;
+        const outer=dx ? wx===b.x || wx===b.x+b.w-1 : wy===b.y || wy===b.y+b.h-1;
+        const inset=outer ? .4 : .2;
+        const shift=inset+.5-depth;
+        // Keep the tile centre blocked for coarse navigation.
+        fit.x+=dx*shift; fit.y+=dy*shift;
+        fit.dx+=dx*inset; fit.dy+=dy*inset;
+      }
+      if (o.t===O.SHOWER) {
+        // The cabin has no fixed back. Fit both sides into its bathroom corner.
+        align(x===b.x+1?-1:1,0,.45);
+        align(0,y===b.y+1?-1:1,.45);
+      } else {
+        align([-1,0,1,0][f],[0,-1,0,1][f],backDepth.get(o.t));
+        if (o.t===O.WARDROBE) {
+          if (f&1) align(x===b.x+1?-1:1,0,.46);
+          else align(0,y===b.y+1?-1:1,.46);
+        }
+      }
+      if (fit.x || fit.y) o.fit=fit;
+    }
+  }
   Gen.generate = function (seed) {
     rng = U.mulberry32(seed);
     Gen.carSpecs = []; Gen.zombieSpawns = []; Gen.marks = new Map(); Gen.poi = []; Gen.decals = [];
@@ -546,6 +582,7 @@
     // bathroom pass can relocate a couch/TV or add a screen in front of a set, so this has to
     // run after it; it only rewrites positions/facings, never touches the RNG.
     Bld.arrangeTvRooms(Gen.playerSpawn);
+    for (const b of W.blds) if (b?.kind==='house') fitFurniture(b);
     return Gen;
   };
 

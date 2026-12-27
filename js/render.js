@@ -587,7 +587,7 @@
         o.fa = o.fa === undefined ? o.ft : o.fa + (o.ft - o.fa) * Math.min(1, dt * 9);
         // Walls have fixed bounds; keep the larger margins for trees and tall props.
         if (!d.wall || o.hit > 0 || (sx + 33 > svx0 && sx - 33 < svx1 && sy + 33 > svy0 && sy - C.WH - 1 < svy1))
-          pushItem(d.tree ? treeDepth(tx,ty,sx,sy) : tx+ty+1, 0, o, tx, ty);
+          pushItem(d.tree ? treeDepth(tx,ty,sx,sy) : tx+ty+1+(o.fit ? U.clamp(o.fit.x+o.fit.y,-.95,.95) : 0), 0, o, tx, ty);
       }
       if (onScreen && sx + 33 > svx0 && sx - 33 < svx1 && sy - C.WH + 33 > svy0 && sy - C.WH - 1 < svy1) {
         const rb = W.room[i];
@@ -756,7 +756,7 @@
         if (Math.abs(it.b - plx) + Math.abs(it.c - ply) > lodFar) continue;
         // props hidden under an opaque roof are not visible, so their shadow is not either
         if (o.b) { const b = W.blds[o.b]; if (b && b.roofA > 0.98 && (d.h || 30) < C.WH) continue; }
-        const s = DSZ.Props.get(o), tx = it.b, ty = it.c;
+        const s = DSZ.Props.get(o), tx = it.b+(o.fit?.x||0), ty = it.c+(o.fit?.y||0);
         shadowSprite(s, (tx - ty) * 32, (tx + ty + 1) * 16, sun, str * 0.9, d.tree ? 0.9 : 0.75);
       } else if (it.t === 2) {
         if (crowd && it.a.simpleShadow && !it.a.dead) continue;
@@ -897,7 +897,8 @@
     if (lodFar < Infinity && (o.t === O.BUSH || o.t === O.ROCK || (!d.solid && !d.cont && !d.wall && (d.h || 0) < 30))
         && Math.abs(tx - S.player.x) + Math.abs(ty - S.player.y) > lodFar) return;
     if (d.wall) { drawWall(o, d, tx, ty, a); return; }
-    const s = DSZ.Props.get(o), cx = (tx - ty) * 32, cy = (tx + ty + 1) * 16;
+    const x=tx+(o.fit?.x||0), y=ty+(o.fit?.y||0);
+    const s = DSZ.Props.get(o), cx = (x - y) * 32, cy = (x + y + 1) * 16;
     if (a < 0.99) ctx.globalAlpha = a;
     if (d.tree) { const sc = o.s || 1; if (sc !== 1) { ctx.drawImage(s.c, cx - s.ox * sc, cy - s.oy * sc + 8, s.c.width * sc, s.c.height * sc); } else ctx.drawImage(s.c, cx - s.ox, cy - s.oy + 8); }
     else if (o.t === O.BUSH || o.t === O.ROCK) ctx.drawImage(s.c, cx - s.ox, cy - s.oy + 8);
@@ -943,7 +944,8 @@
       const it = tvGlowQueue[i];
       // each CRT knows where its own glass is; the TV and the office monitor sit at different
       // heights and face distances, so the quad comes from the prop module rather than a constant
-      const q = it.o.t === O.COMPUTERDESK ? DSZ.Props.pcScreenQuad(it.o, it.tx, it.ty) : DSZ.Props.tvScreenQuad(it.o, it.tx, it.ty);
+      const x=it.tx+(it.o.fit?.x||0), y=it.ty+(it.o.fit?.y||0);
+      const q = it.o.t === O.COMPUTERDESK ? DSZ.Props.pcScreenQuad(it.o, x, y) : DSZ.Props.tvScreenQuad(it.o, x, y);
       if (!q) continue;                                   // screen turned away from the camera
       // Walls in front of the set must hide its light, exactly as they hide the set itself. Walls
       // are drawn in depth order, so any wall on a tile deeper than the TV (tx+ty larger) and
@@ -952,7 +954,7 @@
       //
       // This check is only a handful of tile lookups on a 7x7 neighbourhood, so it stays far
       // cheaper than clipping the glow with a canvas path, and it needs no offscreen buffer.
-      const key = it.tx + it.ty + 1;
+      const key = x + y + 1;
       let hiddenBy = 0;
       {
         let qx0 = q[0][0], qx1 = q[0][0], qy0 = q[0][1], qy1 = q[0][1];
@@ -1072,7 +1074,16 @@
     const natural = o.b && o.t < O.BWALL_W;
     const sInner = natural && W.inb(tx, ty + 1) && W.room[(ty + 1) * C.W + tx] === o.b;
     const eInner = natural && W.inb(tx + 1, ty) && W.room[ty * C.W + tx + 1] === o.b;
-    const drawS = !wallS, drawE = !wallE;
+    const b = natural ? W.blds[o.b] : null;
+    let mask=0;
+    if (b) {
+      const west=W.getObj(tx-1,ty), north=W.getObj(tx,ty-1);
+      if (west && D[west.t].wall) mask|=1;
+      if (nE && D[nE.t].wall) mask|=2;
+      if (north && D[north.t].wall) mask|=4;
+      if (nS && D[nS.t].wall) mask|=8;
+    }
+    const drawS = !wallS || !!(mask&3), drawE = !wallE || !!(mask&12);
     // Doors, windows, shop fronts and garages are an opening in a wall: the art belongs on a
     // single face. When a tile shows two faces (a freestanding block, or both neighbours open)
     // we keep the special art on the outward face and draw a plain wall on the other, so a door
@@ -1084,19 +1095,27 @@
       else useS = (o.f & 1) ? false : true; // base blocks: rotation picks the visible face
       sKind = useS ? kind : 'plain'; eKind = useS ? 'plain' : kind;
     }
-    const b = o.b && o.t < O.BWALL_W ? W.blds[o.b] : null;
+    if (b && kind!=='plain') {
+      if ((mask&3)===3 && (mask&12)!==12) { sKind=kind; eKind='plain'; }
+      if ((mask&12)===12 && (mask&3)!==3) { eKind=kind; sKind='plain'; }
+    }
     const smat = (sInner || o.inner) ? (o.imat || mat0) : mat0, emat = (eInner || o.inner) ? (o.imat || mat0) : mat0;
     const topColor = !b || b.roofA < 0.98 || o.fa < 0.9 ? (o.t >= O.BWALL_W ? (o.t === O.BWALL_M ? '#7a8088' : '#8a6a44') : '#5a5650') : null;
     const damage = D[o.t].base ? Wl.damage(o) : 0;
     let parts = wallParts.get(o);
-    if (!parts || parts.damage !== damage || parts.drawS !== drawS || parts.drawE !== drawE || parts.smat !== smat || parts.emat !== emat || parts.sKind !== sKind || parts.eKind !== eKind || parts.v !== v || parts.topColor !== topColor) {
-      parts = { drawS, drawE, smat, emat, sKind, eKind, v, topColor, damage,
+    const layout=mask+(wallS?16:0)+(wallE?32:0);
+    if (!parts || parts.layout!==layout || parts.damage !== damage || parts.drawS !== drawS || parts.drawE !== drawE || parts.smat !== smat || parts.emat !== emat || parts.sKind !== sKind || parts.eKind !== eKind || parts.v !== v || parts.topColor !== topColor) {
+      parts = { layout, drawS, drawE, smat, emat, sKind, eKind, v, topColor, damage,
         left: drawS ? Wl.get(facadeMat(b,smat), sKind, 'L', v, damage || wallDetail(b,tx,ty,sKind,'L')) : null,
         right: drawE ? Wl.get(facadeMat(b,emat), eKind, 'R', v, damage || wallDetail(b,tx,ty,eKind,'R')) : null,
-        top: topColor ? Wl.top(topColor) : null };
+        top: !b && topColor ? Wl.top(topColor) : null };
+      if (b) {
+        const ax=tx===b.x?0:tx===b.x+b.w-1?2:1, ay=ty===b.y?0:ty===b.y+b.h-1?2:1;
+        parts.block=Wl.slim(parts.left,parts.right,topColor,mask,ax,ay,wallS,wallE);
+      }
       wallParts.set(o, parts);
     }
-    if (a >= 0.99 && (parts.left && parts.right || parts.top && (parts.left || parts.right))) {
+    if (b || a >= 0.99 && (parts.left && parts.right || parts.top && (parts.left || parts.right))) {
       if (parts.block === undefined) parts.block = Wl.join(parts.left, parts.right, parts.top);
       if (parts.block) { ctx.drawImage(parts.block, ex - 32, ey - wh); R.stats.wallDraws++; }
     } else {

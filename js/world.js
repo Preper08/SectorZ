@@ -154,6 +154,13 @@
         const row = ty * w, outsideY = ty < 0 || ty >= h, cy = U.clamp(py, ty, ty + 1), dy = py - cy;
         for (let tx = x0; tx <= x1; tx++) {
           if (!outsideY && tx >= 0 && tx < w && (solid[row + tx] !== 1 || (ignoreVault && vault[row + tx] === 1))) continue;
+          const fit = !outsideY && tx>=0 && tx<w && this.obj[row+tx]?.fit;
+          if (fit) {
+            const fx=px-U.clamp(px,tx+Math.max(0,fit.dx),tx+1+Math.min(0,fit.dx));
+            const fy=py-U.clamp(py,ty+Math.max(0,fit.dy),ty+1+Math.min(0,fit.dy));
+            if (fx*fx+fy*fy<rr) return true;
+            continue;
+          }
           const cx = U.clamp(px, tx, tx + 1), dx = px - cx;
           if (dx * dx + dy * dy < rr) return true;
         }
