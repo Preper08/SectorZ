@@ -1286,8 +1286,10 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
 
     // jeans: denim blue, baggy thick legs to the ankle with a rolled cuff
     jeans: (J, cap, pr, skin, col, legR) => {
-      cap(J.hipL, J.kneeL, legR * 1.12, col); cap(J.kneeL, J.footL, 0.078, col);
-      cap(J.hipR, J.kneeR, legR * 1.12, col); cap(J.kneeR, J.footR, 0.078, col);
+      cap(J.hipL, J.kneeL, legR * 1.12, col, { denim:pr([0,-1,0]) });
+      cap(J.hipR, J.kneeR, legR * 1.12, col, { denim:pr([0,1,0]) });
+      cap(J.kneeL, J.footL, 0.078, col);
+      cap(J.kneeR, J.footR, 0.078, col);
       // Cuff: a darker rolled band that stops short of the ankle. A wide band ending at the ankle
       // used to hang below low shoes (casual shoes / sneakers) and show through them at headings
       // where the leg points away from the camera: the denim read as drawn under the footwear.
@@ -1295,14 +1297,6 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       const cuff = [col[0] * 0.82, col[1] * 0.82, col[2] * 0.82];
       cap(lerp3(J.kneeL, J.footL, 0.7), lerp3(J.kneeL, J.footL, 0.9), 0.086, cuff);
       cap(lerp3(J.kneeR, J.footR, 0.7), lerp3(J.kneeR, J.footR, 0.9), 0.086, cuff);
-      // Worn denim along the thigh, with a warm double-stitched outer seam.
-      for (const [hip, knee, side] of [[J.hipL, J.kneeL, -1], [J.hipR, J.kneeR, 1]]) {
-        const at = (t, x, y) => add(lerp3(hip, knee, t), [x, side * y, 0]);
-        cap(at(.33, .085, 0), at(.77, .085, 0), .042, col.map(v => v * 1.12 + 14));
-        cap(at(.16, 0, .1), at(.92, 0, .1), .009, [157, 125, 81]);
-      }
-      // front fly seam
-      cap(J.hipL, lerp3(J.hipL, J.kneeL, 0.3), 0.012, [col[0] * 1.35 + 25, col[1] * 1.35 + 25, col[2] * 1.35 + 25], { d: pr(J.hipL).d + 0.04 });
     },
     // tracksuit pants: full-length, slimmer with a light side stripe that follows each leg bone
     tracksuit: (J, cap, pr, skin, col, legR) => {
@@ -1541,6 +1535,18 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     g.addColorStop(.6, rgb(p.col, .97)); g.addColorStop(1, rgb(p.col, .56));
     x.lineWidth = 1.45; x.strokeStyle = 'rgba(12,9,10,.64)'; x.stroke();
     x.fillStyle = g; x.fill();
+    // Stitch directly on the visible outer face. The tapered leg owns the
+    // seam's depth and outline, even when the thighs cross in a stride.
+    const side=p.denim;
+    if (side && side.d>0 && length>8) {
+      const offset=(side.x*nx+side.y*ny)*.72/SC;
+      x.save(); x.clip();
+      x.beginPath();
+      x.moveTo(a.x+dx*.17+nx*offset*ra,a.y+dy*.17+ny*offset*ra);
+      x.lineTo(a.x+dx*.88+nx*offset*rb,a.y+dy*.88+ny*offset*rb);
+      x.strokeStyle=rgb(p.col,.55); x.globalAlpha=.48;
+      x.lineWidth=.65; x.stroke(); x.restore();
+    }
   }
 
   function survivorHead(x, spec, hp, r, rgb, facing, side) {
