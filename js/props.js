@@ -833,8 +833,17 @@
     };
     return f;
   };
+  const sinkTop=.9, tapHeight=1.17, tapEnd=.02;
+  Props.sinkDrip = o => {
+    const angle=(o.f&3)*Math.PI/2;
+    return {
+      x:o.x+.5+(o.fit?.x||0)+tapEnd*Math.cos(angle),
+      y:o.y+.5+(o.fit?.y||0)+tapEnd*Math.sin(angle),
+      z:tapHeight*PROP_Z, basin:sinkTop*PROP_Z
+    };
+  };
   B3[O.SINK] = () => {
-    const f = B(-.3,-.45,0,.3,.45,.9,[152,161,160],{top:[200,204,206]});
+    const f = B(-.3,-.45,0,.3,.45,sinkTop,[152,161,160],{top:[200,204,206]});
     for (const s of f) {
       if (s.role === 'px') s.d = doors2;
       if (s.role === 'top') s.d = (x,w,h) => {
@@ -844,7 +853,7 @@
       };
     }
     const chrome=[178,194,201];
-    f.push(...B(-.25,-.03,.9,-.19,.03,1.18,chrome),...B(-.25,-.03,1.17,.02,.03,1.22,chrome));
+    f.push(...B(-.25,-.03,sinkTop,-.19,.03,1.18,chrome),...B(-.25,-.03,tapHeight,tapEnd,.03,1.22,chrome));
     return f;
   };
   // A one-tile glass shower cabin: shallow tray, four see-through panels with a slim metal frame,

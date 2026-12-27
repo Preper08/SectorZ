@@ -60,6 +60,10 @@
       const p = P[i]; p.life -= dt;
       if (p.life <= 0) { if (p.type === 'blood' && p.decal && Math.random() < 0.5) E.decal(S, { type: 'blood', x: p.x, y: p.y, r: 0.07 + Math.random() * 0.08, a: 0.6 }); continue; }
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (p.type==='drip' && !p.landed && p.z<=p.basin) {
+        p.z=p.basin; p.vz=p.grav=0; p.landed=true; p.life=p.max=.24;
+        A.play('drip',p.x,p.y,.8);
+      }
       if (p.grav) p.vz -= p.grav * dt;
       if (p.drag) { const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; }
       if (p.z < 0 && p.grav) { p.z = 0; if (p.bounce) { p.vz = -p.vz * 0.4; p.vx *= 0.6; p.vy *= 0.6; p.bounce--; } else if (p.type === 'blood' || p.type === 'casing') { p.vx = p.vy = p.vz = 0; p.life = Math.min(p.life, p.type === 'blood' ? 0.01 : 8); } else p.life = 0; }

@@ -1448,7 +1448,7 @@
   // The sink tap drips: while the player stands at the basin the tap occasionally lets a drop
   // fall into the water. Purely cosmetic - one falling drop plus a plink - so a sink never reads
   // as a dry tub.
-  let sinkDripT = 0;
+  let sinkDripT = 0, drippingSink = null;
   function updateSinkDrip(S, dt) {
     if (S.paused || S.state !== 'play') return;
     const p = S.player; if (p.driving) return;
@@ -1456,15 +1456,13 @@
     let near = null, nd = 2.2;
     for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) {
       const o = W.getObj(x, y); if (!o || o.t !== O.SINK) continue;
-      const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y); if (d < nd) { nd = d; near = o; }
+      const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y);
+      if (d < nd && W.canUseFixture(p,o)) { nd = d; near = o; }
     }
-    if (!near) { sinkDripT = 0; return; }
+    if (near !== drippingSink) { drippingSink=near; sinkDripT=0; }
+    if (!near) return;
     sinkDripT -= dt; if (sinkDripT > 0) return; sinkDripT = 1 + Math.random() * 2;
-    if (Math.random() > 0.3) return;
-    const o = near;
-    E.particle(S, { type: 'drip', x: o.x + 0.5, y: o.y + 0.5, z: 0.8 + Math.random() * 0.8, vx: 0, vy: 0, vz: 0.5 + Math.random() * 0.8, life: 0.9, size: 1.1, grav: 9, drag: 2 });
-    A.play('drip', o.x + 0.5, o.y + 0.5, 0.8);
-    if ((o.water || 0) > 0) o.water = Math.max(0, (o.water || 0) - 0.05);
+    E.particle(S, { type:'drip', ...DSZ.Props.sinkDrip(near), vx:0, vy:0, vz:0, life:1, grav:5 });
   }
   // ---------------------------------------------------------------- main update
   // Optional three-phase arc: survive the first night, build a base, hold it through a horde.
