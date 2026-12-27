@@ -422,7 +422,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
 
   // legs: thighs + shins follow the LEGS_FIGS entry (shorts keep shins bare, trousers
   // cover them to the ankle); footwear drawn after from FOOTWEAR_FIGS
-  function drawLegs(J, spec, cap, pr, skin, pants, shoes) {
+  function drawLegs(J, spec, cap, pr, skin, pants, shoes, parts, pose) {
     // Crouch folds the legs into about half their standing height. Keeping the standing radii
     // and boot length made the shoes look like oversized blocks on the bent shins, so narrow the
     // legwear and scale the footwear around the ankle in that pose.
@@ -460,6 +460,13 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       footR: [groundJ.footR[0], groundJ.footR[1], groundJ.footR[2] - shoeDrop]
     });
     lg(legJ, lcap, pr, skin, pants, legR);
+    if (spec.id[0]==='P') {
+      for (const side of [-1,1]) {
+        const key=side<0?'L':'R';
+        parts.push(makeFoot(pr,J['foot'+key],legJ['knee'+key],legJ['foot'+key],side,id,skin,shoes,pose));
+      }
+      return;
+    }
     const fw = FOOTWEAR_FIGS[id] || FOOTWEAR_FIGS.barefoot;
     fw(shoeJ, cap, pr, skin, shoes, shinDepth(legJ, pr), J.crouch ? 0.8 : 1, rim);
   }
@@ -472,19 +479,33 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       const shoulder = lerp3(J.pel, J.neck, .77);
       const span = Math.abs(pr(J.shR).x - pr(J.shL).x);
       // Keep depth at mid-spine so a pack on the back stays behind the chest.
-      cap(J.pel, shoulder, .161, shirt, { torso: true, chestWidth: .164 * SC + span * .14, d: (pr(J.pel).d + pr(J.neck).d) / 2 });
+      const coat=spec.bodyId==='wintercoat' || spec.bodyId==='raincoat';
+      cap(J.pel, shoulder, coat ? .176 : .161, shirt, { torso:true, coat,
+        shoulders:[pr(J.shL),pr(J.shR)], tee:spec.bodyId==='tshirt' && !spec.vestId,
+        facing:pr([1,0,0]).d, side:pr([1,0,0]).x/SC,
+        chestWidth:(coat ? .174 : .152)*SC+span*.17, d:(pr(J.pel).d+pr(J.neck).d)/2 });
     } else {
       cap(J.pel, J.neck, .155, shirt, { torso: true });
       cap(J.shL, J.shR, .075, shirt);
     }
-    cap(J.pel, [J.pel[0], J.pel[1], J.pel[2] - 0.05], 0.15, pants);
+    if (spec.id[0]==='P') cap(J.hipL,J.hipR,.102,pants,{waist:true});
+    else cap(J.pel, [J.pel[0], J.pel[1], J.pel[2] - 0.05], 0.15, pants);
     const cf = CLOTHING_FIGS[spec.bodyId];
     // A fourth argument tells a garment that a vest is worn over it: front details must not be
     // painted on top of the plate, or the vest looks like it is under the shirt. The fifth passes
     // the projection helper so garments can place depth-sensitive pieces (e.g. coat tails).
     // The sixth draws flat decals (patch pockets) that would look bulky as capsules.
-    if (cf) cf(J, cap, shirt, !!spec.vestId, pr, quad);
-    if (!spec.vestId && ['tshirt', 'jacket', 'leather', 'flannel'].includes(spec.bodyId)) {
+    if (cf) {
+      // The player's fitted torso already includes the garment and coat
+      // tails. Keep the older body layers for the zombie silhouettes.
+      const garment=spec.id[0]!=='P' ? cap : (a,b,r,col,extra)=>{
+        if (extra?.hem || extra?.tail || extra?.bulk) return;
+        cap(a,b,r,col,extra);
+      };
+      cf(J, garment, shirt, !!spec.vestId, pr, quad);
+    }
+    if (!spec.vestId && ['tshirt', 'jacket', 'leather', 'flannel'].includes(spec.bodyId) &&
+        !(spec.bodyId==='tshirt' && spec.id[0]==='P')) {
       // Cloth details stay on the torso axis even when crouching or leaning.
       const front = (t, y) => add(lerp3(J.pel, J.neck, t), [.166, y, 0]);
       const shade = shirt.map(v => v * .64), light = shirt.map(v => v * 1.18 + 14);
@@ -512,7 +533,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
   }
 
   // arms: upper arm + forearm with IK elbow, sleeve or bare skin
-  function drawArms(J, spec, cap, rb, skin, shirt, pr) {
+  function drawArms(J, spec, cap, rb, skin, shirt, pr, pose) {
     const sleeve = spec.sleeve || shirt;
     if (spec.fullSleeve) {
       // Long coats reach the wrist; leave only the hand bare instead of a bare forearm.
@@ -522,10 +543,10 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       cap(l, J.handL, rb * 0.85, spec.glove || skin);
       cap(r, J.handR, rb * 0.85, spec.glove || skin);
       if (spec.bodyId !== 'santacoat' && spec.id[0] === 'P') {
-        const rib = sleeve.map(v => v * .55);
+        const rib = sleeve.map(v => v * .77);
         for (const [el, hand] of [[J.elL, J.handL], [J.elR, J.handR]]) {
           const cuff = lerp3(el, hand, .72);
-          cap(lerp3(el, hand, .63), cuff, rb + .009, rib, { d: Math.max(pr(cuff).d, pr(lerp3(el, hand, .41)).d) + .01 });
+          cap(lerp3(el, hand, .65), cuff, rb, rib, { soft:true, d: Math.max(pr(cuff).d, pr(lerp3(el, hand, .41)).d) + .01 });
         }
       }
       if (spec.bodyId === 'santacoat') {
@@ -546,10 +567,18 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       cap(J.shL, J.elL, rb + 0.008, sleeve); cap(J.elL, J.handL, rb, spec.glove || skin);
       cap(J.shR, J.elR, rb + 0.008, sleeve); cap(J.elR, J.handR, rb, spec.glove || skin);
     }
-    // Simple closed hands: a small mitten-like cap on each wrist. pa == pb makes a round dot in
-    // the existing capsule renderer, so no new asset or drawing path is needed. The tiny depth
-    // nudge keeps it in front of the forearm that ends at the same joint.
-    for (const h of [J.handL, J.handR]) cap(h, h, rb * 1.05, spec.glove || skin, { d: pr(h).d + 0.02 });
+    // Let the palm overlap the wrist along the forearm, retaining the exact
+    // hand joint as the grip location for equipment.
+    for (const [el,h] of [[J.elL,J.handL],[J.elR,J.handR]]) {
+      if (spec.id[0]==='P') {
+        const depth=pr(h).d;
+        const wrist=lerp3(el,h,.84);
+        const closed=!!pose.held && (h===J.handR || pose.heldType==='gun' || pose.grip==='two');
+        cap(wrist,h,rb*.86,spec.glove||skin,{palm:true,closed,forward:pr([1,0,0]),
+          d:Math.max(depth,pr(wrist).d,(pr(el).d+depth)/2)+.02});
+      }
+      else cap(h,h,rb*1.05,spec.glove||skin,{d:pr(h).d+.02});
+    }
   }
 
   // bag: distinct shapes per bag type. The pack sits on the back, so its pieces must sort by
@@ -754,7 +783,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         (pr(i ? J.hipR : J.hipL).d + pr(i ? J.kneeR : J.kneeL).d) / 2 + 0.06));
       for (const y of [-0.10, 0.10]) {
         const d = hipD[y < 0 ? 0 : 1];
-        cap([J.pel[0] + 0.01, y, J.pel[2] + 0.02], [J.pel[0] + 0.01, y, J.pel[2] - 0.10], 0.06, shirt, { d });
+        cap([J.pel[0] + 0.01, y, J.pel[2] + 0.02], [J.pel[0] + 0.01, y, J.pel[2] - 0.10], 0.06, shirt, { d, tail:true });
       }
     },
     // winter coat: thick padded shoulders and fur collar, quilted chest, but a fitted waist
@@ -764,8 +793,8 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       const dk = [shirt[0] * 0.5, shirt[1] * 0.5, shirt[2] * 0.5];
       const lt = shirt.map(v => Math.min(255, v * 1.25 + 18));
       cap([J.neck[0] - 0.02, -0.1, J.neck[2] - 0.02], [J.neck[0] - 0.02, 0.1, J.neck[2] - 0.02], 0.075, fur); // fur collar
-      cap([J.shL[0], J.shL[1], J.shL[2] + 0.02], [J.neck[0], J.shL[1] * 0.7, J.neck[2] - 0.02], 0.085, shirt); // padded shoulders
-      cap([J.shR[0], J.shR[1], J.shR[2] + 0.02], [J.neck[0], J.shR[1] * 0.7, J.neck[2] - 0.02], 0.085, shirt);
+      cap([J.shL[0], J.shL[1], J.shL[2] + 0.02], [J.neck[0], J.shL[1] * 0.7, J.neck[2] - 0.02], 0.085, shirt, {bulk:true});
+      cap([J.shR[0], J.shR[1], J.shR[2] + 0.02], [J.neck[0], J.shR[1] * 0.7, J.neck[2] - 0.02], 0.085, shirt, {bulk:true});
       cap([J.pel[0] + 0.02, 0, J.pel[2] + 0.06], [J.neck[0], 0, J.neck[2] - 0.06], 0.155, shirt, { hem: true }); // thick upper body
       if (!covered) {
         const xf = J.pel[0] + 0.15;
@@ -778,7 +807,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         (pr(i ? J.hipR : J.hipL).d + pr(i ? J.kneeR : J.kneeL).d) / 2 + 0.06));
       for (const y of [-0.105, 0.105]) {
         const d = hipD[y < 0 ? 0 : 1];
-        cap([J.pel[0] + 0.01, y, J.pel[2] + 0.02], [J.pel[0] + 0.01, y, J.pel[2] - 0.09], 0.075, shirt, { d });
+        cap([J.pel[0] + 0.01, y, J.pel[2] + 0.02], [J.pel[0] + 0.01, y, J.pel[2] - 0.09], 0.075, shirt, { d, tail:true });
       }
     },
     // police duty shirt: sharp collar, shoulder tabs, gold badge and a radio pocket.
@@ -814,8 +843,8 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     miltop: (J, cap, shirt, covered) => {
       const dk = shirt.map(v => v * 0.62), tan = shirt.map((v, i) => Math.min(255, v * 1.25 + [22, 18, 8][i]));
       cap([J.neck[0] - 0.03, -0.08, J.neck[2] - 0.02], [J.neck[0] - 0.03, 0.08, J.neck[2] - 0.02], 0.07, dk); // high collar
-      cap([J.shL[0] + 0.02, -0.16, J.shL[2] + 0.02], [J.shL[0] + 0.02, -0.03, J.shL[2] + 0.02], 0.07, dk); // reinforced shoulders
-      cap([J.shR[0] + 0.02, 0.16, J.shR[2] + 0.02], [J.shR[0] + 0.02, 0.03, J.shR[2] + 0.02], 0.07, dk);
+      cap([J.shL[0] + 0.02, -0.16, J.shL[2] + 0.02], [J.shL[0] + 0.02, -0.03, J.shL[2] + 0.02], 0.05, dk, {soft:true});
+      cap([J.shR[0] + 0.02, 0.16, J.shR[2] + 0.02], [J.shR[0] + 0.02, 0.03, J.shR[2] + 0.02], 0.05, dk, {soft:true});
       if (!covered) {
         const xf = J.pel[0] + 0.17;
         for (const [y, t] of [[-0.1, 0.3], [0.08, 0.36], [-0.04, 0.6], [0.11, 0.72]]) {
@@ -825,7 +854,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         cap([xf, -0.085, J.pel[2] + 0.19], [xf, -0.085, J.pel[2] + 0.28], 0.02, dk); // chest pockets
         cap([xf, 0.085, J.pel[2] + 0.19], [xf, 0.085, J.pel[2] + 0.28], 0.02, dk);
       }
-      cap([J.pel[0] + 0.02, -0.15, J.pel[2] + 0.02], [J.pel[0] + 0.02, 0.15, J.pel[2] + 0.02], 0.16, shirt); // hem
+      cap([J.pel[0] + 0.02, -0.15, J.pel[2] + 0.02], [J.pel[0] + 0.02, 0.15, J.pel[2] + 0.02], 0.16, shirt, {bulk:true});
     },
     // hospital lab coat: matches its inventory icon - one thin centre line, two flat square
     // lower pockets with a bright top flap, and a faint red stain on the chest.
@@ -1240,8 +1269,8 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       cap(J.hipL, hemL, legR * 1.08, col); cap(J.hipR, hemR, legR * 1.08, col);
       // rolled cuff: a slightly lighter, wider band at the hem
       const cuff = [col[0] * 1.12, col[1] * 1.12, col[2] * 1.12];
-      cap(lerp3(J.hipL, J.kneeL, 0.55), hemL, legR * 1.16, cuff);
-      cap(lerp3(J.hipR, J.kneeR, 0.55), hemR, legR * 1.16, cuff);
+      cap(lerp3(J.hipL, J.kneeL, 0.55), hemL, legR * 1.02, cuff, {soft:true});
+      cap(lerp3(J.hipR, J.kneeR, 0.55), hemR, legR * 1.02, cuff, {soft:true});
       // Bare skin must follow the knee bend. A single hem->ankle capsule cuts straight across
       // the folded knee in a crouch, so the leg looked detached from the boot below it.
       cap(hemL, J.kneeL, 0.068, skin); cap(J.kneeL, J.footL, 0.068, skin);
@@ -1516,6 +1545,158 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     }
   };
 
+  // Rounded cross sections in shoe-local space. The heel, ball and toe
+  // turn with the foot rather than being separate screen-space capsules.
+  function makeFoot(pr,ft,knee,hem,side,id,skin,shoes,pose) {
+    const boot=bootRim[id], bare=!id || id==='barefoot';
+    const running=pose.legs==='run', moving=running || pose.legs==='walk';
+    const lift=moving ? U.clamp((ft[2]-.018)*5,0,1) : 0;
+    const pitch=lift*U.clamp((ft[0]-knee[0])*.85,-.56,.19);
+    const yaw=side*(moving ? .085 : .135);
+    const ca=Math.cos(yaw),sa=Math.sin(yaw);
+    const roll=moving && ft[0]<-.1 ? Math.max(0,1-lift)*Math.min(.33,(-ft[0]-.1)*1.3) : 0;
+    const at=(u,v,z)=>pr([ft[0]+u*ca-v*sa,ft[1]+u*sa+v*ca,ft[2]+z+pitch*u+roll*Math.max(0,.14-u)]);
+    const dir=at(.1,0,0), base=at(0,0,0);
+    const front=(dir.d-base.d-pitch*.05)/.1;
+    const width=boot ? .071 : bare ? .054 : .063;
+    const outline=[[-.078,-.041],[-.045,-.057],[.035,-.05],[.117,-.064],
+      [.18,-.045],[.195,-.009],[.185,.044],[.133,.066],[.055,.056],[-.03,.06],[-.08,.039]];
+    const ring=(z,shrink)=>outline.map(([u,v])=>at(u*shrink,v*width/.064*shrink,z+Math.max(0,u-.13)*.24));
+    const sole=ring(.006,1), top=ring(bare ? .032 : .041,.97);
+    const rim=boot ? lerp3(knee,ft,boot) : lerp3(ft,knee,bare ? .13 : .21);
+    const upper=outline.map(([u,v])=>{
+      const t=U.clamp((u+.05)/.245,0,1);
+      return at(u*.97,v*width/.064*.94,(bare ? .092 : .119)-t*(bare ? .058 : .052));
+    });
+    const ankle=pr(rim), points=[...sole,...upper,ankle];
+    const color=bare?skin:shoes;
+    return {kind:'body',foot:true,pts:points,sole,top,upper,ankle,at,front,width,boot,bare,id,col:color,
+      d:Math.max(base.d,(pr(knee).d+pr(hem).d)/2)+.04};
+  }
+  function drawFoot(x,p,rgb) {
+    const {at,sole,top,upper,ankle,col,front,boot,bare,id}=p;
+    const runner=id==='runners', trainer=id==='sneakers';
+    const shape=(pts,fill,edge)=>{
+      let a=pts[pts.length-1], b=pts[0];
+      x.beginPath(); x.moveTo((a.x+b.x)/2,(a.y+b.y)/2);
+      for (let i=0;i<pts.length;i++) {
+        a=pts[i]; b=pts[(i+1)%pts.length];
+        x.quadraticCurveTo(a.x,a.y,(a.x+b.x)/2,(a.y+b.y)/2);
+      }
+      x.closePath();
+      if (edge) { x.lineWidth=.85; x.strokeStyle=edge; x.stroke(); }
+      x.fillStyle=fill; x.fill();
+    };
+    const line=(a,b,w,shade)=>{
+      x.beginPath(); x.moveTo(a.x,a.y); x.lineTo(b.x,b.y);
+      x.strokeStyle=shade; x.lineWidth=w; x.stroke();
+    };
+    if (!bare) shape(sole,runner?'#dbd9cd':trainer?'#a7a399':rgb(col,.34),'#211e1d');
+    shape(top,rgb(col,bare ? .8 : .64),'rgba(22,16,12,.54)');
+    const base=at(0,0,.074), toe=at(.17,0,.072);
+    const g=x.createLinearGradient(base.x,base.y-3,toe.x,toe.y+2);
+    g.addColorStop(0,rgb(col,.68)); g.addColorStop(.68,rgb(col,1.14)); g.addColorStop(1,rgb(col,.83));
+    shape(upper,g);
+    const r=p.width*SC;
+    const shaft=()=>{
+      const dx=ankle.x-base.x,dy=ankle.y-base.y,len=Math.hypot(dx,dy)||1;
+      const nx=-dy/len,ny=dx/len;
+      const offset=(q,w)=>({x:q.x+nx*r*w,y:q.y+ny*r*w});
+      const a=offset(ankle,-1), b=offset(ankle,1);
+      const shade=x.createLinearGradient(a.x,a.y,b.x,b.y);
+      shade.addColorStop(0,rgb(col,.57)); shade.addColorStop(.48,rgb(col,1.07)); shade.addColorStop(1,rgb(col,.72));
+      shape([a,offset(ankle,0),b,offset(base,.92),offset(base,0),offset(base,-.92)],shade,'rgba(24,18,14,.36)');
+      if (boot) {
+        line(offset(ankle,-.83),offset(ankle,.83),id==='santaboots'?2.15:1.28,id==='santaboots'?'#f5eede':rgb(col,.56));
+        if (front>.18 && (id==='milboots'||id==='policeboots')) {
+          for (const t of [.28,.5,.72]) {
+            const q={x:base.x+dx*t,y:base.y+dy*t};
+            line(offset(q,-.44),offset(q,.44),.52,rgb(col,1.52));
+          }
+        }
+      }
+    };
+    if (!bare && front>=0) shaft();
+    if (!bare && front>-.12 && id!=='santaboots') {
+      for (const u of [.05,.083,.116]) line(at(u,-.033,.117-u*.22),at(u,.033,.117-u*.22),.57,rgb(col,1.44));
+    }
+    if (runner) {
+      const v=at(0,.05,0).d>at(0,0,0).d ? .06 : -.06;
+      line(at(.01,v,.065),at(.128,v,.077),1.05,'#c94133');
+    }
+    if (!bare && front<0) shaft();
+    if (bare) {
+      const instep=at(.096,0,.063);
+      line(base,instep,r*1.52,rgb(col,.98));
+      line(base,ankle,r*1.85,rgb(col,.98));
+    }
+  }
+
+  // Draw along the local spine, from the shirt hem towards the collar.
+  // The waist is flatter than the shoulders even when the torso leans.
+  function drawChest(x,p,rgb) {
+    const a=p.pa, b=p.pb, w=p.chestWidth, r=p.w*.48;
+    const len=Math.hypot(b.x-a.x,b.y-a.y);
+    x.save(); x.translate(a.x,a.y); x.rotate(Math.atan2(b.x-a.x,a.y-b.y));
+    const hem=p.coat ? 6 : 2;
+    const [l,h]=p.shoulders;
+    const slope=U.clamp((h.y-l.y)*(h.x-l.x)/36,-2.1,2.1);
+    const left=-len-slope,right=-len+slope;
+    x.beginPath(); x.moveTo(-r,hem);
+    x.bezierCurveTo(-r*.84,-len*.35,-w,-len*.58,-w,left);
+    x.bezierCurveTo(-w,left-3.1,-w*.48,-len-4,0,-len-4.9);
+    x.bezierCurveTo(w*.48,-len-4,w,right-3.1,w,right);
+    x.bezierCurveTo(w,-len*.58,r*.84,-len*.35,r,hem);
+    x.quadraticCurveTo(0,hem+2.7,-r,hem); x.closePath();
+    const g=x.createLinearGradient(-w,0,w,0);
+    g.addColorStop(0,rgb(p.col,.72)); g.addColorStop(.27,rgb(p.col,1.08));
+    g.addColorStop(.67,rgb(p.col,.97)); g.addColorStop(1,rgb(p.col,.62));
+    x.strokeStyle='rgba(20,16,14,.48)'; x.lineWidth=1.1; x.stroke();
+    x.fillStyle=g; x.fill(); x.clip();
+    if (p.tee && p.facing>0) {
+      const mid=p.side*w*.16;
+      x.beginPath(); x.ellipse(mid,-len-4.2,3.28,2.52,0,.1,Math.PI-.1);
+      x.strokeStyle=rgb(p.col,.69); x.lineWidth=.95; x.stroke();
+      const pocket=p.side*w*.76+w*.42*p.facing;
+      x.fillStyle='rgba(25,21,17,.11)'; x.fillRect(pocket-1.6,-len+2,3.2,3.45);
+      x.fillStyle='rgba(25,21,17,.24)'; x.fillRect(pocket-1.6,-len+2,3.2,.52);
+    }
+    x.restore();
+  }
+
+  // The wrist follows the forearm; the thumb turns with the body. Projected
+  // length shortens the fingers when the palm points toward the camera.
+  function drawPalm(x,p,rgb) {
+    const dx=p.pb.x-p.pa.x,dy=p.pb.y-p.pa.y;
+    const len=Math.hypot(dx,dy),r=p.w*.5;
+    const cross=dy*p.forward.x-dx*p.forward.y;
+    const end=p.closed ? .84 : .9+.64*Math.min(1,len/r);
+    x.save(); x.translate(p.pb.x,p.pb.y);
+    x.rotate(Math.atan2(-dx,dy)); x.scale(cross<0 ? -r : r,r);
+    const wrist=-Math.max(.7,len/r);
+    const shade=x.createLinearGradient(-1,0,1,.4);
+    shade.addColorStop(0,rgb(p.col,.72)); shade.addColorStop(.52,rgb(p.col,1.05));
+    shade.addColorStop(1,rgb(p.col,.85));
+    x.beginPath(); x.moveTo(-.72,wrist);
+    x.bezierCurveTo(-.76,-.55,-1.03,.08,-.72,end*.76);
+    x.quadraticCurveTo(-.55,end+.12,.03,end);
+    x.quadraticCurveTo(.8,end-.09,.83,end*.46);
+    x.quadraticCurveTo(.98,-.21,.68,wrist);
+    x.strokeStyle=rgb(p.col,.55); x.lineWidth=.21; x.stroke();
+    x.fillStyle=shade; x.fill();
+    x.strokeStyle=rgb(p.col,.68); x.lineWidth=.1;
+    for (const u of [-.26,.1,.44]) {
+      x.beginPath(); x.moveTo(u,end-.11); x.lineTo(u-.07,end*.62); x.stroke();
+    }
+    const thumb=Math.min(1,Math.abs(cross)/(SC*(len||1)));
+    x.beginPath(); x.moveTo(.48,-.64);
+    x.quadraticCurveTo(.95+.43*thumb,-.22,.84+.36*thumb,.39);
+    x.quadraticCurveTo(.81,.69,.59,.22);
+    x.lineTo(.38,-.07);
+    x.strokeStyle=rgb(p.col,.65); x.lineWidth=.14; x.stroke();
+    x.fillStyle=rgb(p.col,1.05); x.fill(); x.restore();
+  }
+
   // Rounded shoulders and a narrower waist/wrist/ankle. The contour follows the
   // projected bone, so the same shading works when a knee or elbow bends.
   function drawSegment(x, p, rgb) {
@@ -1523,35 +1704,57 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const length = Math.hypot(dx, dy), r = p.w / 2;
     const nx = length ? -dy / length : 1, ny = length ? dx / length : 0;
     const chest = p.torso || p.hem;
-    const ra = r * (chest ? .96 : 1), rb = p.chestWidth || r * (chest ? 1.13 : .79);
+    const ra = r * (p.lower ? .9 : chest ? .96 : 1);
+    const rb = r * (p.lower ? .72 : p.upper ? .8 : chest ? 1.13 : .79);
     const theta = Math.atan2(dy, dx);
     x.beginPath();
     x.arc(a.x, a.y, ra, theta + Math.PI / 2, theta + Math.PI * 1.5);
+    if (p.lower) {
+      // The calf and forearm are widest just below the joint.
+      x.quadraticCurveTo(a.x+dx*.38-nx*r*1.18,a.y+dy*.38-ny*r*1.18,b.x-nx*rb,b.y-ny*rb);
+    }
     x.arc(b.x, b.y, rb, theta - Math.PI / 2, theta + Math.PI / 2);
+    if (p.lower) x.quadraticCurveTo(a.x+dx*.38+nx*r*1.18,a.y+dy*.38+ny*r*1.18,a.x+nx*ra,a.y+ny*ra);
     x.closePath();
     const light = nx + ny * .5 > 0 ? -r : r;
     const g = x.createLinearGradient(a.x + nx * light, a.y + ny * light, a.x - nx * light, a.y - ny * light);
-    g.addColorStop(0, rgb(p.col, .9)); g.addColorStop(.24, rgb(p.col, 1.17));
-    g.addColorStop(.6, rgb(p.col, .97)); g.addColorStop(1, rgb(p.col, .56));
-    x.lineWidth = 1.45; x.strokeStyle = 'rgba(12,9,10,.64)'; x.stroke();
+    const soft=p.upper || p.lower || p.soft || p.waist;
+    g.addColorStop(0, rgb(p.col, p.shoulder ? .88 : soft ? .76 : .9)); g.addColorStop(.3, rgb(p.col, soft ? 1.09 : 1.17));
+    g.addColorStop(.6, rgb(p.col, .97)); g.addColorStop(1, rgb(p.col, p.shoulder ? .8 : soft ? .66 : .56));
+    if (!soft) {
+      x.lineWidth = 1.45; x.strokeStyle = 'rgba(12,9,10,.64)'; x.stroke();
+    }
     x.fillStyle = g; x.fill();
+    // Keep the outside silhouette readable without outlining a circular
+    // socket at every elbow, shoulder, knee and wrist.
+    if (p.denim) { x.save(); x.clip(); }
+    if (soft && length>2) {
+      x.beginPath();
+      for (const sign of [-1,1]) {
+        x.moveTo(a.x+sign*nx*ra,a.y+sign*ny*ra);
+        x.quadraticCurveTo(a.x+dx*.38+sign*nx*r*(p.lower?1.18:.93),
+          a.y+dy*.38+sign*ny*r*(p.lower?1.18:.93),b.x+sign*nx*rb,b.y+sign*ny*rb);
+      }
+      x.lineWidth=.75; x.strokeStyle=p.shoulder ? 'rgba(20,14,12,.19)' : 'rgba(20,14,12,.37)'; x.stroke();
+    }
     // Stitch directly on the visible outer face. The tapered leg owns the
     // seam's depth and outline, even when the thighs cross in a stride.
     const side=p.denim;
     if (side && side.d>0 && length>8) {
       const offset=(side.x*nx+side.y*ny)*.72/SC;
-      x.save(); x.clip();
+      x.save();
       x.beginPath();
       x.moveTo(a.x+dx*.17+nx*offset*ra,a.y+dy*.17+ny*offset*ra);
       x.lineTo(a.x+dx*.88+nx*offset*rb,a.y+dy*.88+ny*offset*rb);
       x.strokeStyle=rgb(p.col,.55); x.globalAlpha=.48;
       x.lineWidth=.65; x.stroke(); x.restore();
     }
+    if (p.denim) x.restore();
   }
 
   function survivorHead(x, spec, hp, r, rgb, facing, side) {
     const skin = spec.skin, hair = spec.hair;
-    x.save(); x.translate(hp.x, hp.y); x.scale(r, r);
+    x.save(); x.translate(hp.x, hp.y); x.scale(r*.92, r*1.03);
     const dot = (cx, cy, w, h, color) => {
       x.fillStyle = color; x.beginPath(); x.ellipse(cx, cy, w, h, 0, 0, Math.PI * 2); x.fill();
     };
@@ -1563,18 +1766,20 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     x.quadraticCurveTo(-.96, .65, -.97, -.06); x.closePath();
     const g = x.createRadialGradient(-.28, -.24, .05, 0, .08, 1.16);
     g.addColorStop(0, rgb(skin, 1.24)); g.addColorStop(.72, rgb(skin, .93)); g.addColorStop(1, rgb(skin, .56));
-    x.strokeStyle = '#211918'; x.lineWidth = .21; x.stroke(); x.fillStyle = g; x.fill(); x.clip();
+    x.strokeStyle = '#392821'; x.lineWidth = .125; x.stroke(); x.fillStyle = g; x.fill(); x.clip();
     if (!spec.bald) {
-      const edge = facing < 0 ? .18 - facing * 1.55 : -.21 + facing * .35;
-      x.fillStyle = rgb(hair, .78); x.beginPath();
+      const edge = facing < 0 ? -.38 - facing * 2.46 : -.38 + facing * .25;
+      const shade=x.createLinearGradient(-.36,-1,.18,.77);
+      shade.addColorStop(0,rgb(hair,1.42)); shade.addColorStop(.4,rgb(hair,.96)); shade.addColorStop(1,rgb(hair,.53));
+      x.fillStyle = shade; x.beginPath();
       x.moveTo(-1.1, -1.2); x.lineTo(1.1, -1.2);
-      x.lineTo(1.1, edge + .53 - side * .94);
-      x.lineTo(.64 + side * .54, edge - .19);
-      x.lineTo(side * .71, edge + .01);
-      x.lineTo(-.65 + side * .54, edge - .14);
-      x.lineTo(-1.1, edge + .53 + side * .94); x.closePath(); x.fill();
-      dot(-.16, -.68, .68, .3, rgb(hair, 1.16));
-      for (let i = -2; i <= 1; i++) dot(i * .28, -.52 + .1 * i, .16, .08, rgb(hair, 1.47));
+      const mid=side*.82, span=.72-.36*side*side;
+      x.lineTo(1.1,edge+1-side*1.25);
+      x.quadraticCurveTo(mid+span,edge+.45,mid+span,edge);
+      x.quadraticCurveTo(mid+.22,edge-.21,mid-.12,edge+.03);
+      x.lineTo(mid-.05,edge-.09);
+      x.quadraticCurveTo(mid-.24,edge+.02,mid-span,edge);
+      x.quadraticCurveTo(mid-span,edge+.43,-1.1,edge+1+side*1.25); x.closePath(); x.fill();
     }
     if (facing > -.16) {
       const center = side * .77;
@@ -1583,16 +1788,16 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         const ex = center + sign * .36 * Math.max(.5, facing * 1.16);
         const ey = .26 - side * sign * .12;
         dot(ex, ey - .13, .206, .073, rgb(spec.bald ? skin : hair, .59));
-        dot(ex, ey + .04, .117, .112, '#241c1a');
+        dot(ex, ey + .035, .109, .066, '#30231d');
       }
       dot(center + side * .08, .51, .11, .13, rgb(skin, .73));
       dot(center, .46, .084, .083, rgb(skin, 1.25));
-      dot(center, .76, .2, .056, rgb(skin, .53));
+      dot(center, .74, .19, .042, rgb(skin, .56));
     }
-    if (Math.abs(side) > .3) {
-      const ear = -.84 * Math.sign(side) + side * .65;
-      dot(ear, .3, .18, .24, rgb(skin, .88));
-      dot(ear, .32, .073, .12, rgb(skin, .62));
+    if (Math.abs(side) > .3 && facing>-.01) {
+      const ear = -.92 * Math.sign(side) + side * .81;
+      dot(ear, .27, .146, .2, rgb(skin, .88));
+      dot(ear, .29, .062, .09, rgb(skin, .62));
     }
     x.restore();
   }
@@ -1618,6 +1823,19 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     const cap = (a, b, r, col, extra) => {
       const pa = pr(a), pb = pr(b);
       const part = Object.assign({ pa, pb, w: r * 2 * SC, col, d: (pa.d + pb.d) / 2, kind: 'body' }, extra || {});
+      if (player && r>=.045 && !part.waist) {
+        // Blend the sleeve cap into the trapezius. Only move the painted
+        // shoulder, keeping IK and weapon anchors in their original positions.
+        if (a===J.shL || a===J.shR) {
+          const neck=pr(J.neck);
+          pa.x+=(neck.x-pa.x)*.14;
+          pa.y=neck.y+3.1+(pa.y-neck.y-1.57)*.52;
+          part.shoulder=true;
+        }
+        part.upper=a===J.shL || a===J.shR || a===J.hipL || a===J.hipR || b===J.kneeL || b===J.kneeR || b===J.elL || b===J.elR;
+        part.lower=a===J.kneeL || a===J.kneeR || a===J.elL || a===J.elR;
+        if (a===J.neck || b===J.handL || b===J.handR) part.soft=true;
+      }
       if (b===tornElbow) part.torn=true;
       parts.push(part);
     };
@@ -1629,11 +1847,12 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     };
     const skin = spec.skin, shirt = spec.shirt, pants = spec.pants, shoes = spec.shoes || [30, 28, 28];
     const rb = spec.armR || 0.062;
-    drawLegs(J, spec, cap, pr, skin, pants, shoes);
+    drawLegs(J, spec, cap, pr, skin, pants, shoes, parts, P);
     drawTorso(J, spec, cap, skin, pants, shirt, pr, quad);
-    drawArms(J, spec, cap, rb, skin, shirt, pr);
+    drawArms(J, spec, cap, rb, skin, shirt, pr, P);
     drawVest(J, spec, cap);
-    cap(J.neck, J.head, 0.05, skin);
+    if (player) cap(J.neck,J.head,.061,skin,{soft:true,d:pr(J.neck).d-.08});
+    else cap(J.neck, J.head, 0.05, skin);
     drawBag(J, spec, cap, pr);
     const prio = p => PART_PRIO[p.kind] === undefined ? PART_PRIO.body : PART_PRIO[p.kind];
     parts.sort((a, b) => Math.abs(a.d - b.d) > DEPTH_EPS ? a.d - b.d : prio(a) - prio(b));
@@ -1650,7 +1869,9 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // Hundreds of tiny, write-once zombie canvases are used as drawImage sources.
     // Prefer a CPU bitmap to avoid a separate GPU render target for each pose.
     const c = U.canvas(w, h);
-    const x = c.getContext('2d', { willReadFrequently: spec.id[0] === 'Z' });
+    const detail=player && P.face ? U.canvas(w*3,h*3) : null;
+    const x = (detail||c).getContext('2d', { willReadFrequently: spec.id[0] === 'Z' });
+    if (detail) x.scale(3,3);
     const ox = pad - x0, oy = pad - y0;
     x.translate(ox, oy); x.lineCap = 'round'; x.lineJoin = 'round';
     const rgb = (col, k) => 'rgb(' + Math.min(255, col[0] * k | 0) + ',' + Math.min(255, col[1] * k | 0) + ',' + Math.min(255, col[2] * k | 0) + ')';
@@ -1758,6 +1979,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     for (const p of parts) {
       if (!headDone && p.d > hd + 0.0) { drawHead(); headDone = true; }
       const col = p.col;
+      if (p.foot) { drawFoot(x,p,rgb); continue; }
       if (p.pts) { // flat sewn-on decal (patch pocket, flap): filled polygon, no capsule contour
         x.beginPath(); x.moveTo(p.pts[0].x, p.pts[0].y);
         for (let i = 1; i < p.pts.length; i++) x.lineTo(p.pts[i].x, p.pts[i].y);
@@ -1766,7 +1988,9 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
         continue;
       }
       // The outsole is a thin strip, not another full capsule over the upper and laces.
-      if (player && p.w >= 4 && !p.sole && !p.lace && (p.torso || p.hem || Math.hypot(p.pa.x - p.pb.x, p.pa.y - p.pb.y) > 8)) {
+      if (player && p.torso && p.chestWidth) { drawChest(x,p,rgb); continue; }
+      if (p.palm) { drawPalm(x,p,rgb); continue; }
+      if (player && p.w >= 4 && !p.sole && !p.lace && (p.upper || p.lower || p.soft || p.waist || p.hem || Math.hypot(p.pa.x - p.pb.x, p.pa.y - p.pb.y) > 8)) {
         drawSegment(x, p, rgb);
         continue;
       }
@@ -1827,7 +2051,8 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // World-relative wrist joints. The renderer uses these to put the muzzle flash and the
     // bullet tracer at the barrel the sprite actually drew, instead of guessing from the torso.
     const rot = q => [q[0] * ca - q[1] * sa, q[0] * sa + q[1] * ca, q[2]];
-    return { c, ox, oy, hand: [ha.x, ha.y], hand2: [hb.x, hb.y], handW: rot(J.handR), hand2W: rot(J.handL), shotGrip: J.shotGrip && rot(J.shotGrip),
+    if (detail) c.getContext('2d').drawImage(detail,0,0,w,h);
+    return { c, detail, ox, oy, hand: [ha.x, ha.y], hand2: [hb.x, hb.y], handW: rot(J.handR), hand2W: rot(J.handL), shotGrip: J.shotGrip && rot(J.shotGrip),
       stock: stock && [stock.x, stock.y], handD: ha.d, hand2D: hb.d, bodyD: pr(J.pel).d, head: [hp.x, hp.y] };
   }
 
@@ -1865,7 +2090,7 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     else {
       if (cacheOnly) return null;
       s = render(spec, ai / n * Math.PI * 2, P);
-      const pixels = s.c.width * s.c.height;
+      const pixels = s.c.width * s.c.height + (s.detail ? s.detail.width*s.detail.height : 0);
       cache.set(key, { sprite: s, id: spec.id, pixels }); cachePixels += pixels;
       let keys = specKeys.get(spec.id); if (!keys) specKeys.set(spec.id, keys = new Set());
       keys.add(key);

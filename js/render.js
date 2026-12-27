@@ -1955,6 +1955,38 @@
     } }
   };
 
+  // Only the curled part of the fingers passes in front of the handle.
+  // Local X runs along the handle, Y towards the palm behind it.
+  function drawGrip(x,y,angle,skin,flip,trigger=0) {
+    ctx.save(); ctx.translate(x,y); ctx.rotate(angle); ctx.scale(1,flip);
+    const tone=k=>'rgb('+(skin[0]*k|0)+','+(skin[1]*k|0)+','+(skin[2]*k|0)+')';
+    const g=ctx.createLinearGradient(0,-1.8,0,1.9);
+    g.addColorStop(0,tone(.63)); g.addColorStop(.43,tone(1.08));
+    g.addColorStop(1,tone(.91));
+    ctx.beginPath(); ctx.moveTo(-1.94,1.28);
+    ctx.bezierCurveTo(-2.44,.37,-2.14,-1.25,-1.5,-1.51);
+    ctx.quadraticCurveTo(-.38,-1.98,.94,-1.44);
+    ctx.quadraticCurveTo(2.15,-1.12,1.9,.45);
+    ctx.quadraticCurveTo(1.72,1.86,.48,1.92);
+    ctx.lineWidth=.3; ctx.strokeStyle='rgba(47,24,16,.45)'; ctx.stroke();
+    ctx.quadraticCurveTo(-1.13,2.1,-1.94,1.28);
+    ctx.fillStyle=g; ctx.fill();
+    ctx.lineWidth=.16; ctx.strokeStyle='rgba(75,35,18,.38)';
+    for (const t of [-.85,.13,1]) {
+      ctx.beginPath(); ctx.moveTo(t,-1.4+.22*Math.abs(t));
+      ctx.quadraticCurveTo(t-.24,-.77,t-.13,.15); ctx.stroke();
+    }
+    // The trigger finger extends forward; the supporting thumb lies
+    // diagonally along the wood rather than across the entire barrel.
+    ctx.beginPath(); ctx.moveTo(-1.45,.82);
+    if (trigger) {
+      const reach=1.15+.93*trigger;
+      ctx.bezierCurveTo(-1.84,.12,-1.92,-reach,-1.04,-reach);
+    } else ctx.quadraticCurveTo(-1.13,-.17,.23,-.47);
+    ctx.strokeStyle=tone(.74); ctx.lineWidth=1.14; ctx.stroke();
+    ctx.strokeStyle=tone(1.04); ctx.lineWidth=.91; ctx.stroke();
+    ctx.restore();
+  }
   function drawHeld(it, p, hx, hy, S, skin, hx2, hy2, measure = false) {
     // 3D direction from hand along facing, with elevation. No extra offset: in the live game the
     // facing angle turns smoothly, so any weapon bias reads as the barrel bending in the hands.
@@ -2063,18 +2095,11 @@
       }
       // Every gun now paints its gripping fingers over the weapon. Without this the weapon
       // covered the hands whenever the holding wrist was nearer the camera, so the gun looked
-      // glued to the sprite instead of held. Two short knuckle bars: trigger hand and off hand.
+      // glued to the sprite instead of held.
       if (skin) {
-        const c = 'rgb(' + (skin[0] | 0) + ',' + (skin[1] | 0) + ',' + (skin[2] | 0) + ')';
-        const knuckle = (kx0, ky0, reach, scale) => {
-          const kx = px * reach, ky = py * reach;
-          ctx.strokeStyle = 'rgba(12,8,6,0.4)'; ctx.lineWidth = 3.4 * scale;
-          ctx.beginPath(); ctx.moveTo(kx0 - kx, ky0 - ky); ctx.lineTo(kx0 + kx, ky0 + ky); ctx.stroke();
-          ctx.strokeStyle = c; ctx.lineWidth = 2.3 * scale;
-          ctx.beginPath(); ctx.moveTo(kx0 - kx, ky0 - ky); ctx.lineTo(kx0 + kx, ky0 + ky); ctx.stroke();
-        };
-        knuckle(hx, hy, it.id === 'pistol' ? 1.6 : 1.5, 1); // trigger hand on the grip
-        knuckle(hx2, hy2, 1.4, .95);
+        const paired=it.id==='pistol' && Math.hypot(hx2-hx,hy2-hy)<3.6;
+        if (!paired) drawGrip(hx2,hy2,Math.atan2(py,px),skin,px<0?-1:1);
+        drawGrip(hx,hy,Math.PI/2,skin,px<-.001?-1:1,Math.max(.01,Math.abs(px)));
       }
       if (p.muzzle > 0) {
         // The gun art runs to TOT, not to tipx (tipx is only ~70% of TOT). Put the flash on the
@@ -2095,13 +2120,9 @@
       if (wf) wf.draw({ V: P0, segV: segT, segT, P0, seg: modelSeg, hl, ctx, TOT, th, col, dark, wood: '#6a4a2a', px, py, nx, ny, fx, fy, tipx, tipy, p, it });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); } // unknown melee fallback
       if (skin && melee) {
-        const color = 'rgb(' + skin.join(',') + ')';
-        const fingers = (x,y) => {
-          seg(x - nx * 1.25, y - ny * 1.25, x + nx * 1.25, y + ny * 1.25, 2.8, color);
-          hl(x - px, y - py, x + px, y + py, .8);
-        };
-        fingers(hx, hy);
-        if (melee.spacing) fingers(hx2, hy2);
+        const angle=Math.atan2(py,px);
+        drawGrip(hx,hy,angle,skin,1);
+        if (melee.spacing) drawGrip(hx2,hy2,angle,skin,-1);
       }
       return;
     }

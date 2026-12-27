@@ -387,7 +387,8 @@
       for (const [cx, angle] of views) {
         const sp = DSZ.Fig.get(spec, angle, { arms: 'idleEmpty', legs: 'idle', face: true });
         const k = Math.min(78 / sp.c.width, 120 / sp.c.height);
-        x.drawImage(sp.c, Math.round(cx - sp.c.width * k / 2), Math.round((120 - sp.c.height * k) / 2), sp.c.width * k, sp.c.height * k);
+        x.imageSmoothingEnabled = true;
+        x.drawImage(sp.detail || sp.c, Math.round(cx - sp.c.width * k / 2), Math.round((120 - sp.c.height * k) / 2), sp.c.width * k, sp.c.height * k);
       }
       x.drawImage(DSZ.Icons.get(it.id, it.tint), 172, 26, 68, 68);
     }
@@ -610,7 +611,8 @@
     const farLight = light && (leftLight ? sp.hand2D : sp.handD) < sp.bodyD+.012;
     if (farHand) drawWeapon(main);
     if (farLight) drawWeapon(light,leftLight);
-    x.drawImage(sp.c, dx, dy, sp.c.width * sc, sp.c.height * sc);
+    x.imageSmoothingEnabled = true;
+    x.drawImage(sp.detail || sp.c, dx, dy, sp.c.width * sc, sp.c.height * sc);
     if (!farHand) drawWeapon(main);
     if (light && !farLight) drawWeapon(light,leftLight);
     els['char-pose'].textContent = 'Pose: ' + CHAR_POSES[charPose];
