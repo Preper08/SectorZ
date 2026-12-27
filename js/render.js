@@ -1629,15 +1629,9 @@
       hl(V(TOT * 0, -0.9)[0], V(TOT * 0, -0.9)[1], V(TOT * 0.75, -0.9)[0], V(TOT * 0.75, -0.9)[1], 0.9);
     } },
     // Pump shotgun: the ribbed fore-end follows the support hand.
-    shotgun: { len: 0.42, th: 3, grip: 0, muzzleT: 0.84, draw: W => {
-      const { segT, P0, seg, ctx, TOT, dark, wood, ny } = W;
-      const down = ny < 0 ? -1 : 1, pn = 1.8 * down; // under-barrel side stays down while turning
-      // World-down always projects straight down on screen. The perpendicular (nx,ny) used by
-      // P0 becomes horizontal when the weapon axis is vertical on screen (~45 deg heading),
-      // which threw the pump to the side instead of under the barrel. Under-barrel parts use
-      // an explicit screen-vertical offset so they stay below it at EVERY angle.
-      const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
-      const segV = (t0, t1, n0, n1, w, c) => { const A2 = V(t0, n0), B2 = V(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
+    shotgun: { len: 0.42, th: 3, grip: 0, muzzleT: .84, visualMuzzleT: 1.16, draw: W => {
+      const { segT, P0, seg, ctx, TOT, dark, wood, V, segV, muzzleT } = W;
+      const pn = 1.9;
       // tapered wooden stock
       const s0 = P0(TOT * -0.44, -2.6), s1 = P0(TOT * -0.12, -1.6);
       const s2 = P0(TOT * -0.12, 1.6), s3 = P0(TOT * -0.44, 2.6);
@@ -1656,16 +1650,21 @@
       const g0 = P0(TOT * -0.06, 1), g1 = P0(TOT * -0.08, 2.2);
       seg(g0[0], g0[1], g1[0], g1[1], 1.6, dark);
       // barrel and magazine in two slightly different steel tones
-      segT(TOT * 0.18, TOT * 0.84, 0, 0, 2.2, '#464c54');
-      segV(TOT * 0.12, TOT * 0.68, pn, pn, 1.4, '#3a3e44');
-      // brass glint at the magazine mouth
-      segV(TOT * 0.65, TOT * 0.69, pn, pn, 1.6, '#b8903a');
-      // long pump forend with five deep grooves
-      const shift = W.action * .165;
-      segV(TOT * (.21 - shift), TOT * (.58 - shift), pn, pn, 3.6, '#a06334');
-      for (const t of [.25,.32,.39,.46,.53]) segV(TOT * (t-shift), TOT * (t-shift), pn - 1.3, pn + 1.3, .65, '#54321e');
+      segV(TOT*.15,TOT*.82,pn,pn,1.35,'#454950');
+      segV(TOT*.79,TOT*.83,pn,pn,1.55,'#25272a');
+      segT(TOT*.16,TOT*muzzleT,0,0,1.85,'#41474e');
+      ctx.strokeStyle='#909ba4'; ctx.lineWidth=.48;
+      ctx.beginPath(); ctx.moveTo(...V(TOT*.19,-.55)); ctx.lineTo(...V(TOT*(muzzleT-.04),-.55)); ctx.stroke();
+      // Keep the fore-end under the support hand throughout the pump stroke.
+      const center=.395-W.action*.165;
+      segV(TOT*(center-.145),TOT*(center+.145),pn,pn,2.95,'#a06334');
+      ctx.strokeStyle='#52331f'; ctx.lineWidth=.55;
+      for (const offset of [-.125,-.075,-.025,.025,.075,.125]) {
+        const t=TOT*(center+offset);
+        ctx.beginPath(); ctx.moveTo(...V(t,pn-1)); ctx.lineTo(...V(t,pn+1)); ctx.stroke();
+      }
       // brass bead front sight just behind the muzzle
-      const bead = V(TOT * 0.78, -pn * 0.9);
+      const bead = V(TOT * (muzzleT-.055), -pn * .82);
       ctx.fillStyle = '#e8c66a'; ctx.beginPath(); ctx.arc(bead[0], bead[1], 0.8, 0, 7); ctx.fill();
     } },
     // Hunting rifle with a moving bolt above the walnut stock.
@@ -2062,8 +2061,10 @@
       if (it.id === 'torch') return [V(-TOT*.32,7),V(TOT,-21)];
       return [P0(-4),P0(TOT)];
     }
-    if (measure === 'effects') return [P0(TOT * wf.muzzleT, 0), V(TOT * .16, -1)];
-    if (measure) return [P0(-Math.max(5, TOT * (melee ? .27 : .46))), P0(TOT * 1.08)];
+    // Cosmetic barrel extensions affect preview framing and flashes, not the hit ray.
+    const muzzleT=wf?.visualMuzzleT ?? wf?.muzzleT ?? .9;
+    if (measure === 'effects') return [P0(TOT * muzzleT, 0), V(TOT * .16, -1)];
+    if (measure) return [P0(-Math.max(5, TOT * (melee ? .27 : .46))), P0(TOT * Math.max(1.08,muzzleT))];
     const dark = '#1e1e22';
     if (it.type === 'gun') {
       const wood = '#84512d';
@@ -2082,7 +2083,7 @@
       }
       if (wf) wf.draw({ V, segV, segT, P0, seg: modelSeg, hl, ctx, TOT, th, col, dark, wood, px, py, nx, ny, fx, fy, tipx, tipy, p, it,
         loading, kick, action, magOut,
-        muzzleT: wf.muzzleT !== undefined ? wf.muzzleT : 0.9 });
+        muzzleT });
       else { seg(bx, by, tipx, tipy, th, col); hl(bx, by, tipx, tipy, th * 0.3); } // unknown gun fallback
       if (magOut) {
         const length = it.id === 'pistol' ? 3 : 5;
@@ -2104,8 +2105,7 @@
       if (p.muzzle > 0) {
         // The gun art runs to TOT, not to tipx (tipx is only ~70% of TOT). Put the flash on the
         // real muzzle end of the drawn barrel or it sits in the middle of the gun.
-        const mt = wf && wf.muzzleT !== undefined ? wf.muzzleT : 0.9;
-        const mz = P0(TOT * mt, 0);
+        const mz = P0(TOT * muzzleT, 0);
         const size = (it.pellets ? 29 : it.id === 'pistol' ? 15 : 21) * Math.min(1, p.muzzle / .06);
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         ctx.drawImage(sprites.flare, mz[0] - size, mz[1] - size, size * 2, size * 2);
