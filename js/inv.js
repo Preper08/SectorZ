@@ -302,7 +302,7 @@
     const W = DSZ.World;
     for (let y = Math.floor(p.y) - 3; y <= Math.floor(p.y) + 3; y++) for (let x = Math.floor(p.x) - 3; x <= Math.floor(p.x) + 3; x++) {
       const o = W.getObj(x, y); if (!o) continue; const d = DSZ.OBJDEF[o.t];
-      if (!d.station) continue; if (Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) > 3.4) continue;
+      if (!d.station || Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) > 3.4 || !W.canUseFixture(p,o)) continue;
       if (d.station === 'bench') st.bench = true; else if (d.station === 'fire') st.fire = true; else if (d.station === 'furnace') { st.fire = true; st.bench = true; }
     }
     return st;

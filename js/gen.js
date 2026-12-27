@@ -422,14 +422,15 @@
   ]);
   function fitFurniture(b) {
     for (const o of b.props) {
+      if (o.style==='dining') o.fit={x:0,y:b.south?-.25:.25,dx:0,dy:0};
       if (!backDepth.has(o.t) || W.getObj(o.x,o.y)!==o) continue;
       const {x,y}=o, f=o.f&3;
       const fit={x:0,y:0,dx:0,dy:0};
       function align(dx,dy,depth) {
         const wx=x+dx, wy=y+dy, wall=W.getObj(wx,wy);
-        if (!wall || wall.t!==O.WALL || wall.b!==b.id) return;
+        if (!wall || wall.b!==b.id || (wall.t!==O.WALL && !(b.split && wall.t===O.WINDOW))) return;
         const outer=dx ? wx===b.x || wx===b.x+b.w-1 : wy===b.y || wy===b.y+b.h-1;
-        const inset=outer ? .4 : .2;
+        const inset=outer ? .4 : wall.partition ? .34 : .2;
         const shift=inset+.5-depth;
         // Keep the tile centre blocked for coarse navigation.
         fit.x+=dx*shift; fit.y+=dy*shift;
@@ -441,10 +442,23 @@
         align(0,y===b.y+1?-1:1,.45);
       } else {
         align([-1,0,1,0][f],[0,-1,0,1][f],backDepth.get(o.t));
-        if (o.t===O.WARDROBE) {
+        if (o.t===O.WARDROBE && !(b.split && (f&1))) {
           if (f&1) align(x===b.x+1?-1:1,0,.46);
           else align(0,y===b.y+1?-1:1,.46);
         }
+      }
+      if (o.style==='double') { fit.x=0; fit.dx=0; fit.y=fit.dy=b.south?-.22:.22; }
+      if (o.style==='sofa' && b.h!==7) { fit.y=.15; fit.dy=.15; }
+      if (o.style==='nightstand') { fit.x=f===2 ? .52 : -.52; fit.y=.03; }
+      // Recess both adjoining fronts far enough for a player to turn into
+      // the corner without catching either cabinet when sliding by axis.
+      if (o.style==='kitchen' && (o.t===O.SINK || o.t===O.KCAB)) {
+        fit.dx=fit.x; fit.dy=fit.y;
+      }
+      if (o.style==='corner') {
+        fit.x=x===b.x+1 ? -.2 : .2;
+        fit.y=b.south ? .2 : -.2; fit.dy=0;
+        fit.corner=.2; // .6 counter depth minus .4 recessed into the shell
       }
       if (fit.x || fit.y) o.fit=fit;
     }
@@ -582,7 +596,33 @@
     // bathroom pass can relocate a couch/TV or add a screen in front of a set, so this has to
     // run after it; it only rewrites positions/facings, never touches the RNG.
     Bld.arrangeTvRooms(Gen.playerSpawn);
-    for (const b of W.blds) if (b?.kind==='house') fitFurniture(b);
+    if (startHouse && Gen.starterRooms!==false)
+      Bld.finishHouseRooms(startHouse,Gen.playerSpawn);
+    for (const b of W.blds) if (b?.kind==='house') {
+      if (b!==startHouse && Gen.townRooms!==false) Bld.finishHouseRooms(b);
+      fitFurniture(b);
+    }
+    // Discard removals recorded by the old furnishing pass in replanned rooms.
+    W.removed=W.removed.filter(i=>!W.blds[W.room[i]]?.split);
+    // Keep residents in their own house when a new cabinet or partition
+    // occupies their old spawn. Do not reroll the population or its types.
+    if (Gen.townRooms!==false) {
+      const taken=new Set(Gen.zombieSpawns.map(([x,y])=>W.idx(Math.floor(x),Math.floor(y))));
+      for (const z of Gen.zombieSpawns) {
+        const b=W.buildingAt(Math.floor(z[0]),Math.floor(z[1]));
+        if (!b?.split || !W.hitCircle(z[0],z[1],.3)) continue;
+        let best=Infinity, spot;
+        for (let y=b.y+1;y<b.y+b.h-1;y++) for (let x=b.x+1;x<b.x+b.w-1;x++) {
+          if (W.getObj(x,y) || taken.has(W.idx(x,y))) continue;
+          const d=Math.hypot(x+.5-z[0],y+.5-z[1]);
+          if (d<best) { best=d; spot=[x,y]; }
+        }
+        if (spot) {
+          taken.add(W.idx(...spot));
+          z[0]=spot[0]+.5; z[1]=spot[1]+.5;
+        }
+      }
+    }
     return Gen;
   };
 

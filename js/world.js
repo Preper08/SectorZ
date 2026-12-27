@@ -145,6 +145,14 @@
     removeLight(l) { const i = this.lights.indexOf(l); if (i >= 0) { this.lights.splice(i, 1); this.lightsVersion++; } },
     groundAt(x, y) { return this.inb(x, y) ? this.ground[y * this.w + x] : DSZ.G.FOREST; },
     buildingAt(x, y) { return this.inb(x, y) ? this.blds[this.room[y * this.w + x]] || null : null; },
+    canUseFixture(p, o) {
+      const b=this.buildingAt(o.x,o.y);
+      if (!b) return true;
+      // The room grid includes the shell. A doorway or broken window is
+      // still the threshold, not a position inside the building.
+      return p.x>=b.x+1 && p.x<b.x+b.w-1 && p.y>=b.y+1 && p.y<b.y+b.h-1 &&
+        this.los(p.x,p.y,o.x+.5,o.y+.5);
+    },
 
     // circle-vs-tile collision: returns true if circle overlaps any solid tile
     hitCircle(px, py, r, ignoreVault) {
@@ -156,6 +164,16 @@
           if (!outsideY && tx >= 0 && tx < w && (solid[row + tx] !== 1 || (ignoreVault && vault[row + tx] === 1))) continue;
           const fit = !outsideY && tx>=0 && tx<w && this.obj[row+tx]?.fit;
           if (fit) {
+            if (fit.corner) {
+              // Two wall strips, leaving the inside of the L walkable.
+              const left=fit.x<0 ? tx : tx+1-fit.corner;
+              const fx=px-U.clamp(px,left,left+fit.corner);
+              const top=fit.y<0 ? ty : ty+1-fit.corner;
+              const fy=py-U.clamp(py,top,top+fit.corner);
+              const dx=px-U.clamp(px,tx,tx+1);
+              if (fx*fx+dy*dy<rr || dx*dx+fy*fy<rr) return true;
+              continue;
+            }
             const fx=px-U.clamp(px,tx+Math.max(0,fit.dx),tx+1+Math.min(0,fit.dx));
             const fy=py-U.clamp(py,ty+Math.max(0,fit.dy),ty+1+Math.min(0,fit.dy));
             if (fx*fx+fy*fy<rr) return true;

@@ -2628,6 +2628,125 @@ function addStartHouseBathroom(DSZ, b, spawn) {
 }
 Bld.addStartHouseBathroom = addStartHouseBathroom;
 
+// Local v runs from the street towards the private rooms. No random draws:
+// saved containers and broken windows depend on these coordinates.
+Bld.finishHouseRooms = function (b,spawn) {
+  const w=b.w-2,h=b.h-2;
+  const variant=spawn ? 0 : (b.x+3*b.y+b.id)&3;
+  const split=h-(h===7 && (variant&1) ? 3 : 2);
+  const south=b.frontDoor[1]===b.y+b.h-1, compact=h===5;
+  if (w<6 || h<5 || (!south && b.frontDoor[1]!==b.y)) return;
+  // Mirror the plan so the kitchen never crosses the front door.
+  const mirror=b.frontDoor[0]-b.x<=w/2;
+  const X=u=>b.x+(mirror?w+1-u:u), Y=v=>b.y+(south?h+1-v:v);
+  const entry=mirror?w+1-(b.frontDoor[0]-b.x):b.frontDoor[0]-b.x;
+  if (entry<4 || entry>=w) return;
+  // Only add non-container fixtures. Preserve the generated loot inventory.
+  function ensure(t,n=1) {
+    for (let i=b.props.filter(o=>o.t===t).length;i<n;i++) b.props.push({t,b:b.id,v:1});
+  }
+  ensure(O.SHOWER); ensure(O.TOILET); ensure(O.SINK,2);
+  if (compact) b.props=b.props.filter(o=>o.t!==O.TABLE && o.t!==O.CHAIR);
+  else { ensure(O.TABLE); ensure(O.CHAIR); }
+  const stock=b.props.slice();
+  function place(t,u,v,f,style) {
+    const i=stock.findIndex(o=>o.t===t);
+    if (i<0) return;
+    const o=stock.splice(i,1)[0];
+    o.f=(f&1) ? (south?4-f:f) : (mirror?2-f:f);
+    if (style) o.style=style;
+    W.setObj(X(u),Y(v),o);
+  }
+  function room(type,x0,y0,x1,y1) {
+    return {type,x0:Math.min(X(x0),X(x1)),x1:Math.max(X(x0),X(x1)),
+      y0:Y(south?y1:y0),y1:Y(south?y0:y1),area:(x1-x0+1)*(y1-y0+1)};
+  }
+  const bath=room('bath',1,split+1,2,h), bed=room('bed',4,split+1,w,h);
+  const kitchen=room('kitchen',1,1,3,split-1), living=room('living',4,1,w,split-1);
+  b.rooms=[living,kitchen,bed,bath];
+  b.finishes=[bath,bed,kitchen];
+  b.split=Y(split);
+  b.south=south;
+  b.interiorVariant=variant;
+  for (let v=1;v<=h;v++) for (let u=1;u<=w;u++) {
+    W.setObj(X(u),Y(v),null);
+    W.ground[W.idx(X(u),Y(v))]=v>split ? (u<3?G.TILE:G.WOOD) : u<=3?G.LINO:G.WOOD;
+  }
+  function panel(x,y,room,door=false) {
+    const mat='int_cream';
+    const o={t:door?O.DOOR:O.WALL,b:b.id,inner:true,partition:room,mat,imat:mat,
+      v:door ? (room==='bath'?1:0) : (x+y)&3};
+    if (door) { o.open=o.open0=true; o.locked=false; }
+    W.setObj(X(x),Y(y),o);
+  }
+  const bedroomDoor=w>=7 && variant>=2 ? 5 : 4;
+  for (let u=1;u<=w;u++) panel(u,split,u<=3?'bath':'bedroom',u===2 || u===bedroomDoor);
+  for (let v=split+1;v<=h;v++) panel(3,v,'bath');
+  place(O.SHOWER,1,h,mirror?1:3,'glass');
+  place(O.TOILET,2,h,3,'porcelain');
+  place(O.SINK,1,split+1,1,'vanity');
+  place(O.BED,w,h,2,'double');
+  // A tree behind the narrowest bedroom can cover its only landing.
+  // Swap the wardrobe to the far bay so the other bay can take a window.
+  const rear=Y(h+2);
+  if (!spawn && w===6 && W.isSolid(X(5),rear) && !W.isSolid(X(4),rear))
+    place(O.WARDROBE,5,h,3);
+  else place(O.WARDROBE,4,h,0);
+  place(O.BOOKSHELF,w,h-1,2,'nightstand');
+  place(O.KCAB,1,1,1,'corner');
+  place(O.SINK,2,1,1,'kitchen');
+  place(O.COUNTER,3,1,1,'range');
+  if (compact) place(O.KCAB,entry===4?5:4,1,1,entry===4?'sideboard':'kitchen');
+  else place(O.KCAB,1,2,0,'kitchen');
+  place(O.FRIDGE,1,compact?2:3,0,'kitchen');
+  place(O.TABLE,3,split-1,0);
+  place(O.CHAIR,3,split-2,1,'dining');
+  // The screen must face the camera even when the entrance faces south.
+  place(O.TV,w,south?split-1:1,south?3:1,'console');
+  place(O.COUCH,w,south?1:split-1,south?1:3,'sofa');
+  if (!spawn || DSZ.Gen.starterRooms!==1) fitHouseWindows(b);
+  if (spawn) { spawn[0]=X(entry)+.5; spawn[1]=Y(2)+.5; }
+};
+
+// The shell predates the new rooms. Retain usable windows and move blocked
+// ones only to straight runs with a clear approach and landing.
+function fitHouseWindows(b) {
+  const blocked=[], free=[], kept=[];
+  function inspect(x,y,dx,dy) {
+    const o=W.getObj(x,y);
+    if (o.t!==O.WINDOW && o.t!==O.WALL) return;
+    if (W.getObj(x+dx,y+dy) || W.isSolid(x-dx,y-dy)) {
+      if (o.t===O.WINDOW) blocked.push(o);
+      return;
+    }
+    (o.t===O.WINDOW ? kept : free).push(o);
+  }
+  for (let x=b.x+1;x<b.x+b.w-1;x++) {
+    inspect(x,b.y,0,1);
+    inspect(x,b.y+b.h-1,0,-1);
+  }
+  for (let y=b.y+1;y<b.y+b.h-1;y++) {
+    inspect(b.x,y,1,0);
+    inspect(b.x+b.w-1,y,-1,0);
+  }
+  const distance=(a,c)=>Math.abs(a.x-c.x)+Math.abs(a.y-c.y);
+  const entry=W.getObj(...b.frontDoor);
+  for (const old of blocked) {
+    const score=o=>distance(old,o)+(distance(o,entry)===1?10:0)
+      +(kept.some(k=>distance(k,o)===1)?6:0);
+    free.sort((a,c)=>score(a)-score(c));
+    const next=free.shift();
+    const wallVariant=next?.v || 0;
+    if (next) {
+      Object.assign(next,{t:O.WINDOW,v:old.v,hp:D[O.WINDOW].hp,maxhp:D[O.WINDOW].hp});
+      W.refresh(next.x,next.y);
+      kept.push(next);
+    }
+    Object.assign(old,{t:O.WALL,v:wallVariant,hp:D[O.WALL].hp,maxhp:D[O.WALL].hp});
+    W.refresh(old.x,old.y);
+  }
+}
+
 // ============================
 // End House Expansion System
 // ============================

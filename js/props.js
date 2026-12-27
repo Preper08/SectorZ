@@ -850,7 +850,7 @@
   // A one-tile glass shower cabin: shallow tray, four see-through panels with a slim metal frame,
   // an open top, and a shower head on one side. The glass faces use the renderer's inset-pane
   // treatment, so the cabin reads as transparent without needing per-object alpha.
-  B3[O.SHOWER] = () => {
+  B3[O.SHOWER] = o => {
     const z = v => v * PROP_Z;
     const frame = [150, 158, 164], tray = [206, 210, 212], chrome = [176, 182, 186];
     const f = [];
@@ -863,7 +863,10 @@
       { front: [148, 162, 168], back: [148, 162, 168], side: [148, 162, 168], top: [148, 162, 168],
         glassF: true, glassB: true, glassS: true, glassCol: [58, 84, 96], inset: 0.9 }
     );
-    for (const face of glass) if (face.role !== 'top') f.push(face);
+    for (const face of glass) if (face.role !== 'top') {
+      if (o.style==='glass') { face.opacity=.36; face.glassCol=[110,156,163]; face.inset=.97; }
+      f.push(face);
+    }
     for (const sx of [-1, 1]) for (const sy of [-1, 1])
       f.push(...B(sx * 0.41 - 0.035, sy * 0.41 - 0.035, 0.08, sx * 0.41 + 0.035, sy * 0.41 + 0.035, 1.94, frame));
     f.push(...B(-0.44, -0.44, 1.9, 0.44, -0.4, 1.96, frame));
@@ -1467,6 +1470,83 @@
     }
     x.restore();
   }
+  // Starter furnishings keep their original interaction anchors. Shape the
+  // model in local coordinates before rotating and caching its sprite.
+  function furnish(o,faces) {
+    const oak=[127,87,56], porcelain=[230,234,223], steel=[155,163,161];
+    function resize(length,width) {
+      for (const face of faces) for (const p of face.p) { p[0]*=length; p[1]*=width; }
+    }
+    if (o.style==='double') {
+      resize(1.68,1.32);
+      faces.push(...B(-.88,-.63,.65,-.79,.63,.79,oak));
+      for(const y of [-.56,.04]) faces.push(...B(-.72,y,.59,-.41,y+.52,.7,porcelain));
+      faces.push(...B(.39,-.61,.48,.73,.61,.53,[100,113,102]));
+      for (const a of [.43,.48,.65]) faces.push(...B(a,-.61,.53,a+.025,.61,.54,[195,181,146]));
+    } else if (o.style==='sofa') {
+      resize(1.08,1.65);
+      faces.push(...B(-.21,-.57,.43,.01,-.21,.8,[191,151,108]),
+        ...B(-.21,.24,.43,.01,.55,.73,[117,137,123]));
+    } else if (o.style==='console') {
+      faces.push(...B(-.19,-.71,0,.2,.71,.43,oak),...B(-.21,-.74,.43,.21,.74,.46,[168,121,79]));
+      for (const y of [-.67,.33]) {
+        faces.push(...B(.2,y,.06,.22,y+.34,.39,[103,70,44]),
+          ...B(.22,y+.12,.29,.25,y+.24,.32,steel));
+      }
+    } else if (o.style==='nightstand') {
+      faces=B(-.34,-.38,0,.32,.38,.64,oak);
+      for (const s of faces) if (s.role==='px') s.d=goods(13,2);
+      faces.push(...B(-.36,-.4,.64,.34,.4,.7,[159,109,66]),
+        ...B(0,.01,.7,.25,.32,.76,[61,90,81]),...B(.01,.03,.76,.24,.31,.8,porcelain),
+        ...G3.prism(-.08,-.14,.63,.68,.12,12,steel),
+        ...G3.prism(-.08,-.14,.68,.93,.025,8,steel),
+        ...G3.prism(-.08,-.14,.9,1.14,.2,12,[212,177,119],{r1:.13,top:[242,218,162]}));
+    } else if (o.style==='porcelain') {
+      faces=B(-.38,-.22,.35,-.19,.22,.85,porcelain);
+      faces.push(...B(-.4,-.23,.85,-.17,.23,.9,[248,244,227]),...B(-.3,-.05,.9,-.26,.05,.92,steel));
+      for (const [z,h,r,col] of [[0,.23,.16,porcelain],[.23,.17,.24,porcelain],[.4,.04,.255,[247,245,232]],[.44,.01,.176,[71,90,94]]])
+        faces.push(...G3.prism(.04,0,z*PROP_Z,(z+h)*PROP_Z,r,16,col,{top:col}));
+    } else if (o.style==='vanity') {
+      faces.push(...B(-.08,.32,.9,.03,.41,1.07,[58,118,111]));
+    } else if (o.style==='range') {
+      faces=B(-.32,-.49,0,.32,.49,.92,[81,82,80]);
+      faces.push(...B(-.32,-.5,.92,.34,.5,.95,[182,181,166]),
+        ...B(.32,-.41,.12,.34,.41,.62,[29,35,38]),...B(.34,-.38,.64,.41,.38,.69,steel));
+      for (const y of [-.24,.24]) for(const a of [-.15,.15]) {
+        faces.push(...G3.prism(a,y,.95*PROP_Z,.98*PROP_Z,.128,12,[39,40,41]));
+        faces.push(...B(.32,y+a*.5,.76,.38,y+a*.5+.07,.83,[26,28,30]));
+      }
+      if (o.f===1) faces.push(...B(-.32,-.48,1.72,.1,.48,1.82,steel),...B(-.32,-.24,1.82,-.09,.24,2.38,steel));
+    } else if (o.style==='sideboard') {
+      faces=B(-.29,-.45,0,.28,.45,.69,oak);
+      for (const s of faces) if (s.role==='px') s.d=doors2;
+      faces.push(...B(-.3,-.47,.69,.3,.47,.74,[161,116,76]),
+        ...B(-.15,-.34,.74,.15,.06,.81,[84,102,87]));
+    } else if (o.style==='corner') {
+      // The north run meets the sink; the return follows the side wall.
+      // Facing south, local +Y projects towards world west.
+      const west=(o.fit.x<0)===(o.f===1), y0=west ? .1 : -.7, y1=west ? .7 : -.1;
+      const front=B(-.69,-.69,0,-.11,.69,.85,oak);
+      const side=B(-.11,y0,0,.69,y1,.85,oak);
+      for (const s of front) if (s.role==='px') s.d=doors2;
+      for (const s of side) if (s.role===(west?'ny':'py')) s.d=doors2;
+      const stone=[208,200,177];
+      faces=[...front,...side,...B(-.7,-.7,.85,-.1,.7,.9,stone),
+        ...B(-.1,y0,.85,.7,y1,.9,stone)];
+      const upper=B(-.7,-.69,1.53,-.36,.69,2.28,oak);
+      for(const s of upper) if(s.role==='px') s.d=doors2;
+      if (o.f===1) faces.push(...upper);
+    } else if (o.style==='kitchen' && o.t!==O.FRIDGE) {
+      const upper=B(-.3,-.49,1.53,.03,.49,2.28,oak);
+      for(const s of upper) if(s.role==='px') s.d=doors2;
+      if (o.f===1) faces.push(...upper,...B(-.3,-.5,1.5,.05,.5,1.54,[87,56,35]));
+      if (o.t===O.KCAB) {
+        faces.push(...B(-.3,-.5,.85,.31,.5,.9,[208,200,177]));
+        for(const y of [-.32,-.1]) faces.push(...G3.prism(-.13,y,.91*PROP_Z,1.07*PROP_Z,.07,10,porcelain));
+      }
+    }
+    return faces;
+  }
   const lastProps = new WeakMap();
   Props.get = function (o) {
     const t = o.t, d = DSZ.OBJDEF[t];
@@ -1475,10 +1555,11 @@
     const damage = d.base ? DSZ.Walls.damage(o) : 0;
     const flags = (o.dead ? 1 : 0) | (o.pump ? 2 : 0) | (t === O.BGATE && o.open ? 4 : 0) |
       (sign ? sign==='HALT' ? 8 : 16 : 0) | (damage << 5) | (d.base && d.fire && o.lit ? 128 : 0) |
-      (t===O.BRAIN && o.water>=1 ? 256 : 0) | (o.prison ? 512 : 0);
+      (t===O.BRAIN && o.water>=1 ? 256 : 0) | (o.prison ? 512 : 0) |
+      (o.style==='corner' && o.fit.x<0 ? 1024 : 0);
     let last = lastProps.get(o);
     if (last && last.t === t && last.f === f && last.v === v && last.flags === flags) return last.sprite;
-    const key = t + '|' + f + '|' + v + '|' + flags;
+    const key = t + '|' + f + '|' + v + '|' + flags + (o.style || '');
     let s = cache.get(key);
     if (!s) {
       if (d.tree) s = tree(o);
@@ -1489,6 +1570,7 @@
         if (d.fence) faces = fenceFaces(o);
         else if (B3[t]) faces = B3[t](o,sign);
         else faces = B(-0.4, -0.4, 0, 0.4, 0.4, 0.8, [160, 80, 160]);
+        if (o.style) faces=furnish(o,faces);
         const ang = ((o.f | 0) & 3) * Math.PI / 2;
         const a = (t === O.BARRIER || t === O.CONTAINER) ? ((o.f & 1) ? Math.PI / 2 : 0) : (d.fence ? 0 : ang);
         s = G3.render(faces, a);

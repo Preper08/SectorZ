@@ -85,6 +85,7 @@
     tv.sort((a, b) => (a.f.layer || 0) - (b.f.layer || 0) || a.depth - b.depth);
     for (const t of tv) {
       const f = t.f, pts = t.pts, n = t.n;
+      x.globalAlpha = f.opacity ?? 1;
       let s = 0.4 + 0.74 * Math.max(0, n[0] * LX + n[1] * LY + n[2] * LZ);
       if (f.k) s *= f.k;
       const path = () => { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) x.lineTo(pts[i][0], pts[i][1]); x.closePath(); };

@@ -88,15 +88,42 @@ for (let si=0; si<20; si++) {
       const f=p.f|0, ca=Math.cos(f*Math.PI/2), sa=Math.sin(f*Math.PI/2);
       if(ca*0.612+sa*0.612>0.001) vis++;
       if(rooms.some(r=>r.type==='kitchen'&&p.x>=r.x0&&p.x<=r.x1&&p.y>=r.y0&&p.y<=r.y1)) tvk++;
-      const d=[[-1,0],[0,-1],[1,0],[0,1]][f];
-      for(let s=1;s<=2;s++){const o=W.getObj(p.x+d[0]*s,p.y+d[1]*s);if(o&&!DSZ.OBJDEF[o.t].wall){tvb++;break;}}
+      // f points from the supporting wall towards the viewer. Check the
+      // actual viewing lane, not the next room behind the television.
+      const [dx,dy]=[[1,0],[0,1],[-1,0],[0,-1]][f];
+      for(let s=1;s<=Math.max(b.w,b.h);s++){
+        const o=W.getObj(p.x+dx*s,p.y+dy*s);
+        if(!o) continue;
+        if(o.t!==DSZ.O.COUCH) tvb++;
+        break;
+      }
     }
+    if (!b.split || !types.includes('bath') || !types.includes('bed')) throw Error(`Missing rooms ${si}/${b.id}`);
+    let windows=0;
+    for(let y=b.y;y<b.y+b.h;y++) for(let x=b.x;x<b.x+b.w;x++){
+      const o=W.getObj(x,y);
+      if(o?.t!==DSZ.O.WINDOW) continue;
+      windows++;
+      const dx=Number(x===b.x)-Number(x===b.x+b.w-1);
+      const dy=Number(y===b.y)-Number(y===b.y+b.h-1);
+      if(Math.abs(dx)+Math.abs(dy)!==1 || !W.isSolid(x,y)) throw Error(`Bad window ${si}/${x},${y}`);
+      o.broken=true; W.refresh(x,y);
+      for(const sign of [-1,1]){
+        let pos={x:x+.5-sign*dx,y:y+.5-sign*dy};
+        for(let step=0;step<20;step++){
+          pos=W.moveCircle(pos.x,pos.y,sign*dx*.1,sign*dy*.1,.27);
+          if(pos.hitX||pos.hitY) throw Error(`Blocked window ${si}/${x},${y}`);
+        }
+      }
+      delete o.broken; W.refresh(x,y);
+    }
+    if(!windows) noWin++;
   }
 }
 console.log('=== FINAL VERIFICATION ===');
 console.log('Houses:', houses);
 console.log('no kitchen:', noKitchen, '| solo:', solo);
-console.log('blocked doors:', blockDoors, '| rooms without window:', noWin);
+console.log('blocked doors:', blockDoors, '| houses without windows:', noWin);
 console.log('kitchen missing default:', missingDefault, '| bed in kitchen:', bedInKitchen, '| ward in kitchen:', wardInKitchen, '| crate in house:', crateInHouse);
 console.log('TVs:', tv, '| visible:', vis, (vis/tv*100).toFixed(1)+'%', '| blocked:', tvb, '| in kitchen:', tvk);
 

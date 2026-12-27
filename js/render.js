@@ -317,8 +317,95 @@
     for (let y=5;y<124;y+=3) x.fillRect(6,y,180,1);
     return rugs[style]=c;
   }
+  const finishes={
+    bath:{mat:'bath_ceramic',floor:G.TILE},
+    bed:{mat:'plaster_sage',floor:G.WOOD},
+    kitchen:{mat:'plaster_kitchen',floor:G.LINO},
+    living:{mat:'plaster_cream',floor:G.WOOD}
+  };
+  function roomFinish(b,x,y) {
+    // At a shell corner the visible return belongs to the nearest room.
+    x=U.clamp(x,b.x+1,b.x+b.w-2);
+    y=U.clamp(y,b.y+1,b.y+b.h-2);
+    for (const r of b.finishes)
+      if (x>=r.x0 && x<=r.x1 && y>=r.y0 && y<=r.y1) return finishes[r.type];
+    return finishes.living;
+  }
+  function faceFinish(b,tx,ty,side) {
+    const south=side==='L', x=tx+(south?0:1), y=ty+(south?1:0);
+    // The thin partition covers the middle of the backing wall. Its visible
+    // ends should carry the adjoining finishes, not a strip of default paint.
+    if (W.getObj(x,y)?.partition && (south ? ty===b.y : tx===b.x)) {
+      const a=roomFinish(b,x-(south?1:0),y-(south?0:1));
+      const z=roomFinish(b,x+(south?1:0),y+(south?0:1));
+      if (a!==z) return south ? a.mat+'|'+z.mat : z.mat+'|'+a.mat;
+      return a.mat;
+    }
+    return roomFinish(b,x,y).mat;
+  }
+  // Extend floors under the recessed wall faces, meeting at the centre of
+  // a partition or threshold. Bake the result with the terrain, not per frame.
+  function finishedFloor(x,b,tx,ty,hs,hs2) {
+    for (let i=b.finishes.length-1;i>=0;i--) {
+      const r=b.finishes[i], enclosed=r.type!=='kitchen';
+      const l=Math.max(0,r.x0-tx-(enclosed || r.x0===b.x+1 ? .5 : 0));
+      const t=Math.max(0,r.y0-ty-.5);
+      const right=Math.min(1,r.x1+1-tx+(enclosed || r.x1===b.x+b.w-2 ? .5 : 0));
+      const bottom=Math.min(1,r.y1+1-ty+.5);
+      if (right<=l || bottom<=t) continue;
+      const info=DSZ.GINFO[finishes[r.type].floor], step=info.step;
+      const sx=Math.floor(hs*192/step)*step, sy=Math.floor(hs2*192/step)*step;
+      const u=l*64,v=t*64,w=(right-l)*64,h=(bottom-t)*64;
+      if (r.type==='bed') continue;
+      const bath=r.type==='bath';
+      x.fillStyle=bath?'#69817e':'#615b50';
+      x.fillRect(u-.4,v-.4,w+.8,h+.8);
+      const size=bath?16:32;
+      for (let a=u;a<u+w;a+=size) for (let d=v;d<v+h;d+=size) {
+        const n=U.hash2(tx*64+a,ty*64+d,43);
+        x.fillStyle=bath ? (n<.45?'#aabdb7':'#bdcbc1') : (n<.35?'#a69b86':'#b1a58f');
+        x.fillRect(a+.6,d+.6,size-1.2,size-1.2);
+        x.fillStyle='#fff9da3d'; x.fillRect(a+1,d+1,size-2,1);
+      }
+      x.globalAlpha=.13;
+      x.drawImage(DSZ.Tex.ground[info.tex],sx+u,sy+v,w,h,u,v,w,h);
+      x.globalAlpha=1;
+    }
+  }
+  function livingRug(b) {
+    const couch=b.props.find(o=>o.t===O.COUCH);
+    let best=null, score=Infinity;
+    for (const [w,h] of [[3,2],[2,3],[2,2]]) {
+      for (let y=b.y+1;y+h<b.y+b.h;y++) for (let x=b.x+1;x+w<b.x+b.w;x++) {
+        let cost=6-w*h+Math.abs(x+w/2-(couch?.x??b.x+b.w/2))+Math.abs(y+h/2-(couch?.y??b.y+b.h/2));
+        for (let v=y;v<y+h;v++) for (let u=x;u<x+w;u++) {
+          const o=W.getObj(u,v);
+          if (roomFinish(b,u,v)!==finishes.living || o && D[o.t].wall) cost=Infinity;
+          else if (o && o!==couch) cost+=2;
+        }
+        if (cost<score) { best={x,y,w,h}; score=cost; }
+      }
+    }
+    return best;
+  }
   // Sample the same rug across chunk boundaries, beneath shadows and furniture.
   function houseFloor(x,b,tx,ty,seed) {
+    if (b.finishes) {
+      if (b.rug===undefined) b.rug=livingRug(b);
+      const r=b.rug;
+      if (r && tx>=r.x && tx<r.x+r.w && ty>=r.y && ty<r.y+r.h) {
+        const w=192/r.w,h=128/r.h;
+        x.drawImage(rug(b.id&3),(tx-r.x)*w,(ty-r.y)*h,w,h,0,0,64,64);
+      }
+      const o=W.getObj(tx,ty);
+      if (o && !D[o.t].wall) {
+        const dx=32+(o.fit?.x||0)*64,dy=32+(o.fit?.y||0)*64;
+        const shade=x.createRadialGradient(dx,dy,4,dx,dy,48);
+        shade.addColorStop(0,'#1c130fc0'); shade.addColorStop(1,'#21160e00');
+        x.fillStyle=shade; x.fillRect(0,0,64,64);
+      }
+      return;
+    }
     for (const r of b.rooms) {
       if (r.type!=='living' && r.type!=='bed') continue;
       const vertical=r.y1-r.y0>r.x1-r.x0;
@@ -348,13 +435,17 @@
     const w = CH * 64 + pad * 2, h = CH * 32 + pad * 2 + 4;
     const [c, x] = U.canvas2d(w, h);
     for (let ty = y0; ty < y0 + CH; ty++) for (let tx = x0; tx < x0 + CH; tx++) {
-      const g = W.groundAt(tx, ty), info = DSZ.GINFO[g], tex = DSZ.Tex.ground[info.tex];
+      const house = W.inb(tx,ty) && W.blds[W.room[ty*C.W+tx]];
+      const g = house?.finishes ? G.WOOD : W.groundAt(tx, ty), info = DSZ.GINFO[g], tex = DSZ.Tex.ground[info.tex];
       const hs = U.hash2(tx, ty, 5), hs2 = U.hash2(tx, ty, 9);
       const sx = Math.floor(hs * (256 - 64) / info.step) * info.step, sy = Math.floor(hs2 * (256 - 64) / info.step) * info.step;
       x.setTransform(0.5, 0.25, -0.5, 0.25, (tx - ty) * 32 - ox, (tx + ty) * 16 - oy);
       x.drawImage(tex, sx, sy, 64, 64, -0.35, -0.35, 64.7, 64.7);
       surfaceDetail(x, g, tx, ty, U.hash2(tx,ty,127), hs2);
-      const house = W.inb(tx,ty) && W.blds[W.room[ty*C.W+tx]];
+      if (house?.finishes) {
+        x.fillStyle='#b7844c42'; x.fillRect(0,0,64,64);
+        finishedFloor(x,house,tx,ty,hs,hs2);
+      }
       if (house?.kind==='house') houseFloor(x,house,tx,ty,hs);
       // per-tile tint variance
       x.setTransform(1, 0, 0, 1, (tx - ty) * 32 - ox, (tx + ty) * 16 - oy);
@@ -556,11 +647,20 @@
       const tgt = insideB === b ? 0 : (b._hide === undefined ? 1 : b._hide);
       if (insideB!==b && DSZ.HouseRoofs.active(b)) b.roofA=1;
       else b.roofA = b.roofA === undefined ? 1 : b.roofA + (tgt - b.roofA) * Math.min(1, dt * 7);
+      b.hideInterior=false;
       b._hideW = b._hide !== undefined;   // kept for the wall cutaway below
       b._hide = undefined;
     }
     for (const roof of houseRoofs) {
       const b=roof.b;
+      // Skip the room sprites only behind an opaque roof and an intact
+      // camera-facing shell. Openings still give a view into the house.
+      if (b.split && b!==insideB && b.roofA===1) {
+        const right=b.x+b.w-1, front=b.y+b.h-1;
+        b.hideInterior=true;
+        for (let x=b.x;x<=right && b.hideInterior;x++) b.hideInterior=W.isSolid(x,front);
+        for (let y=b.y;y<front && b.hideInterior;y++) b.hideInterior=W.isSolid(right,y);
+      }
       if (b.roofA>.02) pushItem(roof.depth,7,roof,null,b);
     }
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
@@ -571,9 +671,17 @@
       const onScreen = sx > svx0 - MX && sx < svx1 + MX && sy > svy0 - MB && sy < svy1 + MT;
       if (onScreen && !o && scenery[i]) pushItem(tx+ty+1.005,9,scenery[i],tx,ty);
       if (o && onScreen) {
+        const house=o.b && W.blds[o.b];
+        if (house?.hideInterior && tx>house.x && ty>house.y &&
+            tx<house.x+house.w-1 && ty<house.y+house.h-1) continue;
         const d = D[o.t];
         // cutaway: walls in front of the player when inside their building
-        if (d.wall && insideB && o.b === insideB.id && tx + ty > pkey - 0.4 && Math.abs(tx - px) < 11 && Math.abs(ty - py) < 11) o.ft = 0.14;
+        if (d.tree && insideB?.split && tx-ty>=insideB.x-insideB.y-insideB.h-2 &&
+            tx-ty<=insideB.x-insideB.y+insideB.w+2 && tx+ty>insideB.x+insideB.y+5 &&
+            tx+ty<insideB.x+insideB.y+insideB.w+insideB.h+10) o.ft=.1;
+        else if (o.style==='glass' && insideB && o.b===insideB.id && ty>=py && Math.abs(tx-ty-px+py)<1.25) o.ft=.45;
+        else if (d.wall && insideB?.split && o.b===insideB.id) o.ft=1;
+        else if (d.wall && insideB && o.b === insideB.id && tx + ty > pkey - 0.4 && Math.abs(tx - px) < 11 && Math.abs(ty - py) < 11) o.ft = 0.14;
         // Same cutaway when the player or a zombie is OUTSIDE: a faded roof alone is not enough,
         // because the near wall keeps covering them. Any wall drawn after the selected character
         // and overlapping them on screen is cleared, whether it belongs to a house or was built by
@@ -587,7 +695,7 @@
         o.fa = o.fa === undefined ? o.ft : o.fa + (o.ft - o.fa) * Math.min(1, dt * 9);
         // Walls have fixed bounds; keep the larger margins for trees and tall props.
         if (!d.wall || o.hit > 0 || (sx + 33 > svx0 && sx - 33 < svx1 && sy + 33 > svy0 && sy - C.WH - 1 < svy1))
-          pushItem(d.tree ? treeDepth(tx,ty,sx,sy) : tx+ty+1+(o.fit ? U.clamp(o.fit.x+o.fit.y,-.95,.95) : 0), 0, o, tx, ty);
+          pushItem(d.tree ? treeDepth(tx,ty,sx,sy,insideB) : tx+ty+1+(o.fit ? U.clamp(o.fit.x+o.fit.y,-.95,.95) : 0), 0, o, tx, ty);
       }
       if (onScreen && sx + 33 > svx0 && sx - 33 < svx1 && sy - C.WH + 33 > svy0 && sy - C.WH - 1 < svy1) {
         const rb = W.room[i];
@@ -823,8 +931,12 @@
   }
   // A full roof sorts at its nearest corner. Keep foreground foliage on the
   // street side of it even when the trunk is farther back than that corner.
-  function treeDepth(tx,ty,sx,sy) {
+  function treeDepth(tx,ty,sx,sy,inside) {
     let depth=tx+ty+1;
+    // A neighbouring roof must not pull a trunk through the back wall
+    // of the room being viewed.
+    if (inside?.split && tx<inside.x+inside.w && ty<inside.y+inside.h &&
+        (tx<inside.x || ty<inside.y)) return depth;
     for (const roof of houseRoofs) {
       const b=roof.b;
       if (depth>=roof.depth || b.roofA<=.02 || (tx<b.x+b.w && ty<b.y+b.h)) continue;
@@ -896,7 +1008,7 @@
     const d = D[o.t], a = o.fa === undefined ? 1 : o.fa;
     if (lodFar < Infinity && (o.t === O.BUSH || o.t === O.ROCK || (!d.solid && !d.cont && !d.wall && (d.h || 0) < 30))
         && Math.abs(tx - S.player.x) + Math.abs(ty - S.player.y) > lodFar) return;
-    if (d.wall) { drawWall(o, d, tx, ty, a); return; }
+    if (d.wall) { drawWall(o, d, tx, ty, a, S.player); return; }
     const x=tx+(o.fit?.x||0), y=ty+(o.fit?.y||0);
     const s = DSZ.Props.get(o), cx = (x - y) * 32, cy = (x + y + 1) * 16;
     if (a < 0.99) ctx.globalAlpha = a;
@@ -1038,12 +1150,51 @@
   const wallParts = new WeakMap();
   const siding = ['siding_sage','siding_slate','siding_clay'];
   function facadeMat(b, mat) {
+    if (b?.interiorVariant && mat==='plaster_cream')
+      return ['plaster_cream','plaster_mist','plaster_clay','plaster_sage'][b.interiorVariant];
+    if (b?.interiorVariant===3 && mat==='plaster_sage') return 'plaster_mist';
     if (!b || b.kind !== 'house' || b.id%3 !== 1) return mat;
     if (mat.startsWith('siding')) return siding[Math.floor(b.id/3)%3];
     if (mat === 'stucco') return b.id%2 ? 'stucco_rose' : 'stucco_ash';
     return mat;
   }
+  // Assign artwork once per room, independently of camera order and cutaways.
+  function houseArt(b) {
+    const art=new Map();
+    for (const r of b.rooms) {
+      if (r.type!=='bed' && r.type!=='living') continue;
+      const spots=[];
+      function candidate(x,y,side) {
+        const wall=W.getObj(x,y);
+        if (wall?.t!==O.WALL || wall.b!==b.id) return;
+        const o=W.getObj(x+(side==='R'?1:0),y+(side==='L'?1:0));
+        if (o && (D[o.t].h>40 || o.t===O.TV)) return;
+        spots.push(W.idx(x,y)*2+(side==='R'?1:0));
+      }
+      for (let x=r.x0;x<=r.x1;x++) candidate(x,r.y0-1,'L');
+      for (let y=r.y0;y<=r.y1;y++) candidate(r.x0-1,y,'R');
+      if (!spots.length) continue;
+      const i=(b.id+r.x0+r.y0)%spots.length;
+      const motifs=['landscape','sailboat','flowers'];
+      art.set(spots[i],motifs[(b.id+(r.type==='bed'?1:0))%motifs.length]);
+      if (r.type==='living' && spots.length>2) art.set(spots[(i+2)%spots.length],'clock');
+    }
+    return art;
+  }
   function wallDetail(b, tx, ty, kind, side) {
+    if (kind==='doorOpen' && W.getObj(tx,ty)?.partition) return 'interiorDoor';
+    if (b?.finishes && (side==='L' ? ty<b.y+b.h-1 : tx<b.x+b.w-1)) {
+      const finish=faceFinish(b,tx,ty,side);
+      if (side==='L' && kind==='plain' && W.getObj(tx,ty+1)?.style==='vanity') return 'mirror';
+      if (finish.includes('|') || finish===finishes.bath.mat) return '';
+      if (finish===finishes.kitchen.mat && kind==='plain') return 'backsplash';
+      if (kind==='plain' && side==='L' && (W.getObj(tx-1,ty+1)?.style==='range' ||
+          W.getObj(tx+1,ty+1)?.style==='range')) return '';
+      if (kind==='plain') {
+        if (!b.wallArt) b.wallArt=houseArt(b);
+        return b.wallArt.get(W.idx(tx,ty)*2+(side==='R'?1:0)) || '';
+      }
+    }
     if (b?.kind==='house' && (side==='L' ? ty===b.y : tx===b.x)) {
       if (kind==='window') return b.id&1 ? 'drapeRed' : 'drapeBlue';
       if (kind!=='plain') return '';
@@ -1064,9 +1215,13 @@
       return ['SOS','HELP','KEEP OUT','QUARANTINE','NO FOOD'][Math.floor(U.hash2(tx,ty,77)*5)];
     return (tx*17+ty*31+b.id)%9 === 0 ? 'crack' : 'trim';
   }
-  function drawWall(o, d, tx, ty, a) {
+  function drawWall(o, d, tx, ty, a, player) {
     const wh = C.WH, Wl = DSZ.Walls;
-    const nS = W.getObj(tx, ty + 1), nE = W.getObj(tx + 1, ty);
+    // Narrow partitions meet the inside face of the shell. Keep that face
+    // continuous behind the join instead of cutting a full-width hole in it.
+    const south=W.getObj(tx,ty+1), east=W.getObj(tx+1,ty);
+    const nS=!o.partition && south?.partition ? null : south;
+    const nE=!o.partition && east?.partition ? null : east;
     const wallS = nS && D[nS.t].wall && !(nS.fa < 0.5 && o.fa >= 0.5), wallE = nE && D[nE.t].wall && !(nE.fa < 0.5 && o.fa >= 0.5);
     let v = o.v | 0; if (o.t === O.WINDOW && o.broken) v = 1;
     const kind = wallKind(o), mat0 = wallMat(o), ex = (tx - ty) * 32, ey = (tx + ty) * 16;
@@ -1075,13 +1230,29 @@
     const sInner = natural && W.inb(tx, ty + 1) && W.room[(ty + 1) * C.W + tx] === o.b;
     const eInner = natural && W.inb(tx + 1, ty) && W.room[ty * C.W + tx + 1] === o.b;
     const b = natural ? W.blds[o.b] : null;
+    // Section the walls facing the camera, retaining their sill and cap.
+    let cut=0;
+    if (b?.split && b.roofA<.5) {
+      if (tx===b.x+b.w-1 || ty===b.y+b.h-1) cut=10;
+      else if (o.partition) {
+        const behind=ty===b.split ? player.y<ty+.5 :
+          player.x<tx+.5 || (!b.south && player.y<b.split+.5);
+        if (behind) cut=o.t===O.DOOR && !o.open ? 42 : 19;
+      }
+    }
     let mask=0;
     if (b) {
       const west=W.getObj(tx-1,ty), north=W.getObj(tx,ty-1);
-      if (west && D[west.t].wall) mask|=1;
+      if (west && D[west.t].wall && (o.partition || !west.partition)) mask|=1;
       if (nE && D[nE.t].wall) mask|=2;
-      if (north && D[north.t].wall) mask|=4;
+      if (north && D[north.t].wall && (o.partition || !north.partition)) mask|=4;
       if (nS && D[nS.t].wall) mask|=8;
+      if (o.partition) {
+        if ((mask&1) && !west.partition) mask|=16;
+        if ((mask&2) && !nE.partition) mask|=32;
+        if ((mask&4) && !north.partition) mask|=64;
+        if ((mask&8) && !nS.partition) mask|=128;
+      }
     }
     const drawS = !wallS || !!(mask&3), drawE = !wallE || !!(mask&12);
     // Doors, windows, shop fronts and garages are an opening in a wall: the art belongs on a
@@ -1099,11 +1270,12 @@
       if ((mask&3)===3 && (mask&12)!==12) { sKind=kind; eKind='plain'; }
       if ((mask&12)===12 && (mask&3)!==3) { eKind=kind; sKind='plain'; }
     }
-    const smat = (sInner || o.inner) ? (o.imat || mat0) : mat0, emat = (eInner || o.inner) ? (o.imat || mat0) : mat0;
+    const smat = sInner && b?.finishes ? faceFinish(b,tx,ty,'L') : (sInner || o.inner) ? (o.imat || mat0) : mat0;
+    const emat = eInner && b?.finishes ? faceFinish(b,tx,ty,'R') : (eInner || o.inner) ? (o.imat || mat0) : mat0;
     const topColor = !b || b.roofA < 0.98 || o.fa < 0.9 ? (o.t >= O.BWALL_W ? (o.t === O.BWALL_M ? '#7a8088' : '#8a6a44') : '#5a5650') : null;
     const damage = D[o.t].base ? Wl.damage(o) : 0;
     let parts = wallParts.get(o);
-    const layout=mask+(wallS?16:0)+(wallE?32:0);
+    const layout=mask+(wallS?256:0)+(wallE?512:0)+cut*1024;
     if (!parts || parts.layout!==layout || parts.damage !== damage || parts.drawS !== drawS || parts.drawE !== drawE || parts.smat !== smat || parts.emat !== emat || parts.sKind !== sKind || parts.eKind !== eKind || parts.v !== v || parts.topColor !== topColor) {
       parts = { layout, drawS, drawE, smat, emat, sKind, eKind, v, topColor, damage,
         left: drawS ? Wl.get(facadeMat(b,smat), sKind, 'L', v, damage || wallDetail(b,tx,ty,sKind,'L')) : null,
@@ -1111,7 +1283,7 @@
         top: !b && topColor ? Wl.top(topColor) : null };
       if (b) {
         const ax=tx===b.x?0:tx===b.x+b.w-1?2:1, ay=ty===b.y?0:ty===b.y+b.h-1?2:1;
-        parts.block=Wl.slim(parts.left,parts.right,topColor,mask,ax,ay,wallS,wallE);
+        parts.block=Wl.slim(parts.left,parts.right,topColor,mask,ax,ay,wallS,wallE,o.partition,cut,kind);
       }
       wallParts.set(o, parts);
     }
@@ -2156,6 +2328,17 @@
       const cs = [lmPos(b.x, b.y), lmPos(b.x + b.w, b.y), lmPos(b.x + b.w, b.y + b.h), lmPos(b.x, b.y + b.h)];
       const wh = C.WH * zsy() * ls;
       lctx.fillStyle = 'rgb(' + indoor[0] * (1 - 0 | 0) + ',' + (indoor[1] | 0) + ',' + (indoor[2] | 0) + ')';
+      if (b.split && pb===b && dl>.04) {
+        // Reflected daylight from the front and side windows. Blend into
+        // the existing weather-dependent ambient instead of adding lamps.
+        const light=lctx.createLinearGradient(...cs[0],...cs[2]);
+        const blend=dl*(1-.38*Math.max(rain,snow));
+        for (const [pos,strength] of [[0,.35],[.48,.21],[1,.54]]) {
+          const color=indoor.map((v,i)=>Math.round(v+(amb[i]-v)*strength*blend));
+          light.addColorStop(pos,`rgb(${color.join(',')})`);
+        }
+        lctx.fillStyle=light;
+      }
       lctx.beginPath(); lctx.moveTo(cs[0][0], cs[0][1]); for (let i = 1; i < 4; i++) lctx.lineTo(cs[i][0], cs[i][1]); lctx.closePath(); lctx.fill();
       // the roof/wall block above the footprint takes the interior tone too (so roofs & inner wall faces read dark)
       if (b.roofA > 0.5) { lctx.beginPath(); lctx.moveTo(cs[0][0], cs[0][1] - wh); lctx.lineTo(cs[1][0], cs[1][1] - wh); lctx.lineTo(cs[1][0], cs[1][1]); lctx.lineTo(cs[2][0], cs[2][1]); lctx.lineTo(cs[3][0], cs[3][1]); lctx.lineTo(cs[3][0], cs[3][1] - wh); lctx.closePath(); lctx.fillStyle = 'rgb(' + Math.min(255, amb[0] * 0.92 | 0) + ',' + Math.min(255, amb[1] * 0.92 | 0) + ',' + Math.min(255, amb[2] * 0.95 | 0) + ')'; lctx.fill(); if (pb !== b) { lctx.fillStyle = 'rgb(' + Math.min(255, amb[0] * 0.92 | 0) + ',' + Math.min(255, amb[1] * 0.92 | 0) + ',' + Math.min(255, amb[2] * 0.95 | 0) + ')'; lctx.beginPath(); lctx.moveTo(cs[0][0], cs[0][1] - wh); lctx.lineTo(cs[1][0], cs[1][1] - wh); lctx.lineTo(cs[2][0], cs[2][1] - wh); lctx.lineTo(cs[3][0], cs[3][1] - wh); lctx.closePath(); lctx.fill(); } }

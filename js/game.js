@@ -15,6 +15,8 @@
     // Old saves predate the start-house bathroom. Regenerate their exact world without it; a new
     // game (or a save made after the bathroom existed) gets the bathroom as part of generation.
     DSZ.Gen.allowBathroom = !saved || !!saved.bathroom;
+    DSZ.Gen.starterRooms = saved ? saved.starterRooms || false : 2;
+    DSZ.Gen.townRooms = !saved || !!saved.townRooms;
     DSZ.Gen.generate(seed);
     DSZ.Gen.allowBathroom = true;
     const Gn = DSZ.Gen;
@@ -472,6 +474,7 @@
     for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) {
       const o = W.getObj(x, y); if (!o) continue; const d = D[o.t], cx = x + 0.5 + (o.fit?.dx||0), cy = y + 0.5 + (o.fit?.dy||0);
       if (d.door) { const lab = o.open ? 'E  Close door' : (o.locked ? 'E  Locked' + (Inv.has(p.inv, 'crowbar') || Inv.has(p.inv, 'axe') ? ' (hold to pry)' : '') : 'E  Open door'); if (o.t === O.BGATE) consider('door', o, cx, cy, o.open ? 'E  Close gate' : 'E  Open gate', 1.9); else consider('door', o, cx, cy, lab, 1.9, 0.2); }
+      else if (d.wall || !W.canUseFixture(p,o)) continue;
       // A bed is a place to sleep first. World beds also hide loot underneath (they carry a
       // cont), which stays reachable through the same secondary 'T' key vehicles use, so the
       // sleep action is never shadowed by the container check.
@@ -511,7 +514,15 @@
         const o = f.ref;
         if (!o.open && o.locked) {
           if (Inv.has(p.inv, 'crowbar') || Inv.has(p.inv, 'axe')) { S.prying = { o, t: 0, total: 2.4 }; Game.toast(S, 'Prying the door...'); } else { A.play('thud', f.x, f.y, 0.6); E.noise(S, f.x, f.y, 6); Game.toast(S, 'Locked. Smash it or find a crowbar.'); }
-        } else { o.open = !o.open; if (!o.open) Game.closeDoorForQuest(S, o); W.refresh(o.x, o.y); A.play('door', f.x, f.y, 0.9); E.noise(S, f.x, f.y, 4); }
+        } else {
+          if (o.partition && o.open && [p,S.dog,...S.zombies].some(e=>e && !e.dead &&
+              Math.abs(e.x-o.x-.5)<.5+(e.r||.27) && Math.abs(e.y-o.y-.5)<.5+(e.r||.27))) {
+            Game.toast(S,'Doorway blocked'); return;
+          }
+          o.open = !o.open;
+          if (!o.open && !o.partition) Game.closeDoorForQuest(S, o);
+          W.refresh(o.x, o.y); A.play('door', f.x, f.y, 0.9); E.noise(S, f.x, f.y, 4);
+        }
         break;
       }
       case 'cont': case 'corpse': {
@@ -908,7 +919,8 @@
     S.focus = (p.dead || S.build.active) ? null : findFocus(S);
     if (S.search) {
       const s = S.search, d = Math.hypot((s.o.x !== undefined ? s.o.x + (s.kind === 'cont' ? 0.5 : 0) : 0) - p.x, (s.o.y !== undefined ? s.o.y + (s.kind === 'cont' ? 0.5 : 0) : 0) - p.y);
-      if (d > 2.6 || p.moving && s.t > 0.05 && Math.hypot(p.vx, p.vy) > 1.4) { S.search = null; }
+      if (d > 2.6 || (s.kind==='cont' && !W.canUseFixture(p,s.o)) ||
+          p.moving && s.t > 0.05 && Math.hypot(p.vx, p.vy) > 1.4) { S.search = null; }
       else { s.t += dt; if (s.t >= s.total) { Game.finishSearch(S, s); S.search = null; } }
     } else if (S.prying) {
       const s = S.prying; if (!In.down('KeyE') || Math.hypot(s.o.x + 0.5 - p.x, s.o.y + 0.5 - p.y) > 2.4) { S.prying = null; }
@@ -938,7 +950,7 @@
   // key T on a bed: reach the loot under a world bed without losing the sleep action.
   // Beds without a cont (player-built) have nothing to search.
   Game.searchBed = function (S, o) {
-    const d = D[o.t]; if (!d || !d.cont) return false;
+    const d = D[o.t]; if (!d || !d.cont || !W.canUseFixture(S.player,o)) return false;
     if (o.grid) { DSZ.UI.openLoot(d.cont.name, o.grid, o); return true; }
     S.search = { kind: 'cont', o, t: 0, total: 0.5 + (d.cont.w * d.cont.h) * 0.045 };
     return true;
@@ -1534,6 +1546,8 @@
         phase: S.objectives.phase, buildBase: S.objectives.buildBase, built: S.objectives.built, repaired: S.objectives.repaired },
       v: 1, seed: S.seed, hour: S.hour, day: S.day, difficulty: S.difficulty || 'normal', stats: S.stats,
       bathroom: DSZ.Gen.hasBathroom ? 1 : 0,
+      starterRooms: DSZ.Gen.starterRooms || 0,
+      townRooms: DSZ.Gen.townRooms ? 1 : 0,
       weather: { rain: S.weather.rain, wetRoad: S.weather.wetRoad || 0, target: S.weather.target, snow: S.weather.snow || 0, targetSnow: S.weather.targetSnow || 0, front: S.weather.front, phase: S.weather.phase, dur: S.weather.dur, pt: S.weather.pt, peak: S.weather.peak, anom: S.weather.anom || 0 }, snowCover: S.snowCover || 0,
       player: { x: p.x, y: p.y, hp: p.hp, food: p.food, water: p.water, stamina: p.stamina, energy: p.energy, infection: p.infection, bleed: p.bleed, broken: p.broken, inv: p.inv, lightOn: p.lightOn, appearance: p.appearance, wet: p.wet || 0 },
       dog: S.dog ? { x: S.dog.x, y: S.dog.y, ang: S.dog.ang, name: S.dog.name, bond: S.dog.bond, unfed: S.dog.unfed, stay: !!S.dog.stay } : null,

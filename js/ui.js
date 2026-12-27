@@ -1187,7 +1187,11 @@
       const sig = S.toasts.map(t => t.text + t.kind).join('|'); if (sig !== toastSig) { toastSig = sig; els.toasts.innerHTML = S.toasts.map(t => '<div class="toast ' + t.kind + '">' + t.text + '</div>').join(''); }
       if (UI.open.win) { if (UI.open.tab === 'inv' && !UI.drag) { renderCondition(); } else if (UI.open.tab === 'craft') { /* only when the recipe availability actually changed */ if (!UI.drag) { const cs = craftSig(); if (cs !== UI._csig) { UI._csig = cs; renderCraft(); } } } else if (UI.open.tab === 'build') { if (!UI.drag) { const bs = buildSigUI(); if (bs !== UI._bsig) { UI._bsig = bs; renderBuildTab(); } } } if (UI.open.tab === 'inv' && !UI.drag) { const sg = invSig(); if (sg !== UI._isig) { UI._isig = sg; renderInv(); } } }
       if (UI.open.map) drawBigMap();
-      if (UI.loot && UI.open.win && UI.loot.owner) { const o = UI.loot.owner, ox = o.x !== undefined ? (o.t !== undefined && o.hp !== undefined ? o.x + 0.5 : o.x) : p.x, oy = o.y !== undefined ? (o.t !== undefined && o.hp !== undefined ? o.y + 0.5 : o.y) : p.y; if (Math.hypot(ox - p.x, oy - p.y) > 3.6) { UI.closeWin(); } }
+      if (UI.loot && UI.open.win && UI.loot.owner) {
+        const o=UI.loot.owner, fixture=DSZ.OBJDEF[o.t]?.cont;
+        const ox=(o.x??p.x)+(fixture ? .5 : 0), oy=(o.y??p.y)+(fixture ? .5 : 0);
+        if (Math.hypot(ox-p.x,oy-p.y)>3.6 || (fixture && !W.canUseFixture(p,o))) UI.closeWin();
+      }
     }
     // prompt
     const f = S.focus, pr = els.prompt;

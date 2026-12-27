@@ -33,6 +33,35 @@
   }
 
   function baseArt(x, mat, rng) {
+    if (mat.startsWith('plaster_') || mat==='bath_ceramic') {
+      const bath=mat==='bath_ceramic';
+      const wash=x.createLinearGradient(0,0,0,WH);
+      const tone=bath ? ['#b0c1bf','#829a99'] :
+        mat==='plaster_sage' ? ['#9ca796','#768476'] :
+        mat==='plaster_mist' ? ['#b0bec1','#85969b'] :
+        mat==='plaster_clay' ? ['#d4b69f','#aa8574'] : ['#d5c6aa','#b09f84'];
+      wash.addColorStop(0,tone[0]); wash.addColorStop(1,tone[1]);
+      x.fillStyle=wash; x.fillRect(0,0,AW,WH);
+      if (bath) {
+        x.fillStyle='#84918e'; x.fillRect(0,21,64,WH-21);
+        for (let j=0;j<7;j++) for(let i=-1;i<4;i++) {
+          const a=i*16+(j%2)*8,y=22+j*11;
+          x.fillStyle=j===1?'#557d79':rng()<.5?'#ced6ca':'#c3d0c8';
+          x.fillRect(a,y,15.2,10.2);
+          x.fillStyle='#ffffff44'; x.fillRect(a,y,15,1);
+        }
+      } else {
+        for (let i=0;i<230;i++) {
+          x.fillStyle=i%2?'#462f1c0c':'#f8ebd412';
+          x.fillRect(rng()*64,rng()*WH,1+rng()*2,rng()*3);
+        }
+      }
+      x.fillStyle='#473628'; x.fillRect(0,WH-6,64,6);
+      x.fillStyle=bath?'#6a8c88':'#816348'; x.fillRect(0,WH-5,64,3);
+      x.fillStyle='#e3d7c1'; x.fillRect(0,WH-6,64,1); x.fillRect(0,0,64,3);
+      x.fillStyle='#301f193b'; x.fillRect(0,3,64,2);
+      return;
+    }
     const c = COL[mat] || COL.block, v = 0.9 + rng() * 0.2;
     x.fillStyle = rgb(c, v); x.fillRect(0, 0, AW, WH);
     if (mat.indexOf('siding') === 0) {
@@ -236,7 +265,22 @@
   }
 
   function interior(x, detail, v) {
-    if (detail === 'clock') {
+    if (detail==='mirror') {
+      x.fillStyle='#322e2b77'; x.fillRect(6,15,51,43);
+      x.fillStyle='#726250'; x.fillRect(8,13,47,41);
+      const glass=x.createLinearGradient(10,15,50,53);
+      glass.addColorStop(0,'#78929b'); glass.addColorStop(.4,'#c7dad9'); glass.addColorStop(1,'#76838a');
+      x.fillStyle=glass; x.fillRect(11,16,41,35);
+      x.fillStyle='#efffff60'; x.beginPath(); x.moveTo(12,40); x.lineTo(30,16);
+      x.lineTo(39,16); x.lineTo(13,49); x.fill();
+      x.fillStyle='#d2cebd'; x.fillRect(6,53,51,3);
+    } else if (detail === 'backsplash') {
+      x.fillStyle='#69796f'; x.fillRect(0,29,64,33);
+      for (let j=0;j<4;j++) for (let i=0;i<4;i++) {
+        x.fillStyle=(i+j)%3 ? '#d2ceb3' : '#b9c8b7';
+        x.fillRect(i*16,30+j*8,15,7);
+      }
+    } else if (detail === 'clock') {
       x.save(); x.translate(32,27);
       for (const [r,color] of [[15,'#352820'],[12,'#e1d7b8']]) {
         x.fillStyle=color; x.beginPath(); x.arc(0,0,r,0,Math.PI*2); x.fill();
@@ -245,6 +289,25 @@
       for (let i=0;i<12;i++) { x.fillRect(-1,-11,2,2); x.rotate(Math.PI/6); }
       x.rotate(v*.9); x.fillRect(-1,-9,2,10); x.rotate(2.2); x.fillRect(-1,-6,2,7);
       x.restore();
+    } else if (detail==='sailboat') {
+      x.fillStyle='#372a20'; x.fillRect(8,18,48,32);
+      x.fillStyle='#e3d6b7'; x.fillRect(11,21,42,26);
+      x.fillStyle='#e7ae80'; x.fillRect(13,23,38,22);
+      x.fillStyle='#477484'; x.fillRect(13,36,38,9);
+      x.fillStyle='#352e2a'; x.fillRect(31,25,1,14);
+      x.beginPath(); x.moveTo(22,38); x.lineTo(42,38); x.lineTo(38,41); x.lineTo(26,41); x.fill();
+      x.fillStyle='#fff0ce'; x.beginPath(); x.moveTo(30,26); x.lineTo(30,36); x.lineTo(21,36);
+      x.moveTo(33,28); x.lineTo(33,36); x.lineTo(40,36); x.fill();
+    } else if (detail==='flowers') {
+      x.fillStyle='#583b29'; x.fillRect(15,13,34,41);
+      x.fillStyle='#d2b686'; x.fillRect(17,15,30,37);
+      x.fillStyle='#404f48'; x.fillRect(19,17,26,33);
+      for (const [a,y,c] of [[25,28,'#dd885b'],[37,30,'#f7cf71'],[33,23,'#f1dfb8']]) {
+        x.strokeStyle='#829655'; x.beginPath(); x.moveTo(32,40); x.lineTo(a,y); x.stroke();
+        x.fillStyle=c; x.beginPath(); x.arc(a,y,4,0,Math.PI*2); x.fill();
+        x.fillStyle='#78402c'; x.fillRect(a-1,y-1,2,2);
+      }
+      x.fillStyle='#91b6b2'; x.fillRect(28,36,8,10); x.fillRect(26,38,12,6);
     } else if (detail === 'landscape') {
       x.fillStyle='#231a1977'; x.fillRect(10,21,48,32);
       x.fillStyle='#553720'; x.fillRect(8,18,48,32);
@@ -332,17 +395,26 @@
   }
   Walls.art = function (mat, kind, v, detail) {
     const [c, x] = U.canvas2d(AW, WH);
+    if (mat.includes('|')) {
+      const [left,right]=mat.split('|');
+      x.drawImage(Walls.art(left,kind,v,detail),0,0);
+      x.drawImage(Walls.art(right,kind,v,detail),AW/2,0,AW/2,WH,AW/2,0,AW/2,WH);
+      return c;
+    }
     const rng = U.mulberry32((mat.length * 7919 + v * 104729 + kind.length * 31337) >>> 0);
     baseArt(x, mat, rng);
     const trim = mat.indexOf('int_') === 0 ? '#554a40' : (v & 1 ? '#d8d4c6' : '#2e2a26');
     if (kind === 'window') windowArt(x, rng, v===2 && detail?.startsWith('drape') ? 0 : v & 3, trim);
     else if (kind === 'boarded') boardedArt(x, rng, trim);
     else if (kind === 'door') doorArt(x, rng, v & 3, false);
-    else if (kind === 'doorOpen') doorArt(x, rng, v & 3, true);
+    else if (kind === 'doorOpen') {
+      doorArt(x, rng, v & 3, true);
+      if (detail==='interiorDoor') x.clearRect(19,16,35,WH-16);
+    }
     else if (kind === 'store') storeArt(x, rng, v);
     else if (kind === 'garage') garageArt(x, rng);
     if (mat==='bwood' || mat==='bmetal') fortification(x,mat==='bmetal',kind,Number(detail)||0);
-    else if (detail && !interior(x,detail,v)) facade(x, kind, detail, rng, v);
+    else if (detail && detail!=='interiorDoor' && !interior(x,detail,v)) facade(x, kind, detail, rng, v);
     return c;
   };
 
@@ -395,16 +467,38 @@
   }
   // A 60% core with short arms to adjoining tiles. Anchor perimeter walls
   // under the eaves; centre partitions on the original collision grid.
-  Walls.slim = function (left,right,color,mask,ax,ay,wallS,wallE) {
-    const key=['slim',idFor(left),idFor(right),color,mask,ax,ay,+!!wallS,+!!wallE].join(',');
+  Walls.slim = function (left,right,color,mask,ax,ay,wallS,wallE,partition,cut,kind) {
+    const key=['slim',idFor(left),idFor(right),color,mask,ax,ay,+!!wallS,+!!wallE,partition,cut,kind].join(',');
     if (joined.has(key)) return joined.get(key);
     const [c,x]=U.canvas2d(64,WH+32);
-    const l=ax*.2, r=l+.6, t=ay*.2, b=t+.6;
+    const inset=partition ? .34 : .2, width=1-2*inset;
+    const l=ax*inset, r=l+width, t=ay*inset, b=t+width;
     const west=mask&1, east=mask&2, north=mask&4, south=mask&8;
-    const x0=west?0:l, x1=east?1:r, y0=north?0:t, y1=south?1:b;
+    // The high bits extend partition ends across the .4-tile shell recess.
+    const x0=mask&16?-.4:west?0:l, x1=mask&32?1.4:east?1:r;
+    const y0=mask&64?-.4:north?0:t, y1=mask&128?1.4:south?1:b;
     // Crop along the sheared face rather than squeezing doors and windows.
     function face(img,from,to,offset,flip) {
       if (!img || to<=from) return;
+      if (cut) {
+        const x1=32+(flip ? offset-to : from-offset)*32;
+        const y1=WH-cut+(offset+(flip?to:from))*16;
+        const dx=(to-from)*32, dy=dx*(flip?-.5:.5);
+        x.save(); x.beginPath(); x.moveTo(x1,y1-.5); x.lineTo(x1+dx,y1+dy-.5);
+        x.lineTo(x1+dx,y1+dy+cut); x.lineTo(x1,y1+cut); x.closePath(); x.clip();
+        x.drawImage(img,flip?offset*32:(1-offset)*32,offset*16);
+        x.restore(); return;
+      }
+      if (from<0 || to>1) {
+        const start=flip?1-to:from, width=(to-from)*32;
+        const dx=32+(flip?offset-to:from-offset)*32;
+        x.save();
+        x.translate(dx,offset*16+(flip?-1:1)*start*16);
+        x.transform(width/32,(flip?-1:1)*(width-32)/64,0,1,0,0);
+        x.drawImage(img,0,0);
+        x.restore();
+        return;
+      }
       const start=flip?1-to:from, width=(to-from)*32;
       const dx=32+(flip?offset-to:from-offset)*32;
       x.drawImage(img,start*32,0,width,WH+16,dx,offset*16,width,WH+16);
@@ -419,11 +513,21 @@
       face(right,y0,t,r,true); face(right,b,y1,r,true);
       if (!wallE) face(right,t,b,1,true);
     }
+    if (cut) {
+      x.translate(0,WH-cut);
+      if (kind==='doorOpen') {
+        x.clearRect(0,-WH,64,WH+64);
+        x.setTransform(.5,.25,-.5,.25,32,WH);
+        x.fillStyle='#724a2e'; x.fillRect(0,20,64,24);
+        x.fillStyle='#c19765'; x.fillRect(0,21,64,3);
+        joined.set(key,c); return c;
+      }
+    }
     if (color) {
       x.beginPath();
       for (const [u,v] of [[l,y0],[r,y0],[r,t],[x1,t],[x1,b],[r,b],
         [r,y1],[l,y1],[l,b],[x0,b],[x0,t],[l,t]]) x.lineTo(32+(u-v)*32,(u+v)*16);
-      x.closePath(); x.fillStyle=color; x.fill();
+      x.closePath(); x.fillStyle=cut ? (partition?'#8a7966':'#50453e') : color; x.fill();
       x.lineWidth=1; x.strokeStyle='#ffffff1a'; x.stroke();
     }
     joined.set(key,c);
