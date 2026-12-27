@@ -1668,50 +1668,44 @@
       ctx.fillStyle = '#e8c66a'; ctx.beginPath(); ctx.arc(bead[0], bead[1], 0.8, 0, 7); ctx.fill();
     } },
     // Hunting rifle with a moving bolt above the walnut stock.
-    rifle: { len: 0.56, th: 3, grip: 3, muzzleT: 0.9, draw: W => {
-      const { segT, P0, seg, hl, ctx, TOT, dark, wood } = W;
-      const steel = '#2b2e31', pale = '#b9bec4';
-      // Screen-vertical offsets: world-down always projects straight down, so under-barrel
-      // and sight parts never swing to the side when the weapon axis turns vertical (~45 deg).
-      const V = (t, n) => { const q = P0(t, 0); return [q[0], q[1] + n]; };
-      const segV = (t0, t1, n0, n1, w, c) => { const A2 = V(t0, n0), B2 = V(t1, n1); seg(A2[0], A2[1], B2[0], B2[1], w, c); };
-      // one continuous wooden stock from butt to wrist
-      const stock = [
-        P0(TOT * -0.34, -2), P0(TOT * -0.26, -2.1), P0(TOT * -0.12, -1.05),
-        P0(TOT * -0.04, -1.1), P0(TOT * -0.04, 0.65), P0(TOT * -0.1, 2.9),
-        P0(TOT * -0.2, 2.2), P0(TOT * -0.34, 2)
-      ];
-      ctx.fillStyle = wood; ctx.beginPath(); ctx.moveTo(stock[0][0], stock[0][1]);
-      for (let i = 1; i < stock.length; i++) ctx.lineTo(stock[i][0], stock[i][1]);
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1; ctx.stroke();
-      // rubber butt pad and a subtle comb highlight
-      segT(TOT * -0.35, TOT * -0.33, -1.6, 1.6, 1.6, '#18181a');
-      const c0 = P0(TOT * -0.3, -1.9), c1 = P0(TOT * -0.12, -0.95);
-      seg(c0[0], c0[1], c1[0], c1[1], 0.8, 'rgba(220,180,120,0.3)');
-      // three short checkering lines at the wrist
-      for (const t of [-0.2, -0.17, -0.14]) {
-        const a2 = P0(TOT * t, -0.8), b2 = P0(TOT * (t + 0.012), 1.6);
-        seg(a2[0], a2[1], b2[0], b2[1], 0.6, 'rgba(50,32,18,0.55)');
-      }
-      // wooden receiver continuous with the stock, dark bolt handle below it
-      segT(TOT * -0.06, TOT * 0.24, 0, 0, 2.8, wood);
-      const bolt = TOT * (.105 - .145 * W.action);
-      segV(bolt - 1, bolt + TOT * .16, -1.3, -1.3, 1.35, '#9ca7ae');
-      const bolt0 = V(bolt, -.9), bolt1 = V(bolt + 1.5, 2 - 5 * W.action);
-      seg(bolt0[0], bolt0[1], bolt1[0], bolt1[1], 0.8, steel);
-      ctx.fillStyle = steel; ctx.beginPath(); ctx.arc(bolt1[0], bolt1[1], 1.35, 0, 7); ctx.fill();
-      // fore-end and barrel: the fore-end sits below the barrel at every heading
-      segV(TOT * 0.24, TOT * 0.64, 1.2, 1.2, 2, wood);
-      for (const t of [0.32, 0.42, 0.52]) segV(TOT * t, TOT * t, 0.6, 1.8, 0.6, '#4a3220');
-      segT(TOT * 0.24, TOT * 0.9, 0, 0, 1.4, steel);
-      // iron sights: rear notch and front post + pale bead, both above the barrel
-      segV(TOT * 0.22, TOT * 0.22, -0.5, -2.2, 1, steel);
-      segV(TOT * 0.19, TOT * 0.25, -2.2, -2.2, 0.8, steel);
-      segV(TOT * 0.86, TOT * 0.86, -0.5, -2.2, 1, steel);
-      const bead = V(TOT * 0.86, -2.3);
-      ctx.fillStyle = pale; ctx.beginPath(); ctx.arc(bead[0], bead[1], 0.6, 0, 7); ctx.fill();
-      hl(V(TOT * 0.28, -0.7)[0], V(TOT * 0.28, -0.7)[1], V(TOT * 0.82, -0.7)[0], V(TOT * 0.82, -0.7)[1], 0.6);
+    rifle: { len: .56, th: 3, grip: 3, muzzleT: .9, visualMuzzleT: .99, draw: W => {
+      const { P0, V, ctx, TOT, muzzleT, action } = W;
+      const stock=(t,n)=>P0(TOT*t,n), at=(t,n)=>V(TOT*t,n);
+      const line=(a,b,w,col)=>{
+        ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b);
+        ctx.lineWidth=w; ctx.strokeStyle=col; ctx.stroke();
+      };
+      // Round the comb into the grip and leave room for the cheek above it.
+      const walnut=ctx.createLinearGradient(...stock(-.23,-2),...stock(-.23,3));
+      walnut.addColorStop(0,'#bb7c48'); walnut.addColorStop(.52,'#884728'); walnut.addColorStop(1,'#532d20');
+      ctx.beginPath(); ctx.moveTo(...stock(-.35,-1.7));
+      ctx.bezierCurveTo(...stock(-.21,-2.5),...stock(-.18,-.46),...stock(-.045,-.85));
+      ctx.lineTo(...stock(.08,-.85)); ctx.lineTo(...stock(.08,1.52));
+      ctx.quadraticCurveTo(...stock(-.01,1.38),...stock(-.05,3.3));
+      ctx.lineTo(...stock(-.115,3.12));
+      ctx.quadraticCurveTo(...stock(-.115,1.38),...stock(-.345,3.02));
+      ctx.closePath(); ctx.strokeStyle='#321e17'; ctx.lineWidth=.95; ctx.stroke();
+      ctx.fillStyle=walnut; ctx.fill();
+      line(stock(-.35,-1.72),stock(-.345,3),1.22,'#1c1c20');
+      line(stock(-.31,-1.34),stock(-.18,-.88),.38,'#db9e68');
+      // Continuous walnut bedding below the blued barrel.
+      line(at(.015,1),at(.58,1.14),3.12,'#40251b');
+      line(at(.015,1),at(.58,1.14),2.36,'#975634');
+      line(at(.27,1.48),at(.565,1.58),.42,'#cb8854');
+      line(at(.17,0),at(muzzleT,0),2.12,'#171b21');
+      line(at(.19,-.32),at(muzzleT-.018,-.32),.68,'#687480');
+      line(at(-.015,-.36),at(.245,-.36),2.76,'#242a31');
+      // The bolt slides along the barrel, with the knob lifting on extraction.
+      const bolt=.10-.145*action, knob=at(bolt-.032,1.65-4.9*action);
+      line(at(bolt,-.87),at(bolt+.125,-.87),1.06,'#939ea7');
+      line(at(bolt,-1.17),at(bolt+.11,-1.17),.34,'#dbe1e3');
+      line(at(bolt,-.73),knob,.91,'#191b20');
+      ctx.fillStyle='#24282e'; ctx.beginPath(); ctx.arc(...knob,.98,0,7); ctx.fill();
+      line([knob[0]-.29,knob[1]-.42],[knob[0]+.12,knob[1]-.42],.35,'#9da6ae');
+      line(at(.215,-1.72),at(.255,-1.72),1.08,'#15191d');
+      const post=muzzleT-.045;
+      line(at(post,-.55),at(post,-2.04),.85,'#171a1f');
+      line(at(post,-2.05),at(post,-2.2),.67,'#deb675');
     } },
     // Modern assault rifle: collapsible stock, flat-top rail, vented handguard, muzzle brake,
     // curved magazine, pistol grip and a small reflex sight. Drawn in weapon space like the
