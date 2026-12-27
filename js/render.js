@@ -1847,17 +1847,17 @@
       seg(...tip(.2,-3.5), ...tip(3.2,-3.5), 1.4, '#515965');
       hl(V(TOT * 0.05, -0.5)[0], V(TOT * 0.05, -0.5)[1], V(TOT * 0.42, -0.5)[0], V(TOT * 0.42, -0.5)[1], 0.6);
     } },
-    spear: { len: 1.05, th: 2.4, draw: W => {
-      const { segT, P0, hl, ctx, TOT, V } = W;
+    spear: { len: .78, th: 2.4, draw: W => {
+      const { segT, P0, hl, ctx, TOT } = W;
       segT(TOT * -.27, TOT * 0.84, 0, 0, 2.2, '#a07c48'); // long shaft
       segT(TOT*.74,TOT*.84,0,0,2.8,'#533822');
       for (const t of [.75,.8]) segT(TOT*t,TOT*t+.5,-1.1,1.1,.7,'#dbbd85');
-      const t0 = V(TOT * 0.84, -2.2), tm = V(TOT * 1.08, 0), t1 = V(TOT * 0.84, 2.2);
+      const t0 = P0(TOT * 0.84, -2.2), tm = P0(TOT * 1.08, 0), t1 = P0(TOT * 0.84, 2.2);
       ctx.fillStyle = '#c0c6ca'; ctx.beginPath();
       ctx.moveTo(t0[0], t0[1]); ctx.lineTo(tm[0], tm[1]); ctx.lineTo(t1[0], t1[1]); ctx.closePath(); ctx.fill(); // leaf tip
       ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 0.9; ctx.stroke();
-      hl(...V(TOT*.84,.8), ...tm, 1);
-      hl(V(TOT * 0, -0.6)[0], V(TOT * 0, -0.6)[1], V(TOT * 0.78, -0.6)[0], V(TOT * 0.78, -0.6)[1], 0.7);
+      hl(...P0(TOT*.84,.8), ...tm, 1);
+      hl(...P0(0,-.6),...P0(TOT*.78,-.6),.7);
     } },
     bat: { len: 0.58, th: 2.8, draw: W => {
       const { segT, P0, V, hl, TOT, th, col } = W;
