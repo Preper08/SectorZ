@@ -443,7 +443,9 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // top of a low shoe. Tuck the last stretch inside the footwear: deep boots hide more of it,
     // low shoes just a little. Bare feet keep the full leg.
     const id = spec.feetId;
-    const tuck = (id === 'boots' || id === 'policeboots' || id === 'milboots' || id === 'clericalshoes' || id === 'santaboots') ? 0.93
+    const shortBoot = id === 'boots' && spec.legsId === 'shorts';
+    const tuck = shortBoot ? 0.61
+      : (id === 'boots' || id === 'policeboots' || id === 'milboots' || id === 'clericalshoes' || id === 'santaboots') ? 0.93
       : (id === 'sneakers' || id === 'runners' || id === 'casualshoes') ? 0.92 : 1;
     // Capsule radii are in sprite pixels (SC) while height is in world units (ZU), so a capsule
     // centred on the z=0 ankle reaches below the floor. Lift the ground contact per footwear so
@@ -472,10 +474,10 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // Only shorts leave a bare stretch between the hem and a tall boot that needs the boot
     // colour. With no trousers at all the whole leg is skin, so recolouring it turned a naked
     // crouching player into two solid boot-coloured legs.
-    const bootSkinBridge = (id === 'boots' || id === 'policeboots' || id === 'milboots') && spec.legsId !== 'bare';
+    const bootSkinBridge = (id === 'policeboots' || id === 'milboots') && spec.legsId !== 'bare';
     lg(legJ, lcap, pr, bootSkinBridge && J.crouch ? shoes : skin, pants, legR);
     const fw = FOOTWEAR_FIGS[id] || FOOTWEAR_FIGS.barefoot;
-    fw(shoeJ, cap, pr, skin, shoes, shinDepth(spec, groundJ, pr), J.crouch ? 0.8 : 1);
+    fw(shoeJ, cap, pr, skin, shoes, shinDepth(spec, groundJ, pr), J.crouch ? 0.8 : 1, shortBoot);
   }
 
   // torso: pelvis-to-neck capsule + shoulder line + shorts hip piece, plus the clothing
@@ -1464,23 +1466,25 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       });
     },
     // boots: shaft + laces + foot + heel + dark sole, both legs
-    boots: (J, cap, pr, skin, shoes, shin, sc) => {
+    boots: (J, cap, pr, skin, shoes, shin, sc, shortBoot) => {
       const s = sc === undefined ? 1 : sc;
       [[J.kneeL, J.footL, shin && shin.L], [J.kneeR, J.footR, shin && shin.R]].forEach(([kne, ft, sd]) => {
-        // A shoe wraps the ankle, so it has to be in front of whatever the leg drew there. The
-        // shin depth already accounts for how far up the leg that capsule reaches, which is the
-        // whole difference between shorts and trousers.
-        // A crouched shin bends toward the camera, so its average depth can exceed the ankle's;
-        // sort the shaft in front of the WHOLE shin or bare skin shows through the boot.
+        const t0 = lerp3(kne, ft, shortBoot ? 0.55 : J.crouch ? 0.3 : 0.02);
         const front = Math.max(pr(ft).d, pr(kne).d, sd || -Infinity) + 0.05;
-        // shaft: from below the knee to the ankle. In a crouch the knee folds forward and the
-        // lower leg becomes very short, so a full-length shaft covered almost all of it and the
-        // boots read as knee-high wellingtons over the trousers. Leave the upper shin visible.
-        const t0 = lerp3(kne, ft, J.crouch ? 0.3 : 0.02), t1 = ft;
-        cap([t0[0], t0[1], t0[2] + 0.01 * s], [t1[0], t1[1], t1[2] + 0.015 * s], 0.079 * s, shoes, { d: front });
-        // laces: cross stitches down the front of the shaft (kept inside the shorter crouch shaft)
-        const l0 = lerp3(kne, ft, J.crouch ? 0.52 : 0.3), l1 = lerp3(kne, ft, J.crouch ? 0.24 : 0.08);
-        cap([l0[0], l0[1], l0[2] + 0.012 * s], [l1[0], l1[1], l1[2] + 0.012 * s], 0.026 * s, shoes, { lace: true, d: front + 0.01 });
+        if (shortBoot) {
+          // Follow the calf even when the knee bends. The bare shin ends
+          // just inside the leather rather than continuing through the heel.
+          const rim=lerp3(t0,ft,.14), ankle=lerp3(t0,ft,.86);
+          cap(t0,ankle,.076*s,shoes,{d:front});
+          cap(t0,rim,.081*s,shoes.map(v=>v*.68),{d:front+.004});
+          const toe=[ft[0]+.12*s,ft[1],ft[2]+.035*s];
+          cap(ankle,toe,.057*s,shoes,{d:front+.006});
+          if (pr(toe).y>pr(ft).y) cap(rim,ankle,.024*s,shoes,{lace:true,d:front+.012});
+        } else {
+          cap([t0[0], t0[1], t0[2] + 0.01 * s], [ft[0], ft[1], ft[2] + 0.015 * s], 0.079 * s, shoes, { d: front });
+          const l0 = lerp3(kne, ft, J.crouch ? 0.52 : 0.3), l1 = lerp3(kne, ft, J.crouch ? 0.24 : 0.08);
+          cap([l0[0], l0[1], l0[2] + 0.012 * s], [l1[0], l1[1], l1[2] + 0.012 * s], 0.026 * s, shoes, { lace: true, d: front + 0.01 });
+        }
         // foot: ankle to toe box as one piece, plus a heel block behind
         cap([ft[0] - 0.055 * s, ft[1], ft[2] + 0.025 * s], [ft[0] + 0.135 * s, ft[1], ft[2] + 0.025 * s], 0.05 * s, shoes, { d: front });
         cap([ft[0] - 0.06 * s, ft[1], ft[2] + 0.018 * s], [ft[0] - 0.025 * s, ft[1], ft[2] + 0.045 * s], 0.042 * s, [shoes[0] * 0.85, shoes[1] * 0.85, shoes[2] * 0.85], { d: front });
