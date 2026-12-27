@@ -28,7 +28,7 @@
   const HEAD_R = 0.119;
   const HEAD_Z = SHOULDER_H + 0.155;          // head carried high, on an upright neck
   const HEAD_X = 0.235;
-  const CH_SCALE = 0.9;                       // matches characters in render.js
+  const DOG_SCALE = .79, DETAIL = 2;
 
   const COAT = [250, 250, 248], COAT_DARK = [207, 214, 224];
 
@@ -77,9 +77,9 @@
       const knee = [lx + swing*.48 + (front ? -.022 : .035), ly, .107 + lift*.54];
       const foot = [lx + swing + (sit && !front ? .096 : 0), ly, lift+.019];
       const fur = (ca-sa)*side < 0 ? COAT_DARK : COAT;
-      cap([lx, ly, (front ? bodyZ : rump)-.032], knee, front ? .033 : .043, fur);
-      cap(knee, foot, .023, fur);
-      cap(foot, [foot[0]+.034,ly,foot[2]], .024, fur);
+      const pa=pr([lx,ly,(front ? bodyZ : rump)-.014]), pb=pr(foot);
+      const joint=pr(knee), toe=pr([foot[0]+.031,ly,foot[2]]);
+      parts.push({pa,pb,joint,toe,w:front ? 3.2 : 4.1,col:fur,d:(pa.d+pb.d)/2});
     }
 
     // neck: rises steeply from the chest. This separation is what stops the head merging into
@@ -94,21 +94,22 @@
 
     const wag = Math.sin(ph) * (happy ? .165 : alert ? .012 : .065);
     const bend = [-.285,wag*.45,rump+.093], curl = [-.248,wag,rump+.175];
-    cap([-.18,0,rump+.01],bend,.032,COAT);
-    cap(bend,curl,.027,COAT);
-    cap(curl,[-.17,wag,rump+.19],.021,COAT);
+    const root=pr([-.18,0,rump+.01]), tip=pr([-.17,wag,rump+.19]);
+    parts.push({pa:root,pb:tip,bend:pr(bend),curl:pr(curl),w:2.22,col:COAT,d:(root.d+tip.d)/2});
 
     parts.sort((a, b) => a.d - b.d);
 
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    for (const p of parts) for (const q of [p.pa, p.pb]) {
+    for (const p of parts) for (const q of [p.pa,p.pb,p.joint,p.toe,p.bend,p.curl]) {
+      if (!q) continue;
       x0 = Math.min(x0, q.x - p.w / 2); x1 = Math.max(x1, q.x + p.w / 2);
       y0 = Math.min(y0, q.y - p.w / 2); y1 = Math.max(y1, q.y + p.w / 2);
     }
     x0 = Math.min(x0, hp.x - hr - 4); x1 = Math.max(x1, hp.x + hr + 4);
     y0 = Math.min(y0, hp.y - hr - 4); y1 = Math.max(y1, hp.y + hr + 4);
     const pad = 7, w = Math.ceil(x1 - x0) + pad * 2, h = Math.ceil(y1 - y0) + pad * 2;
-    const [cv, x] = U.canvas2d(w, h);
+    const [cv, x] = U.canvas2d(w*DETAIL, h*DETAIL);
+    x.scale(DETAIL,DETAIL);
     const ox = pad - x0, oy = pad - y0;
     x.translate(ox, oy); x.lineCap = 'round'; x.lineJoin = 'round';
 
@@ -131,12 +132,10 @@
         if (front > -.2) ear(1.95,tip.y+1.9,'#e7a5a1');
       }
       // skull
-      x.fillStyle = 'rgba(0,0,0,0.5)'; x.beginPath(); x.arc(hp.x, hp.y, hr + 1, 0, 7); x.fill();
+      x.fillStyle = 'rgba(32,34,41,.45)'; x.beginPath(); x.arc(hp.x, hp.y, hr + .68, 0, 7); x.fill();
       const g = x.createRadialGradient(hp.x - hr * 0.35, hp.y - hr * 0.4, hr * 0.1, hp.x, hp.y, hr);
       g.addColorStop(0, rgb(COAT, 1.22)); g.addColorStop(1, rgb(COAT, 0.8));
       x.fillStyle = g; x.beginPath(); x.arc(hp.x, hp.y, hr, 0, 7); x.fill();
-      x.strokeStyle = 'rgba(0,0,0,0.32)'; x.lineWidth = 0.8;
-      x.beginPath(); x.arc(hp.x, hp.y, hr, 0, 7); x.stroke();
       if (front < -.42) return;
       const nose = face(.16,0,-.021);
       dot(face(.123,0,-.035),2.85,2.1,'#faf9f3');
@@ -151,20 +150,41 @@
       }
     };
 
-    // Outline the silhouette once so overlapping joints share a continuous coat.
-    for (const p of parts) {
-      x.lineWidth = p.w + 1.55; x.strokeStyle = 'rgba(32,34,41,0.58)';
-      x.beginPath(); x.moveTo(p.pa.x, p.pa.y); x.lineTo(p.pb.x, p.pb.y); x.stroke();
+    // One tapered contour through each knee, with the paw turned forward.
+    // Keep the same coat shading across the chest, back and shoulders.
+    const back=pr([0,0,bodyZ]);
+    const coat=x.createLinearGradient(0,back.y-3,0,back.y+6);
+    coat.addColorStop(0,'#fffefa'); coat.addColorStop(.56,'#f3f4f4'); coat.addColorStop(1,'#ced4df');
+    function paint(p,outline) {
+      const {pa:a,pb:b,joint:k,toe}=p;
+      const edge='rgba(32,34,41,.54)';
+      x.beginPath();
+      if (k) {
+        const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+        const nx=-dy/len,ny=dx/len,r=p.w*.5;
+        x.moveTo(a.x+nx*r,a.y+ny*r);
+        x.quadraticCurveTo(k.x+nx,k.y+ny,b.x+nx*.83,b.y+ny*.83);
+        x.arc(b.x,b.y,.83,Math.atan2(ny,nx),Math.atan2(ny,nx)-Math.PI,true);
+        x.quadraticCurveTo(k.x-nx,k.y-ny,a.x-nx*r,a.y-ny*r);
+        x.closePath();
+        const fur=p.col===COAT ? '#f5f5f3' : '#cdd4dd';
+        if (outline) { x.lineWidth=1.16; x.strokeStyle=edge; x.stroke(); }
+        else { x.fillStyle=fur; x.fill(); }
+        x.beginPath(); x.moveTo(b.x,b.y); x.lineTo(toe.x,toe.y);
+        x.strokeStyle=outline ? edge : fur; x.lineWidth=outline ? 3 : 1.84;
+      } else {
+        x.moveTo(a.x,a.y);
+        if (p.bend) x.bezierCurveTo(p.bend.x,p.bend.y,p.curl.x,p.curl.y,b.x,b.y);
+        else x.lineTo(b.x,b.y);
+        x.strokeStyle=outline ? edge : coat;
+        x.lineWidth=p.w+(outline ? 1.32 : 0);
+      }
+      x.stroke();
     }
+    for (const p of parts) paint(p,true);
     for (const p of parts) {
       if (!headDrawn && p.d > headDepth) { drawHead(); headDrawn = true; }
-      const col = p.col;
-      x.lineWidth = p.w; x.strokeStyle = rgb(col, 0.86);
-      x.beginPath(); x.moveTo(p.pa.x, p.pa.y); x.lineTo(p.pb.x, p.pb.y); x.stroke();
-      x.lineWidth = p.w * 0.6; x.strokeStyle = rgb(col, 1.1);
-      x.beginPath(); x.moveTo(p.pa.x - p.w * 0.1, p.pa.y - p.w * 0.12); x.lineTo(p.pb.x - p.w * 0.1, p.pb.y - p.w * 0.12); x.stroke();
-      x.lineWidth = p.w * 0.2; x.strokeStyle = 'rgba(255,255,255,0.16)';
-      x.beginPath(); x.moveTo(p.pa.x - p.w * 0.22, p.pa.y - p.w * 0.2); x.lineTo(p.pb.x - p.w * 0.22, p.pb.y - p.w * 0.2); x.stroke();
+      paint(p,false);
     }
     if (!headDrawn) drawHead();
 
@@ -175,6 +195,8 @@
   // tiny: the dog is small enough that its gait only needs a few frames to read as a trot.
   const cache = new Map();
   const NANG = 16, NGAIT = 16;
+  // Two full movement cycles at every angle fit in the original bitmap budget.
+  const MAX_SPRITES = 2 * NANG * NGAIT;
   function sprite(ang, gait, mode = 'trot') {
     const ai = ((Math.round(ang / (Math.PI * 2) * NANG) % NANG) + NANG) % NANG;
     const gi = Math.round(gait * NGAIT) % NGAIT;
@@ -182,8 +204,9 @@
     let s = cache.get(key);
     if (!s) {
       s = buildSprite(ai / NANG * Math.PI * 2, gi / NGAIT, mode);
-      cache.set(key, s);
-    }
+      if (cache.size >= MAX_SPRITES) cache.delete(cache.keys().next().value);
+    } else cache.delete(key);
+    cache.set(key, s);
     return s;
   }
   Dog.sprite = sprite;
@@ -490,8 +513,9 @@
     const i = [(d.x - d.y) * 32, (d.x + d.y) * 16];
     d.sprite = s;
     const ctx = ctxRef; if (!ctx) return;
-    ctx.save(); ctx.translate(i[0], i[1]); ctx.scale(CH_SCALE, CH_SCALE);
-    ctx.drawImage(s.c, -s.ox, -s.oy);
+    ctx.save(); ctx.translate(i[0], i[1]); ctx.scale(DOG_SCALE, DOG_SCALE);
+    ctx.imageSmoothingEnabled=true;
+    ctx.drawImage(s.c, -s.ox, -s.oy, s.c.width/DETAIL, s.c.height/DETAIL);
     ctx.restore();
   };
 
