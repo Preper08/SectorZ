@@ -399,8 +399,9 @@
     const lit = p.lightOn || (living && p.driving && p.driving.lightsOn);
     const vis = (7 + 10 * dl) * (lit && dl < 0.6 ? (living ? 1.9 : 1.35) : 1) * (p.running ? 1.25 : 1) * (p.sneak ? 0.6 : 1) * (p.crouch ? 0.45 : 1) * (S.player.driving ? 1.4 : 1);
     const staggerFar = S.activeZ > 45;
-    // Keep a simultaneous sighting from starting dozens of synthesized voices at once.
-    let alerts = 3;
+    // Keep a simultaneous sighting or a crowded horde from starting dozens of synthesized
+    // voices in the same frame - each one builds WebAudio nodes that outlive the sound.
+    let alerts = 3, groans = 4;
     S.zTick = ((S.zTick || 0) + 1) & 7;
     for (let zi = S.zombies.length - 1; zi >= 0; zi--) {
       const z = S.zombies[zi];
@@ -461,7 +462,7 @@
           }
         }
       }
-      z.groan -= dt; if (z.groan <= 0) { z.groan = (z.state === 'chase' ? 4 : 11) + Math.random() * 10; if (dist < 24) A.play('groan', z.x, z.y, z.state === 'chase' ? 0.8 : 0.45); }
+      z.groan -= dt; if (z.groan <= 0) { z.groan = (z.state === 'chase' ? 4 : 11) + Math.random() * 10; if (dist < 24 && groans > 0) { groans--; A.play('groan', z.x, z.y, z.state === 'chase' ? 0.8 : 0.45); } }
       // --- decide movement
       let mx = 0, my = 0, spd = 0, bashTarget = null;
       const T = ZT[z.type];

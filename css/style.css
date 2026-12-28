@@ -39,6 +39,11 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 #hud.player-open #vitals .vrow b { font-size: 9px; }
 #hud.player-open #vitals #status { display: none; }
 #hud.player-open #toasts, #hud.player-open #prompt, #hud.player-open #hintbar, #hud.player-open #quest { visibility: hidden; }
+/* On narrow/short windows the compact vitals block would sit on top of the appearance controls.
+   The Player window already shows the same numbers in Condition, so hide the duplicate HUD there. */
+@media (max-width: 530px), (max-width: 600px) and (max-height: 620px) {
+  #hud.player-open #vitals { visibility: hidden; }
+}
 .vrow { display: grid; grid-template-columns: 16px 1fr 26px; gap: 6px; align-items: center; }
 .vico { font-weight: 700; font-size: 11px; color: var(--dim); text-align: center; border: 1px solid var(--line); border-radius: 2px; line-height: 14px; background: rgba(255,255,255,0.03); }
 .vbar { height: 8px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.05); position: relative; overflow: hidden; }
@@ -239,6 +244,63 @@ body.noblur { --blur: none; --panel: rgba(12, 14, 18, 0.86); --panel-hi: rgba(26
 @media (max-height: 640px) {
   /* short viewports: the condition list is the tallest column, so tighten its rows rather than adding a scrollbar */
   #win.player-open #condition .cond { row-gap: 0; line-height: 1.12; }
+}
+@media (max-width: 540px) {
+  /* phone widths: keep the doll and equipment side by side and the inventory directly below */
+  #win.player-open #tab-player { gap: 4px; }
+  #win.player-open #char-preview { width: 128px; height: 186px; }
+  #win.player-open .charrot input[type=range] { width: 40px; flex-basis: 40px; }
+  #win.player-open #charlookcol { width: 188px; column-gap: 2px; }
+  #win.player-open #charlookcol .swatch { width: 16px; height: 16px; }
+  #win.player-open #charlookcol .btn { padding: 2px 3px; font-size: 9px; }
+  #win.player-open #charlookcol .hairstyles { gap: 2px; }
+  #win.player-open #charequip .eqslot { width: 46px; height: 46px; }
+  #win.player-open #charequip .eqslot img { max-width: 36px; max-height: 36px; }
+  #win.player-open #chareqcol .charhint { font-size: 10px; line-height: 1.2; }
+  #win.player-open #condition .cond { font-size: 10.5px; row-gap: 0; line-height: 1.1; }
+}
+@media (max-height: 580px) {
+  /* very short viewports: shrink the paper doll and the equipment rows so even the condition list fits */
+  #win.player-open #char-preview { width: 118px; height: 172px; }
+  #win.player-open .charrot, #win.player-open .charbtns { margin-top: 6px; }
+  #win.player-open #charequip .eqslot { width: 44px; height: 44px; }
+  #win.player-open #charequip .eqslot img { max-width: 34px; max-height: 34px; }
+  #win.player-open #chareqcol .charhint { font-size: 10px; line-height: 1.2; }
+  #win.player-open #condition .cond { font-size: 11px; row-gap: 0; line-height: 1.08; }
+}
+@media (max-width: 430px) {
+  /* very narrow phones: shrink the first row enough to keep doll and equipment side by side */
+  #win.player-open #char-preview { width: 110px; height: 160px; }
+  #win.player-open #charlookcol { width: 168px; }
+  #win.player-open #charlookcol .swatch { width: 14px; height: 14px; }
+  #win.player-open #charlookcol .btn { padding: 2px 2px; font-size: 8.5px; }
+  #win.player-open #charlookcol .hairstyles { gap: 1px; }
+  #win.player-open #charequip { width: 158px; }
+  #win.player-open #chareqcol .charhint { width: 158px; }
+  #win.player-open #charequip .eqslot { width: 42px; height: 42px; }
+  #win.player-open #charequip .eqslot img { max-width: 32px; max-height: 32px; }
+  #win.player-open #condition .cond { font-size: 10px; line-height: 1.08; }
+}
+@media (max-width: 540px) and (max-height: 620px) {
+  /* narrow + short (phone landscape): all three columns share one row instead of stacking */
+  #win.player-open #char-preview { width: 110px; height: 160px; }
+  #win.player-open #charlookcol { width: 160px; }
+  #win.player-open #charlookcol .swatch { width: 14px; height: 14px; }
+  #win.player-open #charlookcol .btn { padding: 2px 2px; font-size: 8.5px; }
+  #win.player-open #charlookcol .hairstyles { gap: 1px; }
+  #win.player-open #charequip { width: 150px; }
+  #win.player-open #chareqcol .charhint { width: 150px; }
+  #win.player-open #charequip .eqslot { width: 42px; height: 42px; }
+  #win.player-open #charequip .eqslot img { max-width: 32px; max-height: 32px; }
+  #win.player-open #pinvhost { gap: 4px; }
+  #win.player-open #condition .cond { font-size: 10px; line-height: 1.08; }
+}
+@media (max-height: 520px) {
+  /* tiny windows: last compact step before allowing the window to scroll */
+  #win.player-open #char-preview { width: 100px; height: 145px; }
+  #win.player-open .charrot, #win.player-open .charbtns { margin-top: 4px; }
+  #win.player-open #charlookcol .swatch { width: 14px; height: 14px; }
+  #win.player-open #condition .cond { font-size: 10px; line-height: 1.05; }
 }
 @media (min-width: 1000px) and (min-height: 768px) {
   #win.player-open #char-preview { width: 264px; height: 384px; }
