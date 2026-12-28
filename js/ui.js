@@ -20,6 +20,9 @@
   UI.blockMouse = () => UI.open.win || UI.open.map || UI.open.menu || UI.open.settings || UI.open.controls || UI.open.title || UI.open.death || UI.open.tv;
   UI.blockKeys = () => UI.open.menu || UI.open.settings || UI.open.controls || UI.open.title || UI.open.death || UI.open.tv;
   UI.isModal = () => UI.open.menu || UI.open.settings || UI.open.title || UI.open.death || UI.open.controls || UI.open.tv;
+  // Anything that takes over the screen pauses the simulation underneath. The inventory,
+  // crafting, building and admin screens all live in the same window, so one rule covers them.
+  function syncPaused() { if (S && !S.title) S.paused = !!(UI.open.menu || UI.open.win || UI.open.tv || UI.open.pc); }
 
   // ------------------------------------------------------------------ init
   UI.init = function () {
@@ -106,8 +109,8 @@
     els['tab-inv'].classList.toggle('hidden', t !== 'inv'); els['tab-craft'].classList.toggle('hidden', t !== 'craft'); els['tab-build'].classList.toggle('hidden', t !== 'build'); els['tab-char'].classList.toggle('hidden', t !== 'char'); els['tab-admin'].classList.toggle('hidden', t !== 'admin'); els['tab-player'].classList.toggle('hidden', t !== 'player');
     if (t === 'craft') renderCraft(); else if (t === 'build') renderBuildTab(); else if (t === 'admin') renderAdmin(); else if (t === 'char') renderChar(); else if (t === 'player') { renderInv(); renderChar(); } else renderInv();
   };
-  UI.openWin = function (tab) { UI.open.win = true; els.win.classList.remove('hidden'); hotbarLift(); UI.showTab(tab || UI.open.tab || 'player'); A.play('click', null, null, 0.4); };
-  UI.closeWin = function () { cancelDrag(); if (UI.open.tab === 'player') { setPlayerLayout(false); UI.open.tab = 'inv'; } els.hud.classList.remove('player-open'); UI.open.win = false; UI.loot = null; els.win.classList.add('hidden'); hideTip(); els.lootcol.classList.add('hidden'); hotbarLift(); };
+  UI.openWin = function (tab) { UI.open.win = true; els.win.classList.remove('hidden'); hotbarLift(); UI.showTab(tab || UI.open.tab || 'player'); syncPaused(); A.play('click', null, null, 0.4); };
+  UI.closeWin = function () { cancelDrag(); if (UI.open.tab === 'player') { setPlayerLayout(false); UI.open.tab = 'inv'; } els.hud.classList.remove('player-open'); UI.open.win = false; UI.loot = null; els.win.classList.add('hidden'); hideTip(); els.lootcol.classList.add('hidden'); hotbarLift(); syncPaused(); };
   UI.toggleWin = function (tab) { if (UI.open.win && UI.open.tab === tab) UI.closeWin(); else UI.openWin(tab); };
   UI.openLoot = function (title, grid, owner) { UI.loot = { title, grid, owner }; UI.openWin('inv'); };
   // ---- interactive TV: a large popup showing the enlarged broadcast of the set we are at.
@@ -134,10 +137,10 @@
     syncTvLabels();
     els.tvwin.classList.remove('hidden');
     els.cursor.classList.toggle('ui', true);
-    if (S) S.paused = true; // freeze player movement and the world while watching (same as the pause menu)
+    syncPaused(); // freeze player movement and the world while watching (same as the pause menu)
     A.play('click');
   };
-  UI.closeTV = function () { if (!UI.open.tv) return; UI.open.tv = false; tvAudioOff(); setTvFocus(false); els.tvwin.classList.add('hidden'); if (S && !UI.open.menu) S.paused = false; A.play('click'); };
+  UI.closeTV = function () { if (!UI.open.tv) return; UI.open.tv = false; tvAudioOff(); setTvFocus(false); els.tvwin.classList.add('hidden'); syncPaused(); A.play('click'); };
   // Channel strip: one button per channel, wired to the same setTvChannel() the number keys use.
   function buildTVChannels() {
     const box = document.getElementById('tvchans');
@@ -198,7 +201,7 @@
     buildPCTabs();
     els.pcwin.classList.remove('hidden');
     els.cursor.classList.toggle('ui', true);
-    if (S) S.paused = true;
+    syncPaused();
     if (A.pcTerm) A.pcTerm(true);          // the machine is powered, so it can be heard
     A.play('click');
   };
@@ -212,7 +215,7 @@
     UI.open.pc = false;
     pcAudioOff();
     els.pcwin.classList.add('hidden');
-    if (S && !UI.open.menu && !UI.open.tv) S.paused = false;
+    syncPaused();
     A.play('click');
   };
   function pcTabLabel() {
@@ -272,7 +275,7 @@
   }
   UI.openMap = function () { if (!Inv.has(S.player.inv, 'map')) { DSZ.Game.toast(S, 'You need a Town Map.'); return; } UI.open.map = true; els.mapwin.classList.remove('hidden'); drawBigMap(); };
   UI.closeMap = function () { UI.open.map = false; els.mapwin.classList.add('hidden'); };
-  UI.toggleMenu = function (v) { v = v === undefined ? !UI.open.menu : v; UI.open.menu = v; els.pause.classList.toggle('hidden', !v); if (S) S.paused = v; if (v) { cancelDrag(); A.engine(false); A.siren(false); } };
+  UI.toggleMenu = function (v) { v = v === undefined ? !UI.open.menu : v; UI.open.menu = v; els.pause.classList.toggle('hidden', !v); syncPaused(); if (v) { cancelDrag(); A.engine(false); A.siren(false); } };
   UI.showSettings = function (v) { UI.open.settings = v; els.settings.classList.toggle('hidden', !v); if (v) buildSettings(); else if (!UI.open.title && S && S.state === 'play') { UI.toggleMenu(true); } titleVeil(); };
   UI.showControls = function (v) { UI.open.controls = v; els.controls.classList.toggle('hidden', !v); titleVeil(); };
   // On the title screen, Settings and Controls open on top of the title overlay. Hide the
