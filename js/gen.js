@@ -493,8 +493,13 @@
       else if (t === 'forest') forestBlock(bx, by);
       else if (t === 'gas') gasBlock(bx, by);
     }
-    // guarantee a gun shop
-    for (const b of W.blds) if (b && b.kind === 'shop' && b.shop === 'hardware') { b.shop = 'guns'; b.name = 'guns'; for (const p of b.props) if (p.t === O.SHELF) p.loot = 'guns'; break; }
+    // Guarantee a gun shop without erasing the town's last hardware store (which carries a
+    // guaranteed fire axe). Only convert a hardware shop when a second one exists.
+    const hwShops = W.blds.filter(b => b && b.kind === 'shop' && b.shop === 'hardware');
+    const gunShop = hwShops.length > 1 ? hwShops[0]
+      : W.blds.find(b => b && b.kind === 'shop' && (b.shop === 'general' || b.shop === 'grocery'))
+        || W.blds.find(b => b && b.kind === 'shop' && b.shop !== 'hardware' && b.shop !== 'guns');
+    if (gunShop) { gunShop.shop = 'guns'; gunShop.name = 'guns'; for (const p of gunShop.props) if (p.t === O.SHELF) p.loot = 'guns'; }
     // guarantee a clothing shop. Shop types are picked at random, so a town could come out with
     // no clothier at all and clothing then depended on the handful of wardrobes. A general store
     // is the safest one to convert: it uses the same 'store' shelves as any other shop, so only
@@ -510,6 +515,7 @@
     const landmark = (b, name) => { if (b) Gen.poi.push({ name, x: b.x + b.w / 2, y: b.y + b.h / 2, minor: true }); };
     landmark(W.blds.find(b => b && b.kind === 'super'), 'Supermarket');
     landmark(W.blds.find(b => b && b.kind === 'shop' && b.shop === 'guns'), 'Gun Shop');
+    landmark(W.blds.find(b => b && b.kind === 'shop' && b.shop === 'hardware'), 'Hardware Store');
     landmark(W.blds.find(b => b && b.kind === 'shop' && b.shop === 'clothing'), 'Clothing');
     for (const b of W.blds) if (b && b.kind === 'diner') landmark(b, 'Diner');
     streets();

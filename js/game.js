@@ -70,7 +70,7 @@
     if (saved) Game.applySave(S, saved);
     // new games start bare-handed: the bat lies on the floor near the spawn.
     // Loaded saves keep whatever the player already has (no duplicates, no extra spawns).
-    else Game.placeStarterBat(S);
+    else { Game.placeStarterBat(S); Game.placeGuaranteedAxes(S); }
     // god mode (admin): start empty with an empty pack; gear comes from the admin list
     if (DSZ.settings.godmode) Game.godKit(S);
     Game.toast(S, S.worldMode === 'living' ? 'Living Dead World · Stay quiet. Noise draws the dead.' : 'Horde Mode · Prepare for nightly waves.');
@@ -111,6 +111,42 @@
     }
     if (!spot) spot = [p.x, p.y];
     Game.dropItem(S, spot[0], spot[1], Inv.make('bat', 1, { dur: 55 }));
+  };
+  // Guaranteed fire axes for a fresh world: Warehouse, Hardware Store and one random house,
+  // plus a small chance in the start house. Uses its own seeded stream so world generation
+  // (and therefore existing seeds and saves) is never reshuffled.
+  Game.placeGuaranteedAxes = function (S) {
+    const W = DSZ.World, G = DSZ.Gen, O = DSZ.O, Inv = DSZ.Inv;
+    const r = DSZ.U.mulberry32((S.seed ^ 0x41e22026) >>> 0);
+    const dropAxe = (b, prefer) => {
+      if (!b) return false;
+      const free = (x, y) => x > b.x && x < b.x + b.w - 1 && y > b.y && y < b.y + b.h - 1
+        && W.inb(x, y) && !W.isSolid(x, y) && !W.getObj(x, y) && W.buildingAt(x, y) === b;
+      let spot = null;
+      // Put it right beside a workbench / hardware shelf when possible, so it reads as a tool.
+      if (prefer) for (const o of b.props || []) if (o.t === prefer) {
+        for (let dy = -1; dy <= 1 && !spot; dy++) for (let dx = -1; dx <= 1 && !spot; dx++) {
+          if (Math.abs(dx) + Math.abs(dy) !== 1) continue;
+          const x = o.x + dx, y = o.y + dy;
+          if (free(x, y)) spot = [x + .5, y + .5];
+        }
+        if (spot) break;
+      }
+      if (!spot) {
+        const tiles = [];
+        for (let y = b.y + 1; y < b.y + b.h - 1; y++) for (let x = b.x + 1; x < b.x + b.w - 1; x++) if (free(x, y)) tiles.push([x + .5, y + .5]);
+        if (!tiles.length) return false;
+        spot = tiles[(r() * tiles.length) | 0];
+      }
+      Game.dropItem(S, spot[0], spot[1], Inv.make('axe', 1, { dur: 70 + ((r() * 31) | 0) }));
+      return true;
+    };
+    dropAxe(W.blds.find(b => b && b.kind === 'warehouse'), O.WORKBENCH);
+    const hwShops = W.blds.filter(b => b && b.kind === 'shop' && b.shop === 'hardware');
+    dropAxe(hwShops.length ? hwShops[(r() * hwShops.length) | 0] : null, O.SHELF);
+    const houses = W.blds.filter(b => b && b.kind === 'house' && b !== G.startHouse);
+    if (houses.length) dropAxe(houses[(r() * houses.length) | 0], null);
+    if (r() < 0.2) dropAxe(G.startHouse, null);
   };
   // a just-picked weapon goes straight into the hotbar so it is ready to use
   Game.equipPicked = function (S, it) {
