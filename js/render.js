@@ -116,6 +116,13 @@
     displayGain = gain;
     cv.style.filter = gain === 1 ? 'none' : 'brightness(' + gain + ')';
   }
+  // Impaired (drunk) screen tint: greenish filter that fades over time
+  function applyImpairmentTint() {
+    if (!S.player.impaired || S.player.impairTimer <= 0) { cv.style.filter = cv.style.filter.replace(/hue-rotate\([^)]*\)/, '').trim(); return; }
+    const pct = S.player.impairTimer / 8;
+    const hue = 100 + pct * 30; // slight yellow-green shift
+    cv.style.filter = `hue-rotate(${hue}deg) brightness(${1 - pct * 0.2})`;
+  }
   function sunShadow(S) {
     const h = S.hour, dl = R.daylight(h), tt = U.clamp((h - 5.5) / 13, 0, 1);
     let a, f, str;
@@ -521,7 +528,16 @@
     T = S.time; zoom = S.cam.zoom * (R.zoomBoost || 1);
     lodFar = zoom < 0.8 ? 13 : Infinity;
     const shake = S.cam.shake || 0, sxk = shake ? (Math.random() - 0.5) * shake * 6 : 0, syk = shake ? (Math.random() - 0.5) * shake * 6 : 0;
-    const ci = iso(S.cam.x, S.cam.y); camIx = ci[0] + sxk; camIy = ci[1] + syk;
+    // Impaired (drunk) visual effect: extra shake + green tint
+    let impShake = 0, impTint = 0;
+    if (S.player.impaired && S.player.impairTimer > 0) {
+      const pct = S.player.impairTimer / 8; // 8s total duration
+      impShake = (1 - pct) * 2; // starts strong, fades
+      impTint = pct * 0.3; // subtle green tint
+    }
+    const shakeTotal = shake + impShake;
+    const sxk2 = shakeTotal ? (Math.random() - 0.5) * shakeTotal * 6 : 0, syk2 = shakeTotal ? (Math.random() - 0.5) * shakeTotal * 6 : 0;
+    const ci = iso(S.cam.x, S.cam.y); camIx = ci[0] + sxk + sxk2; camIy = ci[1] + syk + syk2;
     const VW = R.VW, VH = R.VH, DW = R.DW, DH = R.DH, sx = zsx(), sy = zsy();
     // exact screen-space culling bounds (iso pixels), derived from the LOGICAL viewport
     const iz = 1 / zoom;
@@ -530,6 +546,7 @@
     const MX = 160, MT = 280, MB = 60;
     const amb = R.ambient(S.hour), sun = sunShadow(S), dl = sun.dl, p = S.player;
     applyDisplayBrightness(dl);
+    applyImpairmentTint();
     const pb = W.buildingAt(Math.floor(p.x), Math.floor(p.y));
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#07080a'; ctx.fillRect(0, 0, VW, VH);
     ctx.setTransform(sx, 0, 0, sy, VW / 2 - camIx * sx, VH / 2 - camIy * sy);

@@ -24,6 +24,8 @@
       // Saves made before mode selection used nightly waves.
       worldMode: saved ? (saved.worldMode || 'horde') : DSZ.settings.worldMode,
       seed, time: 0, hour: C.START_HOUR, day: 1, difficulty: difficulty, cam: { x: 0, y: 0, zoom: 1, tz: 1, shake: 0 }, player: null, zombies: [], cars: [], drops: [], particles: [], decals: [], tracks: [], snowCover: 0, bullets: [], glowLights: [], noiseEvents: [],
+      // Impaired state (drunk/broken visual/audio effect when in start house)
+      impaired: false, impairTimer: 0,
       weather: { rain: 0, wetRoad: 0, target: 0, snow: 0, targetSnow: 0, temp: 12, anom: -6 + Math.random() * 10, front: 'clear', phase: 'hold', dur: 90, pt: 90, peak: 0, flash: 0, thunder: 0, lt: 30 }, stats: { kills: 0, distance: 0, looted: 0, built: 0 }, muzzle: 0, focus: null, build: { active: false, def: null, tile: null, ok: false, rot: 0, tab: 'Walls', itemId: null },
       carInput: { thr: 0, str: 0, hand: false }, toasts: [], state: 'play', search: null, prying: null, sleeping: null, spawnT: 20, saveT: 60, cinema: 0, paused: false, mouse: { wx: 0, wy: 0 },
       horde: { night: 0, active: false, announced: false, surgeT: 0, spawned: 0, left: 0, nights: 0 },
@@ -32,7 +34,7 @@
     };
     const sp = Gn.playerSpawn;
     const p = S.player = {
-      x: sp[0], y: sp[1], ang: 1, aimAng: 1, hp: 100, food: 82, water: 78, stamina: 100, energy: 90, infection: 0, bleed: 0, broken: false, dead: false, driving: null,
+      x: sp[0], y: sp[1], ang: 1, aimAng: 1, hp: 100, food: 82, water: 78, stamina: 100, energy: 90, infection: 0, bleed: 0, broken: false, dead: false, driving: null, impaired: false, impairTimer: 0,
       pose: { arms: 'walk', af: 0, legs: 'idle', lf: 0 }, look: {}, heldDef: null, lightDef: null, lightOn: false, lightFlick: 0, flash: 0, hurt: 0, muzzle: 0, moving: false, running: false, runToggle: false, aiming: false, sneak: false, crouch: false, strength: 0,
       inv: Inv.newPlayer(), appearance: { skin: '#d6a680', hair: '#462e1c', bald: false, hairStyle: 'short' }, ph: 0, atk: 0, atkT: 0, atkDone: true, cool: 0, reload: 0, stepT: 0, use: null, sprite: null, vx: 0, vy: 0, speed: 0
     };
@@ -560,6 +562,12 @@
           o.open = !o.open;
           if (!o.open && !o.partition) Game.closeDoorForQuest(S, o);
           W.refresh(o.x, o.y); A.play('door', f.x, f.y, 0.9); E.noise(S, f.x, f.y, 4);
+          // If opening start house door, trigger impaired effect
+          if (o.kind === 'garage' && !S.player.impaired && W.insideBuilding(p.x, p.y)) {
+            S.player.impaired = true;
+            S.player.impairTimer = 8; // 8 seconds of impairment
+            Game.toast(S, 'You feel dizzy from the garage fumes...');
+          }
         }
         break;
       }
@@ -1484,6 +1492,12 @@
     const k = Math.min(1, dt * (p.driving ? 3.5 : 6)); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
     const tz = cam.tz * (p.driving ? 0.92 : 1); cam.zoom += (tz - cam.zoom) * Math.min(1, dt * 3);
     cam.shake = Math.max(0, cam.shake - dt * 3);
+    // Impaired timer decay
+    if (S.player.impaired) {
+      S.player.impairTimer = Math.max(0, S.player.impairTimer - dt);
+      if (S.player.impairTimer <= 0) S.player.impaired = false;
+    }
+    DSZ.impairAudio = S.player.impaired ? true : false;
   }
 
   // The sink tap drips: while the player stands at the basin the tap occasionally lets a drop

@@ -3,6 +3,8 @@
   'use strict';
   const DSZ = window.DSZ;
   let ac = null, master = null, sfxBus = null, musBus = null, tvBus = null, noiseBuf = null, tvFocused = false;
+  // Impaired (drunk) audio: muffled/deadened sounds when player is impaired
+  DSZ.impairAudio = false;
   let lx = 0, ly = 0;
   let engine = null, siren = null, wind = null, droneNodes = null, rainNode = null, snowNode = null, tvMus = null, tvGen = 0, tvTermS = null, tvTgen = 0, tvVoiceS = null, tvVgen = 0, tvCh1S = null, tvC1gen = 0;
   // The police terminal's own bed, separate from the TV's. It lives on the sfx bus with a fixed
@@ -28,6 +30,13 @@
       const dx = x - lx, dy = y - ly, d = Math.hypot(dx, dy), md = maxd || 40;
       v *= Math.max(0, 1 - d / md) ** 1.5;
       pan = Math.max(-1, Math.min(1, (dx - dy) / 24));
+    }
+    // Impaired audio: muffled (lowpass) + reduced volume
+    if (DSZ.impairAudio) {
+      const lf = ac.createBiquadFilter(); lf.type = 'lowpass'; lf.Q.value = 4; lf.frequency.value = 800;
+      g.connect(lf); lf.connect(sfxBus);
+      g.gain.value = v * 0.5; // 50% volume
+      return g;
     }
     g.gain.value = v;
     if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(sfxBus); }
