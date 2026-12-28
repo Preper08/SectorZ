@@ -854,7 +854,9 @@
     }
     // ---- hotbar select
     if (!ui.blockKeys()) for (let i = 0; i < 6; i++) if (In.pressed('Digit' + (i + 1))) { P.sel = P.sel === i ? -1 : i; A.play('click'); S.build.active = false; }
-    if (In.mouse.wheel && !ui.blockMouse() && !In.down('ControlLeft')) S.cam.tz = U.clamp(S.cam.tz - In.mouse.wheel * 0.1, 0.55, 2.2);
+    // 0.75 is the widest useful overview: below it the visible tile/entity count jumps sharply
+    // (and chunk baking falls behind) for very little extra tactical information.
+    if (In.mouse.wheel && !ui.blockMouse() && !In.down('ControlLeft')) S.cam.tz = U.clamp(S.cam.tz - In.mouse.wheel * 0.1, 0.75, 2.2);
     if (!ui.blockKeys()) {
       if (In.pressed('KeyF')) Game.toggleLight(S);
       if (In.pressed('KeyR') && !S.build.active) Game.reload(S);
@@ -1443,7 +1445,7 @@
     if (!p.driving && !DSZ.UI.blockMouse()) { tx += (S.mouse.wx - p.x) * look; ty += (S.mouse.wy - p.y) * look; }
     if (p.driving) { tx += p.driving.vx * 0.35; ty += p.driving.vy * 0.35; }
     const k = Math.min(1, dt * (p.driving ? 3.5 : 6)); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
-    const tz = cam.tz * (p.driving ? 0.88 : 1); cam.zoom += (tz - cam.zoom) * Math.min(1, dt * 3);
+    const tz = cam.tz * (p.driving ? 0.92 : 1); cam.zoom += (tz - cam.zoom) * Math.min(1, dt * 3);
     cam.shake = Math.max(0, cam.shake - dt * 3);
   }
 
