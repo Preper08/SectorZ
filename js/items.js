@@ -272,6 +272,7 @@
     mail: { n: [0, 1], t: [['candy', 2], ['map', 1], ] },
     register: { n: [0, 1], t: [['candy', 3], ['lighter', 3], ['map', 1]] },
     church: { n: [0, 2], t: [['candy', 2], ['bread', 3], ['water', 3], ['cloth', 3], ['rags', 3], ['lantern', 1.2], ['medkit', 0.5]] },
+    priest: { n: [1, 3], t: [['candy', 1], ['bread', 2], ['water', 2], ['cloth', 4], ['rags', 2], ['medkit', 1.5], ['bible', 1], ['ring', 0.5], ['cassock', 0.3]] },
     zombie: { n: [1, 2], t: [['rags', 5], ['candy', 3], ['cloth', 3], ['lighter', 1], ['bandage', 1.5], ['ammo9', 1], ['water', 1.5], ['beans', 1], ['cap', 1.5], ['beanie', 1], ['buckethat', 1], ['sneakers', 1], ['casualshoes', 1.2], ['boots', 0.8]], none: 0.42 },
     // Corpse loot by zombie type. A walker has whatever was in their pockets when they turned;
     // a runner was fleeing and dropped most of it; a brute still carries the tools and supplies
@@ -307,7 +308,7 @@
     cartrunk: { n: [0, 3], t: [['scrap', 3], ['tire', 2], ['gascan', 2.5], ['wire', 2], ['rags', 3], ['tape', 2], ['water', 2], ['beans', 2], ['backpack', 0.8], ['crowbar', 1.5], ['sparkplug', 1], ['repairkit', 0.4], ['policeboots', 0.4], ['policepack', 0.35]] }
   };
   // Which corpse table a zombie type rolls. game.js uses this when a body is searched.
-  DSZ.ZOMBIE_LOOT = { walker: 'zombie', worker: 'zombieWorker', runner: 'zombieRunner', brute: 'zombieBrute', crawler: 'zombieCrawler', military: 'zombieMilitary', police: 'zombiePolice', doctor: 'zombieDoctor', prisoner: 'zombiePrisoner', prisonerBrute: 'zombiePrisonerBrute', policeBrute: 'zombiePolice', militaryBrute: 'zombieMilitary', doctorBrute: 'zombieDoctor', patientBrut: 'zombieMedical', nurse: 'zombieMedical', priestBrut: 'church' };
+  DSZ.ZOMBIE_LOOT = { walker: 'zombie', worker: 'zombieWorker', runner: 'zombieRunner', brute: 'zombieBrute', crawler: 'zombieCrawler', military: 'zombieMilitary', police: 'zombiePolice', doctor: 'zombieDoctor', prisoner: 'zombiePrisoner', prisonerBrute: 'zombiePrisonerBrute', policeBrute: 'zombiePolice', militaryBrute: 'zombieMilitary', doctorBrute: 'zombieDoctor', patientBrut: 'zombieMedical', nurse: 'zombieMedical', priestBrut: 'priest' };
   // One roll of a stackable item. Ammo and nails come by the handful, everything else that
   // stacks by the one-to-three. The item's own stack limit caps it, so a roll can never ask
   // for more than one legal stack no matter what a table lists.
