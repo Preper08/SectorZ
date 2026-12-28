@@ -1752,34 +1752,99 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     if (p.denim) x.restore();
   }
 
+  const HAIRSTYLES = ['short', 'buzz', 'bob', 'long', 'ponytail'];
+
   function survivorHead(x, spec, hp, r, rgb, facing, side) {
     const skin = spec.skin, hair = spec.hair;
+    const style = HAIRSTYLES.indexOf(spec.hairStyle) >= 0 ? spec.hairStyle : 'short';
+    const absS = Math.abs(side);
     x.save(); x.translate(hp.x, hp.y); x.scale(r*.92, r*1.03);
     const dot = (cx, cy, w, h, color) => {
       x.fillStyle = color; x.beginPath(); x.ellipse(cx, cy, w, h, 0, 0, Math.PI * 2); x.fill();
     };
+    // Back hair hangs BEHIND the skull. Its top stays inside the head silhouette (and so
+    // under every hat crown); only the length below the jaw shows around the outline.
+    if (!spec.bald && (style === 'bob' || style === 'long') && facing < .72) {
+      const long = style === 'long';
+      const cx = -side * .46;
+      const topW = .98 - absS * .44;
+      const lowW = (long ? 1.12 : 1.06) - absS * .22;
+      const topY = .12, midY = long ? .82 : .50, bot = long ? 1.64 : .92;
+      const shade = x.createLinearGradient(cx - lowW, topY, cx + lowW, bot);
+      shade.addColorStop(0, rgb(hair, 1.26)); shade.addColorStop(.45, rgb(hair, .98)); shade.addColorStop(1, rgb(hair, .62));
+      x.fillStyle = shade; x.beginPath();
+      x.moveTo(cx - topW, topY); x.lineTo(cx + topW, topY);
+      x.bezierCurveTo(cx + topW + (lowW - topW) * .45, topY + .10, cx + lowW, midY - .28, cx + lowW, midY);
+      x.bezierCurveTo(cx + lowW, midY + (bot - midY) * .5, cx + lowW * .94, bot - .18, cx + lowW * .62, bot - .02);
+      if (long) {
+        x.quadraticCurveTo(cx + lowW * .28, bot + .10, cx + lowW * .06, bot - .03);
+        x.quadraticCurveTo(cx - lowW * .22, bot + .07, cx - lowW * .54, bot - .03);
+      } else {
+        x.quadraticCurveTo(cx, bot + .10, cx - lowW * .62, bot - .02);
+      }
+      x.bezierCurveTo(cx - lowW * .94, bot - .18, cx - lowW, midY + (bot - midY) * .5, cx - lowW, midY);
+      x.bezierCurveTo(cx - lowW, midY - .28, cx - topW - (lowW - topW) * .45, topY + .10, cx - topW, topY);
+      x.closePath(); x.fill();
+      x.strokeStyle = rgb(hair, .48); x.globalAlpha = .35; x.lineWidth = .05; x.stroke(); x.globalAlpha = 1;
+      x.strokeStyle = rgb(hair, 1.44); x.globalAlpha = .24; x.lineWidth = .055;
+      for (const k of [-.58, -.2, .2, .58]) {
+        const hx = cx + k * lowW;
+        x.beginPath(); x.moveTo(hx * .7 + cx * .3, topY + .3);
+        x.quadraticCurveTo(hx, (topY + bot) * .5, cx + k * lowW * .92, bot - .22); x.stroke();
+      }
+      x.globalAlpha = 1;
+    }
     // Skull narrows below the cheekbones; the chin follows the direction of view.
-    x.beginPath(); x.moveTo(-.97, -.06);
-    x.bezierCurveTo(-1.04, -1.42, 1.04, -1.42, .97, -.06);
-    x.quadraticCurveTo(.96, .65, .48 + side * .24, .99);
-    x.quadraticCurveTo(side * .32, 1.17, -.48 + side * .24, .99);
-    x.quadraticCurveTo(-.96, .65, -.97, -.06); x.closePath();
+    const skullPath = () => {
+      x.moveTo(-.97, -.06);
+      x.bezierCurveTo(-1.04, -1.42, 1.04, -1.42, .97, -.06);
+      x.quadraticCurveTo(.96, .65, .48 + side * .24, .99);
+      x.quadraticCurveTo(side * .32, 1.17, -.48 + side * .24, .99);
+      x.quadraticCurveTo(-.96, .65, -.97, -.06); x.closePath();
+    };
+    x.beginPath(); skullPath();
     const g = x.createRadialGradient(-.28, -.24, .05, 0, .08, 1.16);
     g.addColorStop(0, rgb(skin, 1.24)); g.addColorStop(.72, rgb(skin, .93)); g.addColorStop(1, rgb(skin, .56));
-    x.strokeStyle = '#392821'; x.lineWidth = .125; x.stroke(); x.fillStyle = g; x.fill(); x.clip();
+    x.strokeStyle = '#392821'; x.lineWidth = .125; x.stroke(); x.fillStyle = g; x.fill();
+    x.save(); x.clip();
     if (!spec.bald) {
-      const edge = facing < 0 ? -.38 - facing * 2.46 : -.38 + facing * .25;
-      const shade=x.createLinearGradient(-.36,-1,.18,.77);
-      shade.addColorStop(0,rgb(hair,1.42)); shade.addColorStop(.4,rgb(hair,.96)); shade.addColorStop(1,rgb(hair,.53));
-      x.fillStyle = shade; x.beginPath();
+      // Each style gets its own hairline: buzz recedes at the nape, bob and long sit a
+      // little lower over the forehead, ponytail is combed back tight.
+      const edge = style === 'buzz' ? (facing < 0 ? -.52 - facing * 1.75 : -.52 + facing * .10)
+        : style === 'bob' || style === 'long' ? (facing < 0 ? -.36 - facing * 2.46 : -.30 + facing * .22)
+        : style === 'ponytail' ? (facing < 0 ? -.36 - facing * 2.4 : -.36 + facing * .18)
+        : (facing < 0 ? -.38 - facing * 2.46 : -.38 + facing * .25);
+      const shade = x.createLinearGradient(-.36, -1, .18, .77);
+      shade.addColorStop(0, rgb(hair, style === 'buzz' ? 1.24 : 1.42)); shade.addColorStop(.4, rgb(hair, .96)); shade.addColorStop(1, rgb(hair, .53));
+      x.fillStyle = shade; x.globalAlpha = style === 'buzz' ? .80 : 1; x.beginPath();
       x.moveTo(-1.1, -1.2); x.lineTo(1.1, -1.2);
-      const mid=side*.82, span=.72-.36*side*side;
-      x.lineTo(1.1,edge+1-side*1.25);
-      x.quadraticCurveTo(mid+span,edge+.45,mid+span,edge);
-      x.quadraticCurveTo(mid+.22,edge-.21,mid-.12,edge+.03);
-      x.lineTo(mid-.05,edge-.09);
-      x.quadraticCurveTo(mid-.24,edge+.02,mid-span,edge);
-      x.quadraticCurveTo(mid-span,edge+.43,-1.1,edge+1+side*1.25); x.closePath(); x.fill();
+      const mid = side * .82, span = .72 - .36 * side * side;
+      x.lineTo(1.1, edge + 1 - side * 1.25);
+      x.quadraticCurveTo(mid + span, edge + .45, mid + span, edge);
+      x.quadraticCurveTo(mid + .22, edge - .21, mid - .12, edge + .03);
+      x.lineTo(mid - .05, edge - .09);
+      x.quadraticCurveTo(mid - .24, edge + .02, mid - span, edge);
+      x.quadraticCurveTo(mid - span, edge + .43, -1.1, edge + 1 + side * 1.25); x.closePath(); x.fill();
+      x.globalAlpha = 1;
+      if (style === 'buzz') {
+        // Short stubble hatch so the cropped cut reads differently from the default short hair.
+        x.save();
+        x.strokeStyle = rgb(hair, .66); x.globalAlpha = .5; x.lineWidth = .06;
+        for (const [px2, py2] of [[-.66, -.58], [-.38, -.76], [-.08, -.86], [.22, -.84], [.5, -.68], [.7, -.46], [-.52, -.42], [-.22, -.5], [.1, -.52], [.36, -.38]]) {
+          x.beginPath(); x.moveTo(px2, py2); x.lineTo(px2 + .04, py2 + .11); x.stroke();
+        }
+        x.restore();
+      }
+      if (style === 'ponytail') {
+        x.save();
+        x.strokeStyle = rgb(hair, 1.46); x.globalAlpha = .22; x.lineWidth = .055;
+        const back = -side * .42;
+        for (const s of [-1, 1]) {
+          x.beginPath(); x.moveTo(s * .26 + side * .22, -.92);
+          x.quadraticCurveTo(s * .42 + back * .4, -.42, back + s * .18, -.02); x.stroke();
+        }
+        x.restore();
+      }
     }
     if (facing > -.16) {
       const center = side * .77;
@@ -1794,10 +1859,71 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
       dot(center, .46, .084, .083, rgb(skin, 1.25));
       dot(center, .74, .19, .042, rgb(skin, .56));
     }
-    if (Math.abs(side) > .3 && facing>-.01) {
+    if (Math.abs(side) > .3 && facing > -.01) {
       const ear = -.92 * Math.sign(side) + side * .81;
       dot(ear, .27, .146, .2, rgb(skin, .88));
       dot(ear, .29, .062, .09, rgb(skin, .62));
+    }
+    x.restore();
+    // Side curtains / tied tail run below the jaw, in front of the ear. They are painted
+    // before drawHead paints the hat, which covers every root inside the crown.
+    if (!spec.bald) {
+      const drawLock = sgn => {
+        // On a turned head the curtain on the face side tucks behind the cheek.
+        if (facing > -.16 && sgn * side > 0 && absS > .55) return;
+        const long = style === 'long';
+        const len = long ? 1.60 : .88, flare = long ? 1.20 : 1.14;
+        const g2 = x.createLinearGradient(0, -.08, 0, len);
+        g2.addColorStop(0, rgb(hair, 1.28)); g2.addColorStop(.5, rgb(hair, 1.0)); g2.addColorStop(1, rgb(hair, .68));
+        x.fillStyle = g2; x.beginPath();
+        x.moveTo(sgn * .78, -.08);
+        x.quadraticCurveTo(sgn * .93, .03, sgn * .99, .24);
+        if (long) {
+          x.bezierCurveTo(sgn * 1.05, .45, sgn * (flare - .02), .62, sgn * flare, .92);
+          x.bezierCurveTo(sgn * (flare + .02), 1.22, sgn * (flare + .01), 1.46, sgn * (flare - .10), 1.58);
+          x.quadraticCurveTo(sgn * (flare - .26), 1.69, sgn * .86, 1.59);
+          x.bezierCurveTo(sgn * .76, 1.32, sgn * .72, .9, sgn * .72, .48);
+          x.bezierCurveTo(sgn * .74, .24, sgn * .73, .04, sgn * .78, -.08);
+        } else {
+          x.bezierCurveTo(sgn * 1.04, .38, sgn * flare, .48, sgn * flare, .62);
+          x.bezierCurveTo(sgn * flare, .76, sgn * 1.06, .87, sgn * .94, .89);
+          x.quadraticCurveTo(sgn * .82, .92, sgn * .78, .80);
+          x.bezierCurveTo(sgn * .72, .64, sgn * .70, .32, sgn * .78, -.08);
+        }
+        x.closePath(); x.fill();
+        x.strokeStyle = rgb(hair, .5); x.globalAlpha = .3; x.lineWidth = .045; x.stroke(); x.globalAlpha = 1;
+        x.strokeStyle = rgb(hair, 1.48); x.globalAlpha = .26; x.lineWidth = .06;
+        x.beginPath();
+        if (long) { x.moveTo(sgn * .96, .14); x.bezierCurveTo(sgn * 1.13, .55, sgn * 1.12, 1.1, sgn * 1.02, 1.5); }
+        else { x.moveTo(sgn * .94, .12); x.quadraticCurveTo(sgn * 1.09, .48, sgn * .98, .8); }
+        x.stroke(); x.globalAlpha = 1;
+      };
+      if (style === 'bob' || style === 'long') { drawLock(-1); drawLock(1); }
+      if (style === 'ponytail') {
+        // Seen from the front the tail peeks out from behind the skull on the back side; seen
+        // from behind it hangs down the middle of the back. Front views clip the skull out of
+        // the tail, so it stays behind the face and reads as a ponytail instead of a beard.
+        const front = facing > .30, bs = side !== 0 ? Math.sign(side) : 1;
+        const cx = front ? -bs * (.80 + .22 * absS) : -side * .86;
+        const cy = front ? .40 : .30, drift = front ? -bs * .16 : -side * .30, tipY = 1.62;
+        if (front) { x.save(); x.beginPath(); x.rect(-3, -3, 6, 6); skullPath(); x.clip('evenodd'); }
+        const g3 = x.createLinearGradient(cx - .26, cy, cx + drift + .1, tipY);
+        g3.addColorStop(0, rgb(hair, 1.34)); g3.addColorStop(.45, rgb(hair, 1.02)); g3.addColorStop(1, rgb(hair, .64));
+        x.fillStyle = g3; x.beginPath();
+        x.moveTo(cx - .12, cy - .05);
+        x.bezierCurveTo(cx - .27, cy + .30, cx + drift - .23, .94, cx + drift - .10, 1.28);
+        x.bezierCurveTo(cx + drift - .05, 1.44, cx + drift, tipY - .04, cx + drift + .04, tipY);
+        x.bezierCurveTo(cx + drift + .14, tipY - .06, cx + drift + .23, 1.28, cx + drift + .22, .94);
+        x.bezierCurveTo(cx + drift + .21, .66, cx + .24, cy + .28, cx + .12, cy - .05);
+        x.closePath(); x.fill();
+        x.strokeStyle = rgb(hair, .48); x.globalAlpha = .32; x.lineWidth = .045; x.stroke(); x.globalAlpha = 1;
+        x.strokeStyle = rgb(hair, 1.5); x.globalAlpha = .28; x.lineWidth = .06;
+        x.beginPath(); x.moveTo(cx - .01, cy + .16); x.bezierCurveTo(cx + drift - .08, .72, cx + drift - .03, 1.15, cx + drift + .02, tipY - .16); x.stroke(); x.globalAlpha = 1;
+        if (!front) {
+          x.fillStyle = rgb(hair, .38); x.beginPath(); x.ellipse(cx, cy + .015, .16, .075, drift * .45, 0, Math.PI * 2); x.fill();
+          x.strokeStyle = 'rgba(255,255,255,0.16)'; x.lineWidth = .035; x.stroke();
+        } else x.restore();
+      }
     }
     x.restore();
   }
@@ -2117,14 +2243,15 @@ const VAULT_LIFT = DSZ.VAULT_LIFT;
     // Appearance overrides come from the character screen; old saves / NPCs keep the defaults.
     // They must be part of the cache id or two looks with the same outfit would share a sprite.
     const skin = eq.skinCol || SKIN[1], hair = eq.hairCol || HAIR[1], bald = !!eq.bald, pants = eq.legsCol || skin;
+    const hairStyle = HAIRSTYLES.indexOf(eq.hairStyle) >= 0 ? eq.hairStyle : 'short';
     const fullSleeve = ['wintercoat', 'raincoat', 'jacket', 'leather', 'hoodie', 'sweater', 'padded', 'santacoat', 'surgicalcoat'].indexOf(eq.bodyId) >= 0;
     // Colours are part of the sprite's identity. Without them, two tints of the same item share
     // a cache key and the rendered colour appears to change whenever the pose or angle changes.
     const ck = c => c ? c.join(',') : '-';
     const id = 'P' + (eq.bodyId || 0) + (eq.vestId || 0) + (eq.headId || 0) + (eq.bagId || 0) + (eq.feetId || 0) + (eq.legsId || 0)
       + '|' + ck(eq.bodyCol) + '|' + ck(eq.legsCol) + '|' + ck(eq.feetCol) + '|' + ck(eq.headCol) + '|' + ck(eq.bagCol) + '|' + ck(eq.vestCol)
-      + '|' + ck(skin) + '|' + ck(hair) + (bald ? '|b' : '');
-    return { id, skin, hair, bald, shirt: eq.bodyCol || skin, pants, sleeve: null, fullSleeve, shoes: eq.feetCol || [40, 34, 30], hat: eq.headCol || null, bag: eq.bagCol || null, bodyId: eq.bodyId || null, headId: eq.headId || null, feetId: eq.feetId || null, bagId: eq.bagId || null, legsId: eq.legsId || 'bare', legsCol: eq.legsCol || null, vestId: eq.vestId || null, vestCol: eq.vestCol || null, eye: 'rgba(14,10,10,0.9)' };
+      + '|' + ck(skin) + '|' + ck(hair) + (bald ? '|b' : '') + '|h' + hairStyle;
+    return { id, skin, hair, bald, hairStyle, shirt: eq.bodyCol || skin, pants, sleeve: null, fullSleeve, shoes: eq.feetCol || [40, 34, 30], hat: eq.headCol || null, bag: eq.bagCol || null, bodyId: eq.bodyId || null, headId: eq.headId || null, feetId: eq.feetId || null, bagId: eq.bagId || null, legsId: eq.legsId || 'bare', legsCol: eq.legsCol || null, vestId: eq.vestId || null, vestCol: eq.vestCol || null, eye: 'rgba(14,10,10,0.9)' };
   };
   Fig.zombieSpec = function (seed, type) {
     const r = U.mulberry32(seed * 7919 + 13);

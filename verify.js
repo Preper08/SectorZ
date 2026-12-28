@@ -152,6 +152,34 @@ for (const lk of looks) for (const pose of poses) {
 console.log('Figures:', figSprites, 'sprites | bad:', figBad, '| headings:', Fig.NANG);
 if (figBad) process.exitCode = 1;
 
+// Hairstyles: all five cuts must render under every hat and stay part of the sprite identity
+// (so two characters in the same outfit never share a cached sprite across cuts). Unknown or
+// missing values from old saves fall back to the default cut.
+let hairSprites = 0, hairBad = 0;
+const HAIR_CUTS = ['short', 'buzz', 'bob', 'long', 'ponytail'];
+const HAIR_HATS = [null, 'cap', 'beanie', 'buckethat', 'surgicalcap', 'hardhat', 'helmet', 'milhelmet', 'santahat'];
+const hairIds = new Map();
+for (const style of HAIR_CUTS) for (const hat of HAIR_HATS) {
+  const spec = Fig.playerSpec({ skinCol:[214,166,128], hairCol:[70,46,28], hairStyle: style, bodyId:'tshirt', bodyCol:[90,154,106], headId: hat, headCol: hat ? [80,80,80] : null });
+  if (spec.hairStyle !== style) hairBad++;
+  for (let k=0; k<Fig.NANG; k++) {
+    try {
+      const s = Fig.get(spec, k*Math.PI*2/Fig.NANG, { arms:'idleEmpty', legs:'idle', af:0, lf:0, face:true });
+      if (s && s.c && s.c.width >= 10 && s.c.height >= 10) hairSprites++; else hairBad++;
+    } catch (e) { hairBad++; }
+  }
+}
+for (const style of HAIR_CUTS) {
+  const id = Fig.playerSpec({ skinCol:[214,166,128], hairCol:[70,46,28], hairStyle: style }).id;
+  if (hairIds.has(id)) hairBad++;
+  hairIds.set(id, style);
+}
+if (Fig.playerSpec({ skinCol:[214,166,128], hairCol:[70,46,28] }).hairStyle !== 'short') hairBad++; // old save: no hairStyle
+if (Fig.playerSpec({ skinCol:[214,166,128], hairCol:[70,46,28], hairStyle: 'mohawk' }).hairStyle !== 'short') hairBad++;
+if (hairIds.get(Fig.playerSpec({ skinCol:[214,166,128], hairCol:[70,46,28] }).id) !== 'short') hairBad++;
+console.log('Hairstyles:', hairSprites, 'sprites | bad:', hairBad, '| cuts:', HAIR_CUTS.length, '| hats:', HAIR_HATS.length - 1);
+if (hairBad) process.exitCode = 1;
+
 const zTypes = ['walker', 'runner', 'worker', 'nurse', 'doctor', 'police', 'military',
   'priestBrut', 'patientBrut', 'policeBrute', 'militaryBrute', 'prisonerBrute', 'brute', 'crawler'];
 const zPose = { arms: 'zwalk', af: 2, legs: 'zwalk', lf: 2 };

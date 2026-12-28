@@ -26,7 +26,7 @@
 
   // ------------------------------------------------------------------ init
   UI.init = function () {
-    for (const id of ['hud', 'win', 'tip', 'dragghost', 'mapwin', 'pause', 'settings', 'controls', 'death', 'title', 'loading', 'cursor', 'vitals', 'clk', 'dayl', 'wx', 'nightw', 'toasts', 'quest', 'prompt', 'progress', 'proglabel', 'hotbar', 'buildbar', 'fps', 'equip', 'condition', 'gridcol', 'g-loot', 'lootcol', 'loottitle', 'crafttabs', 'craftlist', 'craftdetail', 'tab-build', 'buildtabs', 'buildlist', 'builddetail', 'tab-inv', 'tab-craft', 'tab-char', 'tab-admin', 'tab-player', 'pcharhost', 'peqhost', 'pinvhost', 'pcondhost', 'chardollcol', 'chareqcol', 'charlookcol', 'condition', 'admin-search', 'admin-list', 'tab-admin-btn', 'char-preview', 'charequip', 'skin-sw', 'hair-sw', 'char-bald', 'char-rot', 'char-pose', 'bigmap', 'mm', 'setbody', 'ctlbody', 'lbar', 'ltxt', 'deathwhy', 'deathstats', 'takeall', 'ver', 'tvwin', 'tvx', 'tvclose', 'tvscreen', 'tvch', 'diffbtns', 'dlab', 'pcwin', 'pcx', 'pcclose', 'pcscreen', 'pcmode', 'pctabs', 'doghud', 'dogtier', 'dogbond', 'dognote', 'dogfar', 'dogarrow', 'dogdist', 'carhud', 'carname', 'carkmh', 'carhp', 'carhpv', 'carfuel', 'carfuelv', 'carsirenrow', 'carsiren', 'tvttl']) els[id] = $(id);
+    for (const id of ['hud', 'win', 'tip', 'dragghost', 'mapwin', 'pause', 'settings', 'controls', 'death', 'title', 'loading', 'cursor', 'vitals', 'clk', 'dayl', 'wx', 'nightw', 'toasts', 'quest', 'prompt', 'progress', 'proglabel', 'hotbar', 'buildbar', 'fps', 'equip', 'condition', 'gridcol', 'g-loot', 'lootcol', 'loottitle', 'crafttabs', 'craftlist', 'craftdetail', 'tab-build', 'buildtabs', 'buildlist', 'builddetail', 'tab-inv', 'tab-craft', 'tab-char', 'tab-admin', 'tab-player', 'pcharhost', 'peqhost', 'pinvhost', 'pcondhost', 'chardollcol', 'chareqcol', 'charlookcol', 'condition', 'admin-search', 'admin-list', 'tab-admin-btn', 'char-preview', 'charequip', 'skin-sw', 'hair-sw', 'hair-styles', 'char-bald', 'char-rot', 'char-rot-val', 'char-pose', 'bigmap', 'mm', 'setbody', 'ctlbody', 'lbar', 'ltxt', 'deathwhy', 'deathstats', 'takeall', 'ver', 'tvwin', 'tvx', 'tvclose', 'tvscreen', 'tvch', 'diffbtns', 'dlab', 'pcwin', 'pcx', 'pcclose', 'pcscreen', 'pcmode', 'pctabs', 'doghud', 'dogtier', 'dogbond', 'dognote', 'dogfar', 'dogarrow', 'dogdist', 'carhud', 'carname', 'carkmh', 'carhp', 'carhpv', 'carfuel', 'carfuelv', 'carsirenrow', 'carsiren', 'tvttl']) els[id] = $(id);
     vitalNodes = Array.from(els.vitals.querySelectorAll('.vrow'), row => ({ row, key: row.dataset.k, bar: row.querySelector('i'), value: row.querySelector('b') }));
     els.status = $('status'); els.progressBar = els.progress.querySelector('i');
     els.eqcol = $('eqcol');
@@ -35,7 +35,9 @@
   els.pcx.onclick = () => UI.closePC(); els.pcclose.onclick = () => UI.closePC();
     // tabs
     document.querySelectorAll('#win .tabs button').forEach(b => b.addEventListener('click', () => UI.showTab(b.dataset.tab)));
-    els['char-rot'].onclick = () => { charAng += Math.PI / 8; renderChar(); A.play('click'); };
+    // 16 headings around the full turn, matching the sprite set.
+    els['char-rot'].addEventListener('input', () => { charAng = (+els['char-rot'].value || 0) * Math.PI / 8; renderChar(); });
+    els['char-rot'].addEventListener('change', () => A.play('click', null, null, 0.3));
     for (const id of ['cargear','carengine','carbeam']) els[id] = $(id);
     els['char-pose'].onclick = () => { charPose = (charPose + 1) % CHAR_POSES.length; els['char-pose'].textContent = 'Pose: ' + CHAR_POSES[charPose]; renderChar(); A.play('click'); };
     els['char-bald'].onclick = () => { if (!S) return; const ap = S.player.appearance || {}; DSZ.Game.setAppearance(S, 'bald', !ap.bald); renderChar(); A.play('click'); };
@@ -516,6 +518,7 @@
   const EQ = [['head', 'Head'], ['body', 'Body'], ['vest', 'Vest'], ['legs', 'Legs'], ['feet', 'Feet'], ['bag', 'Bag'], ['light', 'Light']];
   const SKIN_SW = ['#d6a680', '#f0d2b8', '#ecc4a4', '#a87856', '#78543c', '#583e2e'];
   const HAIR_SW = ['#462e1c', '#1e1814', '#966c3c', '#c4aa64', '#6e6e70', '#141416'];
+  const HAIR_STYLE_OPTIONS = [['short', 'Short'], ['buzz', 'Buzz'], ['bob', 'Bob'], ['long', 'Long'], ['ponytail', 'Ponytail']];
   const CHAR_POSES = ['Idle', 'Walk', 'Armed'];
   let charAng = 1, charPose = 0;
   function paintEquip(el) {
@@ -564,6 +567,24 @@
       b.style.background = col; b.title = col;
       b.onclick = () => { DSZ.Game.setAppearance(S, key, col); renderChar(); A.play('click'); };
       el.appendChild(b);
+    }
+  }
+  function paintHairStyles(ap) {
+    const box = els['hair-styles']; if (!box) return;
+    // While bald no style is active: picking one restores hair in that cut. Unknown values
+    // from a damaged or future save highlight the cut the figure actually renders (short).
+    const cur = ap.bald ? '' : (HAIR_STYLE_OPTIONS.some(o => o[0] === ap.hairStyle) ? ap.hairStyle : 'short');
+    box.innerHTML = '';
+    for (const [id, label] of HAIR_STYLE_OPTIONS) {
+      const b = document.createElement('button');
+      b.className = 'btn' + (cur === id ? ' on' : '');
+      b.textContent = label; b.title = label + ' hairstyle';
+      b.onclick = () => {
+        DSZ.Game.setAppearance(S, 'hairStyle', id);
+        if ((S.player.appearance || {}).bald) DSZ.Game.setAppearance(S, 'bald', false);
+        renderChar(); A.play('click');
+      };
+      box.appendChild(b);
     }
   }
   function renderChar() {
@@ -619,11 +640,15 @@
     if (!farHand) drawWeapon(main);
     if (light && !farLight) drawWeapon(light,leftLight);
     els['char-pose'].textContent = 'Pose: ' + CHAR_POSES[charPose];
+    const rotIx = ((Math.round(charAng / (Math.PI / 8)) % 16) + 16) % 16;
+    if (+els['char-rot'].value !== rotIx) els['char-rot'].value = rotIx;
+    els['char-rot-val'].textContent = Math.round(rotIx * 22.5) + '°';
     const names = [main,light].filter(Boolean).map(item=>item.name);
     els['char-pose'].title = names.length ? 'Held: ' + names.join(' + ') : (armed ? 'Select a weapon in the hotbar' : '');
     const ap = S.player.appearance || {};
     paintSwatches(els['skin-sw'], SKIN_SW, ap.skin, 'skin');
     paintSwatches(els['hair-sw'], HAIR_SW, ap.hair, 'hair');
+    paintHairStyles(ap);
     els['char-bald'].textContent = 'Bald: ' + (ap.bald ? 'On' : 'Off');
   }
 

@@ -34,7 +34,7 @@
     const p = S.player = {
       x: sp[0], y: sp[1], ang: 1, aimAng: 1, hp: 100, food: 82, water: 78, stamina: 100, energy: 90, infection: 0, bleed: 0, broken: false, dead: false, driving: null,
       pose: { arms: 'walk', af: 0, legs: 'idle', lf: 0 }, look: {}, heldDef: null, lightDef: null, lightOn: false, lightFlick: 0, flash: 0, hurt: 0, muzzle: 0, moving: false, running: false, runToggle: false, aiming: false, sneak: false, crouch: false, strength: 0,
-      inv: Inv.newPlayer(), appearance: { skin: '#d6a680', hair: '#462e1c', bald: false }, ph: 0, atk: 0, atkT: 0, atkDone: true, cool: 0, reload: 0, stepT: 0, use: null, sprite: null, vx: 0, vy: 0, speed: 0
+      inv: Inv.newPlayer(), appearance: { skin: '#d6a680', hair: '#462e1c', bald: false, hairStyle: 'short' }, ph: 0, atk: 0, atkT: 0, atkDone: true, cool: 0, reload: 0, stepT: 0, use: null, sprite: null, vx: 0, vy: 0, speed: 0
     };
     // starter kit (bare hands: the bat is a world pickup now)
     const P = p.inv;
@@ -187,7 +187,9 @@
     // Appearance is stored on the player so the character screen can edit it independently of
     // the equipped items. Old saves have no appearance field and simply use the figure defaults.
     const ap = p.appearance || {};
+    const HAIR_CUTS = ['short', 'buzz', 'bob', 'long', 'ponytail'];
     L.skinCol = hexRgb(ap.skin); L.hairCol = hexRgb(ap.hair); L.bald = !!ap.bald;
+    L.hairStyle = HAIR_CUTS.indexOf(ap.hairStyle) >= 0 ? ap.hairStyle : 'short';
     if (e.body) { L.bodyId = e.body.id; L.bodyCol = (e.body.tint && hexRgb(e.body.tint)) || CLOTH_COL[e.body.id] || [90, 90, 90]; }
     if (e.vest) { L.vestId = e.vest.id; L.vestCol = CLOTH_COL[e.vest.id] || [58, 64, 70]; }
     if (e.head) { L.headId = e.head.id; L.headCol = (e.head.tint && hexRgb(e.head.tint)) || CLOTH_COL[e.head.id] || [80, 80, 80]; }
@@ -204,7 +206,7 @@
   };
   Game.setAppearance = function (S, key, value) {
     S = S || Game.S; const p = S.player;
-    if (!p.appearance) p.appearance = { skin: '#d6a680', hair: '#462e1c', bald: false };
+    if (!p.appearance) p.appearance = { skin: '#d6a680', hair: '#462e1c', bald: false, hairStyle: 'short' };
     p.appearance[key] = value;
     Game.refreshEquipVisuals(S);
   };

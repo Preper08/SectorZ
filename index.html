@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261225k">
+<link rel="stylesheet" href="css/style.css?v=20261227g">
 <link rel="stylesheet" href="css/scrollbars.css?v=20261225a">
 </head>
 <body>
@@ -90,7 +90,8 @@
     <div class="col" id="chardollcol">
       <h4>Character</h4>
       <canvas id="char-preview" width="220" height="320"></canvas>
-      <div class="charbtns"><button class="btn" id="char-rot">Rotate</button><button class="btn" id="char-pose">Pose: Idle</button></div>
+      <div class="charrot"><span>Rotate</span><input type="range" id="char-rot" min="0" max="15" step="1" value="1" aria-label="Rotate character"><output id="char-rot-val">23°</output></div>
+      <div class="charbtns"><button class="btn" id="char-pose">Pose: Idle</button></div>
     </div>
     <div class="col" id="chareqcol">
       <h4>Equipment</h4>
@@ -100,6 +101,7 @@
     <div class="col" id="charlookcol">
       <h4>Skin tone</h4><div id="skin-sw" class="swatches"></div>
       <h4>Hair colour</h4><div id="hair-sw" class="swatches"></div>
+      <h4>Hairstyle</h4><div id="hair-styles" class="hairstyles"></div>
       <button class="btn" id="char-bald">Bald: Off</button>
     </div>
   </div>
@@ -230,7 +232,7 @@
 <script src="js/items.js?v=20261225c"></script>
 <script src="js/gfx3d.js?v=20261227h"></script>
 <script src="js/carart.js?v=20261225l"></script>
-<script src="js/figures.js?v=20261227s"></script>
+<script src="js/figures.js?v=20261227t"></script>
 <script src="js/dog.js?v=20261227a"></script>
 <script src="js/props.js?v=20261227l"></script>
 <script src="js/icons.js?v=20261225f"></script>
@@ -240,8 +242,8 @@
 <script src="js/inv.js?v=20261227m"></script>
 <script src="js/ents.js?v=20261227a"></script>
 <script src="js/population.js?v=20261225a"></script>
-<script src="js/game.js?v=20261227n"></script>
-<script src="js/ui.js?v=20261227o"></script>
+<script src="js/game.js?v=20261227p"></script>
+<script src="js/ui.js?v=20261227r"></script>
 <script src="js/main.js?v=20261225m"></script>
 </body>
 </html>
