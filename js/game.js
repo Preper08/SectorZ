@@ -669,6 +669,10 @@
     // god mode: the held weapon never degrades, jams or runs dry
     if (DSZ.settings.godmode && h) { const hd = I[h.id]; if (h.dur !== undefined && hd.dur) h.dur = hd.dur; if (hd.mag) h.mag = hd.mag; }
     p.aiming = In.mouse.rdown && !ui.blockMouse() && !S.build.active;
+    // Wheel zoom sits before the driving branch's early return so it works behind the wheel too.
+    // 0.75 is the widest useful overview: below it the visible tile/entity count jumps sharply
+    // (and chunk baking falls behind) for very little extra tactical information.
+    if (In.mouse.wheel && !ui.blockMouse() && !In.down('ControlLeft')) S.cam.tz = U.clamp(S.cam.tz - In.mouse.wheel * 0.1, 0.75, 2.2);
     // ---- driving
     if (p.driving) {
       const c = p.driving, k = S.carInput; k.thr = (In.down('KeyW') || In.down('ArrowUp') ? 1 : 0) - (In.down('KeyS') || In.down('ArrowDown') ? 1 : 0); k.str = (In.down('KeyD') || In.down('ArrowRight') ? 1 : 0) - (In.down('KeyA') || In.down('ArrowLeft') ? 1 : 0); k.hand = In.down('Space');
@@ -890,9 +894,6 @@
     }
     // ---- hotbar select
     if (!ui.blockKeys()) for (let i = 0; i < 6; i++) if (In.pressed('Digit' + (i + 1))) { P.sel = P.sel === i ? -1 : i; A.play('click'); S.build.active = false; }
-    // 0.75 is the widest useful overview: below it the visible tile/entity count jumps sharply
-    // (and chunk baking falls behind) for very little extra tactical information.
-    if (In.mouse.wheel && !ui.blockMouse() && !In.down('ControlLeft')) S.cam.tz = U.clamp(S.cam.tz - In.mouse.wheel * 0.1, 0.75, 2.2);
     if (!ui.blockKeys()) {
       if (In.pressed('KeyF')) Game.toggleLight(S);
       if (In.pressed('KeyR') && !S.build.active) Game.reload(S);

@@ -394,26 +394,29 @@
         };
         faces.push(f);
       }
-      // Draw the turret ring, housing and hatch in order above the hull.
+      // Compact roof RCWS: scale only this cosmetic turret assembly (ring, housing, gun,
+      // optic, ammo box) about the roof centre. Vehicle collision and CarArt.reach are untouched.
       const rbox = (...a) => { for (const f of G3.box(...a)) { f.layer = 1; faces.push(f); } };
       const rx = (cb[2] + cb[3]) / 2;
-      const bz = ch + .09*S, steel = [40,44,42];
+      const rc = 0.72;
+      const X = v => rx + v * rc * S, Y = v => v * rc * S, Z = v => ch + v * rc * S;
+      const bz = Z(0.09), steel = [40,44,42];
       const mount = (parts,layer) => { for (const f of parts) { f.layer=layer; faces.push(f); } };
-      mount(G3.prism(rx,0,ch,bz,.325*S,12,steel,{top:[79,84,66]}),.5);
-      mount(G3.frustum([rx-.27*S,rx+.25*S,-.235*S,.235*S,bz],
-        [rx-.19*S,rx+.16*S,-.16*S,.16*S,bz+.24*S],c,{top:c.map(v=>v*1.17)}),1);
-      mount(G3.prism(rx-.06*S,0,bz+.24*S,bz+.275*S,.116*S,8,steel,{top:c}),1.1);
+      mount(G3.prism(rx,0,ch,bz,.325*rc*S,12,steel,{top:[79,84,66]}),.5);
+      mount(G3.frustum([X(-.27),X(.25),Y(-.235),Y(.235),bz],
+        [X(-.19),X(.16),Y(-.16),Y(.16),Z(.33)],c,{top:c.map(v=>v*1.17)}),1);
+      mount(G3.prism(X(-.06),0,Z(.33),Z(.365),.116*rc*S,8,steel,{top:c}),1.1);
       // sloped front shield for the gun
-      rbox(rx + 0.20 * S, -0.10 * S, bz + 0.04 * S, rx + 0.28 * S, 0.10 * S, bz + 0.20 * S, [74, 80, 68], { top: [94, 100, 86] });
-      // gun cradle + barrel (points forward along +x), raised higher above roof
-      rbox(rx + 0.18 * S, -0.055 * S, bz + 0.18 * S, rx + 0.30 * S, 0.055 * S, bz + 0.26 * S, steel);
-      rbox(rx + 0.30 * S, -0.022 * S, bz + 0.24 * S, rx + 1.20 * S, 0.022 * S, bz + 0.30 * S, [30, 32, 32], { top: [46, 48, 48] });
-      // muzzle brake at the tip, raised higher
-      rbox(rx + 1.14 * S, -0.035 * S, bz + 0.22 * S, rx + 1.22 * S, 0.035 * S, bz + 0.30 * S, [38, 40, 40]);
+      rbox(X(.20),Y(-.10),Z(.13),X(.28),Y(.10),Z(.29),[74,80,68],{top:[94,100,86]});
+      // gun cradle + barrel (points forward along +x), raised above roof
+      rbox(X(.18),Y(-.055),Z(.27),X(.30),Y(.055),Z(.35),steel);
+      rbox(X(.30),Y(-.022),Z(.33),X(1.20),Y(.022),Z(.39),[30,32,32],{top:[46,48,48]});
+      // muzzle brake at the tip
+      rbox(X(1.14),Y(-.035),Z(.31),X(1.22),Y(.035),Z(.39),[38,40,40]);
       // sensor optic block beside the gun
-      rbox(rx + 0.02 * S, 0.09 * S, bz + 0.24 * S, rx + 0.16 * S, 0.16 * S, bz + 0.34 * S, [30, 36, 40], { top: [56, 66, 74] });
+      rbox(X(.02),Y(.09),Z(.33),X(.16),Y(.16),Z(.43),[30,36,40],{top:[56,66,74]});
       // ammo box on the back of the turret
-      rbox(rx - 0.32 * S, -0.11 * S, bz + 0.03 * S, rx - 0.20 * S, 0.11 * S, bz + 0.19 * S, [56, 60, 52], { top: [72, 76, 66] });
+      rbox(X(-.32),Y(-.11),Z(.12),X(-.20),Y(.11),Z(.28),[56,60,52],{top:[72,76,66]});
     } else if (K.pickup) {
       const cab = G3.frustum([cb[0], cb[1], -Wd * 0.94, Wd * 0.94, cz], [cb[2], cb[3], -Wd * 0.84, Wd * 0.84, ch], c, { top: [c[0] * 1.1, c[1] * 1.1, c[2] * 1.1], glassF: true, glassB: true, glassS: true });
       for (const f of cab) {
