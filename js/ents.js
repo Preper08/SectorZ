@@ -116,17 +116,19 @@
   // flow field toward player
   const FD = new Int16Array(C.W * C.H), FS = new Int32Array(C.W * C.H); let fgen = 0;
   E.flowDist = (x, y) => (x < 0 || y < 0 || x >= C.W || y >= C.H) ? 9999 : (FS[y * C.W + x] === fgen ? FD[y * C.W + x] : 9999);
-  function tileCost(x, y) {
+  function tileCost(x, y, diff) {
     if (!W.inb(x, y)) return 0;
     const i = y * C.W + x; if (!W.solid[i]) return 1;
     const o = W.obj[i], d = o && D[o.t]; if (!d) return 1;
-    if (d.door && !o.locked && !o.base) return 2;
-    // costs must be whole numbers: the flood field is an Int16Array and its bucket
-    // queue is indexed by accumulated distance, so a fractional cost (e.g. a wall at
-    // 300 hp giving 9 + 7.5 = 16.5) would be stored but never expanded, making every
-    // tile behind that obstacle unreachable. Rounding keeps breakable walls on the
-    // graph so zombies path into them and bash them instead of milling outside.
-    if (d.hp && d.hp < 900 && (d.wall || d.fence || d.base)) return 9 + Math.min(14, Math.round((o.hp || d.hp) / 40));
+    // Easy mode: zombies cannot pass through closed/locked doors or break walls
+    if (!diff || diff === 'normal' || diff === 'hard') {
+      if (d.door && !o.locked && !o.base) return 2;
+      if (d.hp && d.hp < 900 && (d.wall || d.fence || d.base)) return 9 + Math.min(14, Math.round((o.hp || d.hp) / 40));
+    } else if (diff === 'easy') {
+      // Easy mode: closed locked doors and walls are impassable
+      if (d.door && (o.locked || o.base)) return 999;
+      if (d.hp && d.hp < 900 && (d.wall || d.fence || d.base)) return 999;
+    }
     return 0;
   }
   E.updateFlow = function (S) {
@@ -141,7 +143,7 @@
         for (let n = 0; n < 4; n++) {
           const nx = x + (n === 0 ? 1 : n === 1 ? -1 : 0), ny = y + (n === 2 ? 1 : n === 3 ? -1 : 0);
           if (Math.abs(nx - sx) > R || Math.abs(ny - sy) > R || !W.inb(nx, ny)) continue;
-          const c = tileCost(nx, ny); if (!c) continue;
+          const c = tileCost(nx, ny, S.difficulty || DSZ.DIFFCUR.name); if (!c) continue;
           const ni = ny * C.W + nx, nd = d + c;
           if (FS[ni] !== fgen || FD[ni] > nd) { FS[ni] = fgen; FD[ni] = nd; push(nd, ni); }
         }
