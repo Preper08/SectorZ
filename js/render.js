@@ -10,7 +10,7 @@
   // Distance past which micro-detail (shadows, decorative props, drops) is skipped when zoomed
   // out. At that zoom a 30px prop becomes a few pixels, so the draw calls are pure overhead.
   let lodFar = Infinity;
-  let displayGain = -1;
+  let displayFilter = '';
   const chunks = new Map();
   let roofStrips = new WeakMap(), roofFrame = 0, roofBakeBudget = 0;
   const houseRoofs = [];
@@ -109,19 +109,22 @@
   // Daytime gets the full adjustment; night gets a quarter so the dark hours stay dark. The
   // rounded gain is cached because dl changes every frame, while the CSS value only needs to
   // change when the rounded percentage does.
-  function applyDisplayBrightness(dl) {
+  // Display-only exposure plus the fading impaired (drunk) hue shift, combined in one filter
+  // so the brightness setting is never clobbered by the impairment effect (or vice versa).
+  function applyDisplayFilter(S, dl) {
     const b = DSZ.settings.brightness / 100;
     const gain = b === 1 ? 1 : Math.round((1 + (b - 1) * (0.25 + 0.75 * dl)) * 100) / 100;
-    if (gain === displayGain) return;
-    displayGain = gain;
-    cv.style.filter = gain === 1 ? 'none' : 'brightness(' + gain + ')';
-  }
-  // Impaired (drunk) screen tint: greenish filter that fades over time
-  function applyImpairmentTint() {
-    if (!S.player.impaired || S.player.impairTimer <= 0) { cv.style.filter = cv.style.filter.replace(/hue-rotate\([^)]*\)/, '').trim(); return; }
-    const pct = S.player.impairTimer / 8;
-    const hue = 100 + pct * 30; // slight yellow-green shift
-    cv.style.filter = `hue-rotate(${hue}deg) brightness(${1 - pct * 0.2})`;
+    const parts = [];
+    if (gain !== 1) parts.push('brightness(' + gain + ')');
+    const p = S && S.player;
+    if (p && p.impaired && p.impairTimer > 0) {
+      const pct = U.clamp(p.impairTimer / 8, 0, 1);
+      parts.push('hue-rotate(' + Math.round(100 + pct * 30) + 'deg)');
+    }
+    const f = parts.length ? parts.join(' ') : 'none';
+    if (f === displayFilter) return;
+    displayFilter = f;
+    cv.style.filter = f;
   }
   function sunShadow(S) {
     const h = S.hour, dl = R.daylight(h), tt = U.clamp((h - 5.5) / 13, 0, 1);
@@ -545,8 +548,7 @@
     const svy0 = camIy - DH / 2 * iz, svy1 = camIy + DH / 2 * iz;
     const MX = 160, MT = 280, MB = 60;
     const amb = R.ambient(S.hour), sun = sunShadow(S), dl = sun.dl, p = S.player;
-    applyDisplayBrightness(dl);
-    applyImpairmentTint();
+    applyDisplayFilter(S, dl);
     const pb = W.buildingAt(Math.floor(p.x), Math.floor(p.y));
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#07080a'; ctx.fillRect(0, 0, VW, VH);
     ctx.setTransform(sx, 0, 0, sy, VW / 2 - camIx * sx, VH / 2 - camIy * sy);

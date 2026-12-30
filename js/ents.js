@@ -143,7 +143,7 @@
         for (let n = 0; n < 4; n++) {
           const nx = x + (n === 0 ? 1 : n === 1 ? -1 : 0), ny = y + (n === 2 ? 1 : n === 3 ? -1 : 0);
           if (Math.abs(nx - sx) > R || Math.abs(ny - sy) > R || !W.inb(nx, ny)) continue;
-          const c = tileCost(nx, ny, S.difficulty || DSZ.DIFFCUR.name); if (!c) continue;
+          const c = tileCost(nx, ny, S.difficulty || 'normal'); if (!c) continue;
           const ni = ny * C.W + nx, nd = d + c;
           if (FS[ni] !== fgen || FD[ni] > nd) { FS[ni] = fgen; FD[ni] = nd; push(nd, ni); }
         }
