@@ -495,8 +495,8 @@
   // ---------------------------------------------------------------- interaction
   function findFocus(S) {
     const p = S.player; if (p.driving) { const car = p.driving; return { kind: 'car', ref: car, x: car.x, y: car.y, label: 'E  Exit vehicle' + (car.fuel < car.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') + (car.hp < (car.maxhp || 140) && Inv.has(p.inv, 'repairkit') ? '    Exit to repair' : '') }; }
-    let best = null, bs = 1e9;
-    const consider = (kind, ref, x, y, label, maxd, bias) => { const d = Math.hypot(x - p.x, y - p.y); if (d > maxd) return; const a = Math.abs(U.angDiff(p.aimAng, Math.atan2(y - p.y, x - p.x))); const s = d + (d > 0.9 ? a * 0.5 : 0) + (bias || 0); if (s < bs) { bs = s; best = { kind, ref, x, y, label }; } };
+    const cands = [];
+    const consider = (kind, ref, x, y, label, maxd, bias, world) => { const d = Math.hypot(x - p.x, y - p.y); if (d > maxd) return; const a = Math.abs(U.angDiff(p.aimAng, Math.atan2(y - p.y, x - p.x))); const s = d + (d > 0.9 ? a * 0.5 : 0) + (bias || 0); cands.push({ s, kind, ref, x, y, label, world: !!world }); };
     for (const d of S.drops) consider('drop', d, d.x, d.y, 'E  ' + (Game.autoEquipSlot(p.inv, d.item) ? 'Equip ' : 'Pick up ') + I[d.item.id].name + (d.item.q > 1 ? ' x' + d.item.q : ''), 1.5, -0.3);
     // Rozika. Given a positive bias so she loses to doors, containers and loot when both are in
     // reach: feeding her is a deliberate act, never something that happens by accident when you
@@ -513,25 +513,25 @@
     const tx = Math.floor(p.x), ty = Math.floor(p.y);
     for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) {
       const o = W.getObj(x, y); if (!o) continue; const d = D[o.t], cx = x + 0.5 + (o.fit?.dx||0), cy = y + 0.5 + (o.fit?.dy||0);
-      if (d.door) { const lab = o.open ? 'E  Close door' : (o.locked ? 'E  Locked' + (Inv.has(p.inv, 'crowbar') || Inv.has(p.inv, 'axe') ? ' (hold to pry)' : '') : 'E  Open door'); if (o.t === O.BGATE) consider('door', o, cx, cy, o.open ? 'E  Close gate' : 'E  Open gate', 1.9); else consider('door', o, cx, cy, lab, 1.9, 0.2); }
+      if (d.door) { const lab = o.open ? 'E  Close door' : (o.locked ? 'E  Locked' + (Inv.has(p.inv, 'crowbar') || Inv.has(p.inv, 'axe') ? ' (hold to pry)' : '') : 'E  Open door'); if (o.t === O.BGATE) consider('door', o, cx, cy, o.open ? 'E  Close gate' : 'E  Open gate', 1.9, 0, true); else consider('door', o, cx, cy, lab, 1.9, 0.2, true); }
       else if (d.wall || !W.canUseFixture(p,o)) continue;
       // A bed is a place to sleep first. World beds also hide loot underneath (they carry a
       // cont), which stays reachable through the same secondary 'T' key vehicles use, so the
       // sleep action is never shadowed by the container check.
-      else if (d.bed) { const label = d.cont ? 'E  Sleep    T  ' + (o.searched ? 'Open' : 'Search') : 'E  Sleep'; consider('bed', o, cx, cy, label, 1.7); }
+      else if (d.bed) { const label = d.cont ? 'E  Sleep    T  ' + (o.searched ? 'Open' : 'Search') : 'E  Sleep'; consider('bed', o, cx, cy, label, 1.7, 0, true); }
       // The office computer is a desk with a container, so this has to come before the generic
       // container branch: E opens the terminal, T still searches the drawers underneath.
-      else if (o.t === O.COMPUTERDESK) consider('pc', o, cx, cy, 'E  Use computer    T  ' + (o.searched ? 'Open' : 'Search'), 1.7, -0.1);
-      else if (d.cont) { const open = o.base || o.grid; consider('cont', o, cx, cy, (o.base ? 'E  Open ' : (o.searched ? 'E  Open ' : 'E  Search ')) + d.cont.name, 1.7); }
+      else if (o.t === O.COMPUTERDESK) consider('pc', o, cx, cy, 'E  Use computer    T  ' + (o.searched ? 'Open' : 'Search'), 1.7, -0.1, true);
+      else if (d.cont) { const open = o.base || o.grid; consider('cont', o, cx, cy, (o.base ? 'E  Open ' : (o.searched ? 'E  Open ' : 'E  Search ')) + d.cont.name, 1.7, 0, true); }
       // A player-built workbench is picked up whole and carried as the portable Workbench item,
       // so it can be placed again somewhere else. Only base-built ones: never world furniture.
-      else if (o.t === O.BWORKBENCH && o.base) consider('bench', o, cx, cy, 'E  Pick up Workbench', 1.7);
-      else if (d.station === 'fire' || d.station === 'furnace') consider('fire', o, cx, cy, o.lit ? 'E  Add fuel (' + Math.round(o.fuel) + 's)' : 'E  Light fire (needs log/sticks)', 1.8);
-      else if (o.t === O.BRAIN) consider('rain', o, cx, cy, 'E  Collect water (' + Math.floor(o.water || 0) + ')', 1.8);
-      else if (o.t === O.SINK) consider('sink', o, cx, cy, 'E  Fill bottle', 1.5);
-      else if (o.t === O.TV) consider('tv', o, cx, cy, 'E  Watch TV', 1.7, -0.1);
+      else if (o.t === O.BWORKBENCH && o.base) consider('bench', o, cx, cy, 'E  Pick up Workbench', 1.7, 0, true);
+      else if (d.station === 'fire' || d.station === 'furnace') consider('fire', o, cx, cy, o.lit ? 'E  Add fuel (' + Math.round(o.fuel) + 's)' : 'E  Light fire (needs log/sticks)', 1.8, 0, true);
+      else if (o.t === O.BRAIN) consider('rain', o, cx, cy, 'E  Collect water (' + Math.floor(o.water || 0) + ')', 1.8, 0, true);
+      else if (o.t === O.SINK) consider('sink', o, cx, cy, 'E  Fill bottle', 1.5, 0, true);
+      else if (o.t === O.TV) consider('tv', o, cx, cy, 'E  Watch TV', 1.7, -0.1, true);
       else if (o.pump) consider('pump', o, cx, cy, 'E  Siphon fuel' +
-        (o.fuelLeft === undefined ? '' : (o.fuelLeft > 0.5 ? ' (' + Math.round(o.fuelLeft) + ')' : ' (empty)')), 1.6);
+        (o.fuelLeft === undefined ? '' : (o.fuelLeft > 0.5 ? ' (' + Math.round(o.fuelLeft) + ')' : ' (empty)')), 1.6, 0, true);
     }
     for (const z of S.zombies) if (z.dead && z.deadT <= 0 && Math.hypot(z.x - p.x, z.y - p.y) < 1.5) consider('corpse', z, z.x, z.y, z.grid || z.searched ? 'E  Open corpse' : 'E  Search body', 1.5, 0.1);
     for (const c of S.cars) { if (Math.abs(c.x - p.x) > 4.6 || Math.abs(c.y - p.y) > 4.6) continue; const dd = Math.min(...E.carCircles(c, []).map(q => Math.hypot(q[0] - p.x, q[1] - p.y) - q[2])); if (dd < 1.5) {
@@ -541,10 +541,26 @@
       const label = c.drivable ? 'E  Drive    T  Search' + (c.fuel < c.maxfuel - 5 && Inv.has(p.inv, 'gascan') ? '    G  Refuel' : '') + repair : (c.dead ? 'Burnt out' : 'E  Search vehicle' + repair);
       if (!(c.dead && !c.drivable)) consider('car', c, c.x, c.y, label, DSZ.CarArt.reach(c.kind) + 1.2, dd * 0.6);
     } }
+    if (!cands.length) return null;
+    cands.sort((a, b) => a.s - b.s);
+    const best = cands[0];
+    // A dropped item lying in front of a wardrobe/cabinet wins the E prompt by distance, which
+    // used to make the fixture unreachable. Keep the pickup on E and offer the covered fixture on
+    // T (the same secondary key beds, desks and cars already use).
+    if (best.kind === 'drop') {
+      const alt = cands.find(c => c.world && c.kind === 'cont') || cands.find(c => c.world && c.kind !== 'bench');
+      if (alt) {
+        best.alt = { kind: alt.kind, ref: alt.ref, x: alt.x, y: alt.y, label: alt.label };
+        const act = alt.kind === 'cont' ? (alt.ref.searched ? 'Open' : 'Search') + ' ' + D[alt.ref.t].cont.name
+          : alt.kind === 'door' ? (alt.ref.open ? 'Close door' : alt.ref.locked ? 'Pry door' : 'Open door')
+          : alt.label.replace(/^E\s+/, '');
+        best.label += '    T  ' + act;
+      }
+    }
     return best;
   }
-  function doInteract(S) {
-    const f = S.focus, p = S.player; if (!f) return;
+  function doInteract(S, focus) {
+    const f = focus || S.focus, p = S.player; if (!f) return;
     switch (f.kind) {
       case 'drop': {
         Game.pickUpDrop(S, f.ref);
@@ -924,10 +940,11 @@
       }
       if (In.pressed('KeyV') && !p.driving) DSZ.Dog.command(S);
       if (In.pressed('KeyT')) {
-      if (S.focus && S.focus.kind === 'bed' && D[S.focus.ref.t].cont) Game.searchBed(S, S.focus.ref);
-      else if (S.focus && S.focus.kind === 'pc') Game.searchBed(S, S.focus.ref);  // same drawer search, the desk just also has a screen
-      else Game.searchNearbyVehicle(S);
-    }
+        if (S.focus && S.focus.alt) doInteract(S, S.focus.alt);
+        else if (S.focus && S.focus.kind === 'bed' && D[S.focus.ref.t].cont) Game.searchBed(S, S.focus.ref);
+        else if (S.focus && S.focus.kind === 'pc') Game.searchBed(S, S.focus.ref);  // same drawer search, the desk just also has a screen
+        else Game.searchNearbyVehicle(S);
+      }
     }
     // reload progress
     if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { const it = p.reloadItem, d = I[it.id]; const need = d.mag - it.mag, have = Inv.count(P, d.ammo), n = Math.min(need, have); Inv.take(P, d.ammo, n); it.mag += n; Game.toast(S, 'Reloaded'); } if (held(S) !== p.reloadItem) p.reload = 0; }
