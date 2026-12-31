@@ -701,17 +701,17 @@
     if (p.driving) {
       const c = p.driving, k = S.carInput; k.thr = (In.down('KeyW') || In.down('ArrowUp') ? 1 : 0) - (In.down('KeyS') || In.down('ArrowDown') ? 1 : 0); k.str = (In.down('KeyD') || In.down('ArrowRight') ? 1 : 0) - (In.down('KeyA') || In.down('ArrowLeft') ? 1 : 0); k.hand = In.down('Space');
       if (In.pressed('KeyL')) { c.lightsOn = !c.lightsOn; A.play('click'); }
-      if (In.pressed('KeyH')) { A.play('horn', c.x, c.y, 1.2, 70); E.noise(S, c.x, c.y, 45); }
+      if (In.pressed('KeyH')) { A.play('horn', c.x, c.y, 1.2, 70); E.noise(S, c.x, c.y, 28); }
       if (In.pressed('KeyG')) Game.refuelNearby(S);
       // Siren exists on police cruisers and ambulances. N toggles it; while on it wails
       // continuously and keeps drawing zombies from a long way off.
       if (In.pressed('KeyN') && DSZ.CarArt.K(c.kind).hasSiren) {
         c.sirenOn = !c.sirenOn; c.sirenT = 0; A.play('click');
-        if (c.sirenOn) E.noise(S, c.x, c.y, S.worldMode === 'living' ? 150 : 55);
+        if (c.sirenOn) E.noise(S, c.x, c.y, S.worldMode === 'living' ? 75 : 35);
       }
       if (c.sirenOn) {
         c.sirenT -= dt;
-        if (c.sirenT <= 0) { c.sirenT = 0.65; E.noise(S, c.x, c.y, S.worldMode === 'living' ? 150 : 50); }
+        if (c.sirenT <= 0) { c.sirenT = 0.9; E.noise(S, c.x, c.y, S.worldMode === 'living' ? 75 : 35); }
         A.siren(true);
       } else A.siren(false);
       if (c.engineOn) { A.engine(true, Math.min(1, Math.abs(c.speed) / 12 + (k.thr ? 0.18 : 0.05)), 1); if (c.fuel <= 0) c.engineOn = false; } else A.engine(false);

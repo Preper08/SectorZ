@@ -89,7 +89,7 @@
       if (living) {
         z.sleeper = false; z.trackTarget = null; z.route = null;
         z.state = 'investigate'; z.tx = x; z.ty = y;
-        z.alert = Math.min(140, 6 + d / (z.speed * .8));
+        z.alert = Math.min(40, 5 + d / (z.speed * 1.8));
       } else {
         z.state = 'investigate'; z.tx = x + (Math.random() - 0.5) * 2; z.ty = y + (Math.random() - 0.5) * 2; z.alert = 6;
       }
@@ -399,7 +399,7 @@
     }
     // crouching shrinks how far zombies can spot the player (stacks with sneak)
     const lit = p.lightOn || (living && p.driving && p.driving.lightsOn);
-    const vis = (7 + 10 * dl) * (lit && dl < 0.6 ? (living ? 1.9 : 1.35) : 1) * (p.running ? 1.25 : 1) * (p.sneak ? 0.6 : 1) * (p.crouch ? 0.45 : 1) * (S.player.driving ? 1.4 : 1);
+    const vis = (7 + 10 * dl) * (lit && dl < 0.6 ? (living ? 1.55 : 1.3) : 1) * (p.running ? 1.25 : 1) * (p.sneak ? 0.6 : 1) * (p.crouch ? 0.45 : 1) * (S.player.driving ? 1.15 : 1);
     const staggerFar = S.activeZ > 45;
     // Keep a simultaneous sighting or a crowded horde from starting dozens of synthesized
     // voices in the same frame - each one builds WebAudio nodes that outlive the sound.
@@ -440,7 +440,7 @@
       }
       else if (z.state === 'chase') {
         z.lostT += dt;
-        if (living || z.lostT > (z.horde ? 600 : 7)) { z.state = 'investigate'; z.alert = living ? 10 : 5; }
+        if (living || z.lostT > (z.horde ? 600 : 7)) { z.state = 'investigate'; z.alert = living ? 6 : 5; }
       }
       if (z.route && z.state !== 'migrate') z.route = null;
       if (z.alert > 0) { z.alert -= dt; if (z.alert <= 0 && z.state === 'investigate') z.state = 'idle'; }
@@ -796,7 +796,7 @@
       }
       E.smoke(S,rearX,rearY,.2,28,.35,1);
     }
-    if (driven && c.engineOn) { c.fuel = Math.max(0, c.fuel - dt * (0.02 + Math.abs(thr) * 0.06)); if (c.fuel <= 0) { S.toast && DSZ.Game.toast(S, 'Out of fuel'); c.engineOn = false; } c.noiseT -= dt; if (c.noiseT <= 0) { c.noiseT = 0.6; E.noise(S, c.x, c.y, (S.worldMode === 'living' ? 40 : 16) + Math.abs(vf)); } }
+    if (driven && c.engineOn) { c.fuel = Math.max(0, c.fuel - dt * (0.02 + Math.abs(thr) * 0.06)); if (c.fuel <= 0) { S.toast && DSZ.Game.toast(S, 'Out of fuel'); c.engineOn = false; } c.noiseT -= dt; if (c.noiseT <= 0) { c.noiseT = 0.9; E.noise(S, c.x, c.y, (S.worldMode === 'living' ? 22 : 12) + Math.abs(vf) * 0.5); } }
     c.bounce = Math.max(0, Math.min(2, (c.bounce || 0) * 0.9 + (hit > 3 ? 1 : 0)));
   };
 })();
