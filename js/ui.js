@@ -757,7 +757,7 @@
   function sizeGhost() { const d = UI.drag; if (!d) return; const [w, h] = Inv.size(d.it), g = els.dragghost; g.style.width = w * CELL + 'px'; g.style.height = h * CELL + 'px'; g.innerHTML = '<img src="' + img(d.it.id, d.it.tint) + '"' + (d.it.rot ? ' style="transform:rotate(90deg)"' : '') + '>'; }
   function clearHL() { document.querySelectorAll('.cellhl').forEach(n => n.remove()); document.querySelectorAll('.eqslot.hl, #char-preview.hl').forEach(n => n.classList.remove('hl')); }
   function acceptsEquipment(t, def) {
-    if (t.type === 'char') return def.type === 'clothes';
+    if (t.type === 'char') return def.type === 'clothes' || def.type === 'bag';
     const slot = def.type === 'clothes' ? def.slot : def.type === 'bag' ? 'bag' : def.type === 'light' ? 'light' : null;
     return t.type === 'equip' && slot === t.slot;
   }
