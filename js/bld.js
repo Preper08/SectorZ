@@ -1627,7 +1627,11 @@
     } else if (kind === 'warehouse') {
       const r = rooms[0]; floorRect(r, G.CONC_IN);
       if (b.office) { floorRect(b.office, G.LINO); put(b, b.office, rng, O.DESK, { loot: 'office' }); put(b, b.office, rng, O.LOCKER, { loot: 'locker' }); }
-      for (let i = 0; i < 4; i++) put(b, r, rng, O.SHELF, { loot: 'industrial' });
+      // Industrial pallet racks and banded cargo crates instead of shop/library shelving.
+      // A local deterministic stream places the extra crates without shifting the shared rng.
+      const wrng = U.mulberry32(((b.id * 9176) ^ 0x5a3c11) >>> 0);
+      for (let i = 0; i < 4; i++) put(b, r, rng, O.PALLET_RACK, { loot: 'industrial' });
+      for (let i = 0; i < 3; i++) put(b, r, wrng, O.CARGO_CRATE, { loot: 'tools' });
       put(b, r, rng, O.WORKBENCH, { loot: 'tools' }); put(b, r, rng, O.GENERATOR);
     } else if (kind === 'church') {
       const r = rooms[0]; floorRect(r, G.WOOD);

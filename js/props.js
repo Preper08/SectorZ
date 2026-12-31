@@ -1187,6 +1187,53 @@
     return P;
   };
   B3[O.BOOKSHELF] = (o) => { const f = B(-0.18, -0.46, 0, 0.18, 0.46, 1.6, [96, 68, 44]); for (const s of f) if (s.role === 'px') s.d = goods(o.v * 11 + 5, 5); return f; };
+  // Warehouse cargo: stacked kraft cartons on pallets behind orange safety beams, not retail goods.
+  const cargo = (seed) => (x, w, h) => {
+    const r = U.mulberry32(seed); x.fillStyle = 'rgba(12,14,16,0.92)'; x.fillRect(0, 0, w, h);
+    for (let row = 0; row < 3; row++) {
+      const y = h * (row + 0.06) / 3, hh = h / 3 * 0.88;
+      x.fillStyle = '#7e5832'; x.fillRect(0, y + hh - 2, w, 2);
+      for (let px = 1; px < w - 4;) {
+        const bw = 8 + r() * 9, bh = hh * (0.58 + r() * 0.34);
+        const c = [[158, 122, 78], [142, 104, 64], [172, 140, 96], [116, 118, 110]][(r() * 4) | 0];
+        x.fillStyle = 'rgb(' + c.join(',') + ')'; x.fillRect(px, y + hh - bh, bw, bh);
+        x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(px + bw - 1, y + hh - bh, 1, bh);
+        x.fillStyle = 'rgba(214,192,150,0.5)'; x.fillRect(px + bw * 0.45, y + hh - bh, 1.5, bh);
+        if (r() < 0.45) { x.fillStyle = 'rgba(30,26,20,0.55)'; x.fillRect(px + 2, y + hh - bh + bh * 0.35, bw - 4, 2); }
+        px += bw + 1;
+      }
+    }
+    grime(x, w, h, 0.35);
+  };
+  const rackFace = (seed) => (x, w, h) => {
+    cargo(seed)(x, w, h);
+    x.fillStyle = '#b45a28';
+    for (let i = 1; i <= 3; i++) x.fillRect(0, h * i / 3 - 2, w, 3);
+    x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(0, 0, 3, h); x.fillRect(w - 3, 0, 3, h);
+  };
+  B3[O.PALLET_RACK] = (o) => {
+    const f = B(-0.22, -0.48, 0, 0.22, 0.48, 1.75, [68, 74, 80], { top: [58, 64, 70] });
+    for (const s of f) {
+      if (s.role === 'px' || s.role === 'nx') s.d = rackFace(o.v * 17 + (o.x | 0) * 7 + (o.y | 0) * 3 + (s.role === 'px' ? 1 : 2));
+      else if (s.role === 'top') s.d = (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(0, 0, w, h); };
+    }
+    return f;
+  };
+  B3[O.CARGO_CRATE] = () => {
+    const f = B(-0.44, -0.44, 0, 0.44, 0.44, 0.95, [126, 96, 60], { top: [152, 118, 74] });
+    for (const s of f) s.d = (x, w, h) => {
+      const top = s.role === 'top'; planks(x, w, h, top ? 5 : 4, top);
+      if (!top) {
+        x.fillStyle = '#4b5054'; x.fillRect(w * 0.2, 0, 3, h); x.fillRect(w * 0.78, 0, 3, h);
+        x.strokeStyle = 'rgba(60,42,26,0.75)'; x.lineWidth = 3;
+        x.beginPath(); x.moveTo(2, 2); x.lineTo(w - 2, h - 2); x.stroke();
+        x.fillStyle = 'rgba(28,26,22,0.6)'; x.fillRect(w * 0.36, h * 0.4, w * 0.28, 3);
+        x.fillStyle = 'rgba(200,150,50,0.55)'; x.fillRect(w * 0.36, h * 0.58, w * 0.2, 2);
+      } else { x.strokeStyle = 'rgba(60,42,26,0.45)'; x.lineWidth = 2; x.strokeRect(3, 3, w - 6, h - 6); }
+      grime(x, w, h, 0.35);
+    };
+    return f;
+  };
   B3[O.WORKBENCH] = () => { const f = B(-0.3, -0.48, 0, 0.3, 0.48, 0.82, [118, 90, 60], { top: [150, 120, 84] }); f.push(...B(-0.1, -0.3, 0.82, 0.05, -0.1, 0.9, [190, 40, 40]), ...B(0.0, 0.1, 0.82, 0.14, 0.3, 0.86, [100, 100, 106])); return f; };
   B3[O.CHECKOUT] = () => { const f = B(-0.28, -0.46, 0, 0.28, 0.46, 0.9, [90, 94, 100], { top: [60, 62, 66] }); f.push(...B(-0.1, 0.0, 0.9, 0.1, 0.2, 1.06, [30, 32, 36])); return f; };
   B3[O.PILLAR] = () => B(-0.3, -0.3, 0, 0.3, 0.3, 2.3, [128, 126, 120]);
